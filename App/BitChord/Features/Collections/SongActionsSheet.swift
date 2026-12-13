@@ -114,9 +114,6 @@ struct FrostedSongMenuOverlay: View {
             } else {
                 Color.black.opacity(reduceBlur ? (dark ? 0.68 : 0.40) : (dark ? 0.64 : 0.32))
             }
-            SheetActionRow(symbol: "mic", label: "Sing", accent: palette.accentColor, identifier: "songActions.sing") {
-                model.router.present(.sing)
-            }
         }
         .opacity(isExpanded ? 1 : 0)
         .ignoresSafeArea()
@@ -437,6 +434,9 @@ struct SongActionsSheet: View {
             }
             FrostedMenuRow(symbol: "slider.horizontal.3", label: L10n.lyricsOffset, identifier: "songActions.lyricsOffset") {
                 model.router.present(.lyricsOffset)
+            }
+            FrostedMenuRow(symbol: "mic", label: "Sing", identifier: "songActions.sing") {
+                model.router.present(.sing)
             }
             FrostedMenuRow(symbol: "ladybug", label: L10n.copyLog, identifier: "songActions.copyLog") {
                 SongMenuActions.copyLog(song: song, player: player)
