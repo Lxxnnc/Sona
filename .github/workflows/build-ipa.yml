@@ -6,6 +6,10 @@ name: Build IPA
 
 on:
   workflow_dispatch:
+  # GitHub only lists a manual workflow once it is on the default branch; this runs the build on
+  # every push to the port branch instead.
+  push:
+    branches: [port-lancechord]
 
 permissions:
   contents: read
