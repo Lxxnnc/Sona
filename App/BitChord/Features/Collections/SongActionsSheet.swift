@@ -114,6 +114,9 @@ struct FrostedSongMenuOverlay: View {
             } else {
                 Color.black.opacity(reduceBlur ? (dark ? 0.68 : 0.40) : (dark ? 0.64 : 0.32))
             }
+            SheetActionRow(symbol: "mic", label: "Sing", accent: palette.accentColor, identifier: "songActions.sing") {
+                model.router.present(.sing)
+            }
         }
         .opacity(isExpanded ? 1 : 0)
         .ignoresSafeArea()

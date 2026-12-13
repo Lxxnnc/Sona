@@ -46,7 +46,7 @@ struct LyricsPanel: View {
         )
         .background {
             if let player {
-                LyricClockFeed(player: player, clock: clock, offsetMs: settings.lyricsOffsetMs, trackKey: trackKey)
+                LyricClockFeed(player: player, clock: clock, offsetMs: settings.lyricsOffsetMs + SingRuntime.shared.lyricsShiftMs, trackKey: trackKey)
             }
         }
         .onAppear {
@@ -141,7 +141,7 @@ struct LyricsPanel: View {
     /// Tapping a line lands on it with the listener's offset applied.
     private func seek(to lineTimeMs: Int) {
         guard let player else { return }
-        let target = LyricsOffset.seekTarget(lineTimeMs: lineTimeMs, offsetMs: settings.lyricsOffsetMs)
+        let target = LyricsOffset.seekTarget(lineTimeMs: lineTimeMs, offsetMs: settings.lyricsOffsetMs + SingRuntime.shared.lyricsShiftMs)
         Haptics.shared.play(.select)
         player.seek(to: Double(target) / 1_000)
         clock.report(positionMs: lineTimeMs, isPlaying: player.isPlaying)
@@ -1097,6 +1097,11 @@ private struct LyricsTranslationDiscs: View {
                 showing: translation.showingTranslation,
                 enabled: shown && hasLyrics
             ) { toggle(translation.translationState) { translation.toggleTranslation() } }
+        }
+        // Sing's microphone rides above the translate disc, in the same column, and opens upward.
+        .overlay(alignment: .bottomTrailing) {
+            SingSlider(discSize: 44)
+                .offset(y: -50)
         }
         .opacity(shown ? 1 : 0)
         .animation(.easeOut(duration: shown ? 0.22 : 0.16), value: shown)

@@ -50,6 +50,7 @@ let modules: [(name: String, dependencies: [Target.Dependency])] = [
     ("Integrations", [core]),
     ("Replay", [core]),
     ("Canvas", [core]),
+    ("Sing", []),
     ("Theming", [core]),
 ]
 

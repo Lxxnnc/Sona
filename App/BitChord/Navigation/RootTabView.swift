@@ -659,6 +659,9 @@ struct SheetDestination: View {
         case .lyricsProvider:
             LyricsProviderSheet()
                 .presentationDetents([.medium, .large])
+        case .sing:
+            SingSheet()
+                .presentationDetents([.medium])
         case .lyricsOffset:
             LyricsOffsetSheet()
                 .presentationDetents([.medium])
