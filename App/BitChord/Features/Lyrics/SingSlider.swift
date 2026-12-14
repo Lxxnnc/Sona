@@ -94,6 +94,20 @@ struct SingSlider: View {
         }
         .foregroundStyle(covered ? Color.black.opacity(0.75) : Color.white.opacity(sing.enabled ? 1 : 0.78))
         .frame(width: closed, height: closed)
+        .overlay {
+            // A ring turning round the microphone while Sing prepares, as on Taurus's button.
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+                if sing.enabled && sing.control.state == .starting {
+                    Circle()
+                        .trim(from: 0, to: 0.28)
+                        .stroke(Color.white.opacity(covered ? 0.9 : 0.85), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .padding(1)
+                        .rotationEffect(.degrees(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.1) / 1.1 * 360))
+                }
+            }
+            .allowsHitTesting(false)
+        }
+        .opacity(sing.enabled && sing.control.state == .failed ? 0.45 : 1)
         .contentShape(Circle())
         .onTapGesture { tapped(ready: ready) }
         .onLongPressGesture { router.present(.sing) }
