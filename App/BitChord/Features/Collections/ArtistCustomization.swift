@@ -1,0 +1,135 @@
+import AVFoundation
+import PhotosUI
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+
+/// The short video and the logo a person picked for an artist's page, kept on this device only.
+/// The video plays muted and looping over the artist's photo; the logo (a transparent PNG works
+/// best) stands in for the name under it.
+@MainActor @Observable
+final class ArtistCustomization {
+    static let shared = ArtistCustomization()
+
+    /// Bumped on every change so a page that read a file earlier reads it again.
+    private(set) var revision = 0
+    @ObservationIgnored private let folder: URL
+
+    private init() {
+        let base = (try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                 appropriateFor: nil, create: true))
+            ?? FileManager.default.temporaryDirectory
+        folder = base.appendingPathComponent("ArtistMedia", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    private func stem(_ artistID: String) -> String {
+        let safe = artistID.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) || $0 == "-" || $0 == "_" ? Character($0) : "_" }
+        return String(safe)
+    }
+
+    private func videoFile(_ artistID: String) -> URL { folder.appendingPathComponent(stem(artistID) + ".mp4") }
+    private func logoFile(_ artistID: String) -> URL { folder.appendingPathComponent(stem(artistID) + "-logo.png") }
+
+    func videoURL(for artistID: String) -> URL? {
+        _ = revision
+        let file = videoFile(artistID)
+        return FileManager.default.fileExists(atPath: file.path) ? file : nil
+    }
+
+    func logo(for artistID: String) -> UIImage? {
+        _ = revision
+        return UIImage(contentsOfFile: logoFile(artistID).path)
+    }
+
+    /// Copies the picked clip in. Any container the phone records (MOV, MP4) plays from this file.
+    func setVideo(from source: URL, for artistID: String) throws {
+        let destination = videoFile(artistID)
+        try? FileManager.default.removeItem(at: destination)
+        try FileManager.default.copyItem(at: source, to: destination)
+        revision += 1
+    }
+
+    /// Stores the image as a PNG, which keeps its transparency.
+    func setLogo(_ image: UIImage, for artistID: String) {
+        guard let data = image.pngData() else { return }
+        try? data.write(to: logoFile(artistID), options: .atomic)
+        revision += 1
+    }
+
+    func removeVideo(for artistID: String) {
+        try? FileManager.default.removeItem(at: videoFile(artistID))
+        revision += 1
+    }
+
+    func removeLogo(for artistID: String) {
+        try? FileManager.default.removeItem(at: logoFile(artistID))
+        revision += 1
+    }
+}
+
+/// A video picked from the photo library, copied to a temporary file the app owns.
+struct PickedMovie: Transferable {
+    let url: URL
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .movie) { movie in
+            SentTransferredFile(movie.url)
+        } importing: { received in
+            let ext = received.file.pathExtension.isEmpty ? "mov" : received.file.pathExtension
+            let copy = FileManager.default.temporaryDirectory
+                .appendingPathComponent("picked-\(UUID().uuidString).\(ext)")
+            try FileManager.default.copyItem(at: received.file, to: copy)
+            return PickedMovie(url: copy)
+        }
+    }
+}
+
+/// A muted, looping video that fills its frame.
+struct LoopingVideoView: UIViewRepresentable {
+    let url: URL
+    var playing = true
+
+    func makeUIView(context: Context) -> LoopingVideoUIView { LoopingVideoUIView() }
+
+    func updateUIView(_ view: LoopingVideoUIView, context: Context) {
+        view.mount(url)
+        view.setPlaying(playing)
+    }
+
+    static func dismantleUIView(_ view: LoopingVideoUIView, coordinator: ()) { view.tearDown() }
+}
+
+final class LoopingVideoUIView: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+    private var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    private var player: AVQueuePlayer?
+    private var looper: AVPlayerLooper?
+    private var mounted: URL?
+
+    func mount(_ url: URL) {
+        guard url != mounted else { return }
+        tearDown()
+        mounted = url
+        let queue = AVQueuePlayer()
+        queue.isMuted = true
+        queue.preventsDisplaySleepDuringVideoPlayback = false
+        looper = AVPlayerLooper(player: queue, templateItem: AVPlayerItem(url: url))
+        playerLayer.player = queue
+        playerLayer.videoGravity = .resizeAspectFill
+        player = queue
+    }
+
+    func setPlaying(_ playing: Bool) {
+        if playing { player?.play() } else { player?.pause() }
+    }
+
+    func tearDown() {
+        player?.pause()
+        looper?.disableLooping()
+        looper = nil
+        playerLayer.player = nil
+        player = nil
+        mounted = nil
+    }
+}

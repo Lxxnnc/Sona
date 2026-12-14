@@ -1,6 +1,7 @@
 import BitChordCore
 import InnerTube
 import PlaybackQueue
+import PhotosUI
 import SwiftUI
 import Theming
 
@@ -22,6 +23,13 @@ struct ArtistScreen: View {
     @State private var loadedListener: String?
     @State private var bar = DetailBarState()
     @State private var activeShelf: HomeShelf?
+    @State private var custom = ArtistCustomization.shared
+    @State private var videoMenu = false
+    @State private var logoMenu = false
+    @State private var pickingVideo = false
+    @State private var pickingLogo = false
+    @State private var videoItem: PhotosPickerItem?
+    @State private var logoItem: PhotosPickerItem?
 
     private var store: CollectionsStore { CollectionsStore.shared(for: model) }
 
@@ -109,20 +117,78 @@ struct ArtistScreen: View {
     private func header(page: DetailPage, palette: ArtworkPalette, artHeight: CGFloat) -> some View {
         ZStack(alignment: .bottom) {
             DetailArtworkHeaderBackground(artwork: page.thumbnailUrl, palette: palette, artHeight: artHeight,
-                                          reduceBlur: settings.reduceDynamicBlur)
-            Text(page.title)
-                .font(CollectionsType.display)
-                .foregroundStyle(palette.onBackgroundColor)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .minimumScaleFactor(0.7)
-                .padding(.horizontal, CollectionsMetrics.headerGutter)
-                .padding(.top, 14)
-                // Half the top inset: the chips (or the actions) sit closer under the name than the
-                // name sits under the photo.
-                .padding(.bottom, 7)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("detail.title")
+                                          reduceBlur: settings.reduceDynamicBlur,
+                                          localVideo: custom.videoURL(for: browseId))
+                .contentShape(Rectangle())
+                .onLongPressGesture(minimumDuration: 0.5) {
+                    Haptics.shared.play(.select)
+                    videoMenu = true
+                }
+            Group {
+                if let logo = custom.logo(for: browseId) {
+                    Image(uiImage: logo)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxHeight: 84)
+                        .accessibilityLabel(page.title)
+                } else {
+                    Text(page.title)
+                        .font(CollectionsType.display)
+                        .foregroundStyle(palette.onBackgroundColor)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+            .padding(.horizontal, CollectionsMetrics.headerGutter)
+            .padding(.top, 14)
+            // Half the top inset: the chips (or the actions) sit closer under the name than the
+            // name sits under the photo.
+            .padding(.bottom, 7)
+            .contentShape(Rectangle())
+            .onLongPressGesture(minimumDuration: 0.5) {
+                Haptics.shared.play(.select)
+                logoMenu = true
+            }
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("detail.title")
+        }
+        .confirmationDialog("Artist video", isPresented: $videoMenu, titleVisibility: .visible) {
+            Button("Choose a video") { pickingVideo = true }
+            if custom.videoURL(for: browseId) != nil {
+                Button("Remove video", role: .destructive) { custom.removeVideo(for: browseId) }
+            }
+        } message: {
+            Text("A short clip that plays muted and loops over the photo. It stays on this device.")
+        }
+        .confirmationDialog("Artist logo", isPresented: $logoMenu, titleVisibility: .visible) {
+            Button("Choose a logo") { pickingLogo = true }
+            if custom.logo(for: browseId) != nil {
+                Button("Remove logo", role: .destructive) { custom.removeLogo(for: browseId) }
+            }
+        } message: {
+            Text("An image, ideally a transparent PNG, shown instead of the name. It stays on this device.")
+        }
+        .photosPicker(isPresented: $pickingVideo, selection: $videoItem, matching: .videos)
+        .photosPicker(isPresented: $pickingLogo, selection: $logoItem, matching: .images)
+        .onChange(of: videoItem) { _, item in
+            guard let item else { return }
+            videoItem = nil
+            Task {
+                if let movie = try? await item.loadTransferable(type: PickedMovie.self) {
+                    try? custom.setVideo(from: movie.url, for: browseId)
+                    try? FileManager.default.removeItem(at: movie.url)
+                }
+            }
+        }
+        .onChange(of: logoItem) { _, item in
+            guard let item else { return }
+            logoItem = nil
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                    custom.setLogo(image, for: browseId)
+                }
+            }
         }
         // Where the header sits against the page: past the foot of the artwork, its title is under
         // the bar and the bar takes it (MainActivity's `detailScrolled`). Read as geometry rather

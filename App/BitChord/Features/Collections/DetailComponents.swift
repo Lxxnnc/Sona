@@ -210,11 +210,20 @@ struct DetailArtworkHeaderBackground: View {
     /// page. Always running — there is no transport here to follow, and the page is only up while
     /// it is being read.
     var canvas: CanvasArtwork?
+    /// A clip the person picked for this page (an artist's): muted and looping over the photo.
+    var localVideo: URL?
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         ZStack(alignment: .top) {
             art
                 .frame(height: artHeight)
+                .overlay {
+                    if let localVideo {
+                        LoopingVideoView(url: localVideo, playing: app.isInForeground)
+                            .accessibilityIdentifier("detail.customVideo")
+                    }
+                }
                 .overlay {
                     if let canvas {
                         PlayerCanvasView(canvas: canvas, isPlaying: true)
