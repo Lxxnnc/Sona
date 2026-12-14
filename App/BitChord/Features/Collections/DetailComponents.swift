@@ -212,6 +212,10 @@ struct DetailArtworkHeaderBackground: View {
     var canvas: CanvasArtwork?
     /// A clip the person picked for this page (an artist's): muted and looping over the photo.
     var localVideo: URL?
+    /// Zoom and pan for that clip (see ``ArtistLayout``).
+    var videoZoom = 1.0
+    var videoX = 0.0
+    var videoY = 0.0
     @Environment(AppModel.self) private var app
 
     var body: some View {
@@ -220,8 +224,13 @@ struct DetailArtworkHeaderBackground: View {
                 .frame(height: artHeight)
                 .overlay {
                     if let localVideo {
-                        LoopingVideoView(url: localVideo, playing: app.isInForeground)
-                            .accessibilityIdentifier("detail.customVideo")
+                        GeometryReader { proxy in
+                            LoopingVideoView(url: localVideo, playing: app.isInForeground)
+                                .scaleEffect(videoZoom)
+                                .offset(x: videoX * (videoZoom - 1) * proxy.size.width / 2,
+                                        y: videoY * (videoZoom - 1) * proxy.size.height / 2)
+                        }
+                        .accessibilityIdentifier("detail.customVideo")
                     }
                 }
                 .overlay {

@@ -26,6 +26,7 @@ struct ArtistScreen: View {
     @State private var custom = ArtistCustomization.shared
     @State private var videoMenu = false
     @State private var logoMenu = false
+    @State private var adjusting = false
     @State private var pickingVideo = false
     @State private var pickingLogo = false
     @State private var videoItem: PhotosPickerItem?
@@ -118,7 +119,10 @@ struct ArtistScreen: View {
         ZStack(alignment: .bottom) {
             DetailArtworkHeaderBackground(artwork: page.thumbnailUrl, palette: palette, artHeight: artHeight,
                                           reduceBlur: settings.reduceDynamicBlur,
-                                          localVideo: custom.videoURL(for: browseId))
+                                          localVideo: custom.videoURL(for: browseId),
+                                          videoZoom: custom.layout(for: browseId).videoZoom,
+                                          videoX: custom.layout(for: browseId).videoX,
+                                          videoY: custom.layout(for: browseId).videoY)
                 .contentShape(Rectangle())
                 .onLongPressGesture(minimumDuration: 0.5) {
                     Haptics.shared.play(.select)
@@ -129,7 +133,8 @@ struct ArtistScreen: View {
                     Image(uiImage: logo)
                         .resizable()
                         .scaledToFit()
-                        .frame(maxHeight: 84)
+                        .frame(maxHeight: 84 * custom.layout(for: browseId).logoScale)
+                        .offset(y: custom.layout(for: browseId).logoY * 40)
                         .accessibilityLabel(page.title)
                 } else {
                     Text(page.title)
@@ -155,6 +160,7 @@ struct ArtistScreen: View {
         }
         .confirmationDialog("Artist video", isPresented: $videoMenu, titleVisibility: .visible) {
             Button("Choose a video") { pickingVideo = true }
+            if custom.videoURL(for: browseId) != nil { Button("Resize and move") { adjusting = true } }
             if custom.videoURL(for: browseId) != nil {
                 Button("Remove video", role: .destructive) { custom.removeVideo(for: browseId) }
             }
@@ -163,11 +169,18 @@ struct ArtistScreen: View {
         }
         .confirmationDialog("Artist logo", isPresented: $logoMenu, titleVisibility: .visible) {
             Button("Choose a logo") { pickingLogo = true }
+            if custom.logo(for: browseId) != nil { Button("Resize and move") { adjusting = true } }
             if custom.logo(for: browseId) != nil {
                 Button("Remove logo", role: .destructive) { custom.removeLogo(for: browseId) }
             }
         } message: {
             Text("An image, ideally a transparent PNG, shown instead of the name. It stays on this device.")
+        }
+        .sheet(isPresented: $adjusting) {
+            ArtistAdjustSheet(artistID: browseId, hasVideo: custom.videoURL(for: browseId) != nil,
+                              hasLogo: custom.logo(for: browseId) != nil)
+                .presentationDetents([.height(380), .large])
+                .presentationBackgroundInteraction(.enabled(upThrough: .height(380)))
         }
         .photosPicker(isPresented: $pickingVideo, selection: $videoItem, matching: .videos)
         .photosPicker(isPresented: $pickingLogo, selection: $logoItem, matching: .images)

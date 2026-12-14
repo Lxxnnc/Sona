@@ -31,6 +31,19 @@ final class ArtistCustomization {
     private func videoFile(_ artistID: String) -> URL { folder.appendingPathComponent(stem(artistID) + ".mp4") }
     private func logoFile(_ artistID: String) -> URL { folder.appendingPathComponent(stem(artistID) + "-logo.png") }
 
+    func layout(for artistID: String) -> ArtistLayout {
+        _ = revision
+        guard let data = UserDefaults.standard.data(forKey: "artistLayout.\(stem(artistID))"),
+              let layout = try? JSONDecoder().decode(ArtistLayout.self, from: data) else { return ArtistLayout() }
+        return layout
+    }
+
+    func setLayout(_ layout: ArtistLayout, for artistID: String) {
+        guard let data = try? JSONEncoder().encode(layout) else { return }
+        UserDefaults.standard.set(data, forKey: "artistLayout.\(stem(artistID))")
+        revision += 1
+    }
+
     func videoURL(for artistID: String) -> URL? {
         _ = revision
         let file = videoFile(artistID)
@@ -66,6 +79,19 @@ final class ArtistCustomization {
         try? FileManager.default.removeItem(at: logoFile(artistID))
         revision += 1
     }
+}
+
+/// How a picked video and logo sit on one artist's page.
+struct ArtistLayout: Codable, Equatable {
+    /// 1 is the photo's size; more zooms in.
+    var videoZoom = 1.0
+    /// -1 to 1 across what the zoom leaves to pan over.
+    var videoX = 0.0
+    var videoY = 0.0
+    /// 1 is the default logo height; more is bigger.
+    var logoScale = 1.0
+    /// -1 to 1, up to down.
+    var logoY = 0.0
 }
 
 /// A video picked from the photo library, copied to a temporary file the app owns.
