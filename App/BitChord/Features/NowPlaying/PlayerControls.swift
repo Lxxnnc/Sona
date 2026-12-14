@@ -124,7 +124,7 @@ struct PlayerScrubberView: View {
 
     var body: some View {
         let duration = max(player.duration, 0)
-        let shown = scrub.shown(position: player.position, duration: duration)
+        let shown = scrub.shown(position: player.heardPosition, duration: duration)
         let labels = PlayerTime.labels(fraction: shown, duration: duration)
         let window = scrub.scrubbing ? nil : player.engine.transitionWindow.map { $0.start...$0.end }
         VStack(spacing: 0) {
@@ -166,7 +166,7 @@ struct PlayerScrubberView: View {
             player.seek(to: min(target, duration))
         }
         .accessibilityIdentifier("nowPlaying.scrubber")
-        .onChange(of: player.position) { _, position in
+        .onChange(of: player.heardPosition) { _, position in
             scrub.positionDidChange(position, duration: duration)
         }
         .onChange(of: player.currentSong.map { "\($0.id)|\($0.videoId)" } ?? "") {
