@@ -26,7 +26,9 @@ struct ArtistScreen: View {
     @State private var custom = ArtistCustomization.shared
     @State private var videoMenu = false
     @State private var logoMenu = false
-    @State private var adjusting = false
+    @State private var adjusting: ArtistAdjustSheet.Target?
+    @State private var logoPinchBase: Double?
+    @State private var videoPinchBase: Double?
     @State private var pickingVideo = false
     @State private var pickingLogo = false
     @State private var videoItem: PhotosPickerItem?
@@ -128,6 +130,15 @@ struct ArtistScreen: View {
                     Haptics.shared.play(.select)
                     videoMenu = true
                 }
+                // Pinch the photo to zoom a picked video.
+                .simultaneousGesture(MagnifyGesture().onChanged { value in
+                    guard custom.videoURL(for: browseId) != nil else { return }
+                    let base = videoPinchBase ?? custom.layout(for: browseId).videoZoom
+                    videoPinchBase = base
+                    var layout = custom.layout(for: browseId)
+                    layout.videoZoom = min(max(base * value.magnification, 1), 3)
+                    custom.setLayout(layout, for: browseId)
+                }.onEnded { _ in videoPinchBase = nil })
             Group {
                 if let logo = custom.logo(for: browseId) {
                     Image(uiImage: logo)
@@ -136,6 +147,14 @@ struct ArtistScreen: View {
                         .frame(maxHeight: 84 * custom.layout(for: browseId).logoScale)
                         .offset(y: custom.layout(for: browseId).logoY * 40)
                         .accessibilityLabel(page.title)
+                        // Pinch the logo to resize it.
+                        .simultaneousGesture(MagnifyGesture().onChanged { value in
+                            let base = logoPinchBase ?? custom.layout(for: browseId).logoScale
+                            logoPinchBase = base
+                            var layout = custom.layout(for: browseId)
+                            layout.logoScale = min(max(base * value.magnification, 0.4), 2.5)
+                            custom.setLayout(layout, for: browseId)
+                        }.onEnded { _ in logoPinchBase = nil })
                 } else {
                     Text(page.title)
                         .font(CollectionsType.display)
@@ -160,7 +179,7 @@ struct ArtistScreen: View {
         }
         .confirmationDialog("Artist video", isPresented: $videoMenu, titleVisibility: .visible) {
             Button("Choose a video") { pickingVideo = true }
-            if custom.videoURL(for: browseId) != nil { Button("Resize and move") { adjusting = true } }
+            if custom.videoURL(for: browseId) != nil { Button("Resize and move the video") { adjusting = .video } }
             if custom.videoURL(for: browseId) != nil {
                 Button("Remove video", role: .destructive) { custom.removeVideo(for: browseId) }
             }
@@ -169,16 +188,15 @@ struct ArtistScreen: View {
         }
         .confirmationDialog("Artist logo", isPresented: $logoMenu, titleVisibility: .visible) {
             Button("Choose a logo") { pickingLogo = true }
-            if custom.logo(for: browseId) != nil { Button("Resize and move") { adjusting = true } }
+            if custom.logo(for: browseId) != nil { Button("Resize and move the logo") { adjusting = .logo } }
             if custom.logo(for: browseId) != nil {
                 Button("Remove logo", role: .destructive) { custom.removeLogo(for: browseId) }
             }
         } message: {
             Text("An image, ideally a transparent PNG, shown instead of the name. It stays on this device.")
         }
-        .sheet(isPresented: $adjusting) {
-            ArtistAdjustSheet(artistID: browseId, hasVideo: custom.videoURL(for: browseId) != nil,
-                              hasLogo: custom.logo(for: browseId) != nil)
+        .sheet(item: $adjusting) { target in
+            ArtistAdjustSheet(artistID: browseId, target: target)
                 .presentationDetents([.height(380), .large])
                 .presentationBackgroundInteraction(.enabled(upThrough: .height(380)))
         }
