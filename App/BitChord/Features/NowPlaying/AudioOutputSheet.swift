@@ -12,12 +12,12 @@ import SwiftUI
 /// row, live system volume, and the way into the audio pipeline.
 struct AudioOutputSheet: View {
     let accountName: String?
-    /// The pipeline as it stands, built when the row is tapped.
+    /// Read in the sheet so a route change updates the displayed gain while it is open.
     let makePipeline: () -> AudioPipeline
     var isPlaying = false
     var tintWash: Color? = nil
 
-    @State private var pipeline: PlayerPipelineSnapshot?
+    @State private var showingPipeline = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -40,7 +40,7 @@ struct AudioOutputSheet: View {
 
             Spacer().frame(height: 6)
             PipelineRow(summary: AudioOutputStatus.shared.current.summary) {
-                pipeline = PlayerPipelineSnapshot(pipeline: makePipeline())
+                showingPipeline = true
             }
         }
         .padding(.horizontal, 16)
@@ -48,8 +48,8 @@ struct AudioOutputSheet: View {
         .padding(.bottom, 16)
         .fittedSheet()
         .presentationCornerRadius(26)
-        .sheet(item: $pipeline) { snapshot in
-            AudioPipelineSheet(pipeline: snapshot.pipeline, isPlaying: isPlaying)
+        .sheet(isPresented: $showingPipeline) {
+            AudioPipelineSheet(pipeline: makePipeline(), isPlaying: isPlaying)
                 .presentationDetents([.large])
                 .presentationBackground { PlayerSheetGlassBackdrop(tintWash: tintWash) }
                 .presentationCornerRadius(26)

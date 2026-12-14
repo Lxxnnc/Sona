@@ -506,6 +506,40 @@ public enum InnerTubeParser {
         return order.compactMap { byId[$0] }
     }
 
+    /// Keep single-use account actions out of Song, which also goes into queues and backups.
+    public struct HistoryPage: Sendable {
+        public var songs: [Song]
+        public var removalTokens: [String: String]
+
+        public init(songs: [Song], removalTokens: [String: String] = [:]) {
+            self.songs = songs
+            self.removalTokens = removalTokens
+        }
+    }
+
+    static func parseHistory(_ root: InnerTubeJSON) -> HistoryPage {
+        let credit = pageCredit(root)
+        var page = HistoryPage(songs: [])
+        var seen = Set<String>()
+        for row in collectRenderers(root, "musicResponsiveListItemRenderer") {
+            // Keep the newest occurrence and only the action attached to that exact row.
+            guard let song = parseResponsiveListItem(row, fallback: credit),
+                  seen.insert(song.videoId).inserted else { continue }
+            page.songs.append(song)
+            for item in row.o("menu").o("menuRenderer").a("items") ?? [] {
+                // History menus use REMOVE_FROM_HISTORY or the older DELETE icon.
+                // Other feedback actions on this row can change library membership.
+                guard let action = item.o("menuServiceItemRenderer"),
+                      let icon = action.o("icon").s("iconType"),
+                      icon == "REMOVE_FROM_HISTORY" || icon == "DELETE",
+                      let token = feedbackToken(action, "serviceEndpoint"), !token.isBlankText else { continue }
+                page.removalTokens[song.videoId] = token
+                break
+            }
+        }
+        return page
+    }
+
     /// A playlist page's own tracks, the ones YouTube suggests adding, and the token for the rest.
     public struct PlaylistShelfPage: Hashable, Sendable {
         public var songs: [Song]
@@ -932,8 +966,8 @@ public enum InnerTubeParser {
     /// "About the artist" on the web player.
     ///
     /// It arrives as its own shelf (`musicDescriptionShelfRenderer`) on a current-layout page, but
-    /// the field also turns up directly on the header on some responses, so both are tried. Absent
-    /// from a playlist page, which is why callers only surface it for albums and artists.
+    /// the field also turns up directly on the header on some responses, so both are tried. The
+    /// playlist editor reads only its own header in parsePlaylistMetadata.
     static func parseDescription(_ root: InnerTubeJSON) -> String? {
         let shelf = collectRenderers(root, "musicDescriptionShelfRenderer").first.o("description").runs()
         if !shelf.isBlankText { return shelf }
@@ -1192,6 +1226,31 @@ public enum InnerTubeParser {
     }
 
     private static let ownerIcons: Set<String> = ["DELETE", "EDIT"]
+
+    /// Read only the requested playlist's header. Suggestions and song menus can have their own descriptions.
+    static func parsePlaylistMetadata(_ root: InnerTubeJSON, playlistId: String) -> PlaylistMetadata? {
+        let editable = collectRenderers(root, "musicEditablePlaylistDetailHeaderRenderer").first
+        let editor = editable.o("editHeader").o("musicPlaylistEditHeaderRenderer")
+        if let id = editable.s("playlistId") ?? editor.s("playlistId"),
+           id.removingPrefix("VL") != playlistId.removingPrefix("VL") { return nil }
+        let header = headerRenderer(editable ?? root)
+        // A missing bookmark alone isn't enough evidence to allow editing.
+        guard editable != nil || collectRenderers(header, "menuNavigationItemRenderer").contains(where: {
+            ownerIcons.contains($0.o("icon").s("iconType") ?? "")
+        }) else { return nil }
+
+        func text(_ object: InnerTubeJSON?, _ key: String) -> String? {
+            if let raw = object.s(key) ?? object.o(key).s("simpleText") { return raw }
+            guard let value = object.o(key), value.a("runs") != nil else { return nil }
+            return value.runs()
+        }
+        guard let title = text(editor, "title") ?? text(header, "title"), !title.isBlankText else { return nil }
+        let shelf = header.o("description").o("musicDescriptionShelfRenderer")
+        let description = text(editor, "description") ?? text(shelf, "description") ?? text(header, "description")
+        let visibility = editor.s("privacy") ?? editable.s("privacy") ?? header.s("privacy")
+        return PlaylistMetadata(title: title, description: description ?? "",
+                                privacy: visibility.flatMap(PlaylistPrivacy.init(rawValue:)))
+    }
 
     /// The playlists the account can be asked to add a track to.
     ///

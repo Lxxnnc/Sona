@@ -64,8 +64,10 @@ struct ReplayYearStories: View {
             GeometryReader { proxy in
                 let fitted = ReplayStories.fittedSize(in: proxy.size)
                 let scale = ReplayStories.canvasScale(forWidth: fitted.width)
+                let stageWidth = fitted.width / scale
                 stage
-                    .frame(width: fitted.width / scale, height: fitted.height / scale)
+                    .frame(width: stageWidth, height: fitted.height / scale)
+                    .simultaneousGesture(storyGesture(width: stageWidth))
                     .scaleEffect(scale)
                     .frame(width: fitted.width, height: fitted.height)
                     .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
@@ -170,7 +172,6 @@ struct ReplayYearStories: View {
         }
         .clipped()
         .contentShape(Rectangle())
-        .simultaneousGesture(storyGesture)
         .task(id: url) { await paletteModel.load(url, artPixels: ArtworkSize.row) }
     }
 
@@ -200,7 +201,7 @@ struct ReplayYearStories: View {
 
     // MARK: - Gestures
 
-    private var storyGesture: some Gesture {
+    private func storyGesture(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .local)
             .onChanged { _ in
                 if pressStarted == nil {
@@ -221,8 +222,7 @@ struct ReplayYearStories: View {
                     return
                 }
                 let travelled = hypot(dx, dy)
-                guard travelled < 12, Date().timeIntervalSince(started) < 0.5 else { return }
-                let width = ReplayStories.canvasWidth
+                guard width > 0, travelled < 12, Date().timeIntervalSince(started) < 0.5 else { return }
                 var fraction = max(0, min(1, Double(value.location.x / width)))
                 if layoutDirection == .rightToLeft { fraction = 1 - fraction }
                 step(ahead: fraction >= ReplayStoryPlayer.backZone)

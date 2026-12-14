@@ -48,18 +48,18 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     // Downloads
     case downloadQuality, downloadWifiOnly, keepLikedDownloaded, autoSyncPlaylists, syncedPlaylists, syncNow
     // Playback
-    case preferMusicOnly, loudnessNormalization, crossfade, automix, automixPerformance, skipSilence,
-         spatialAudio, equalizer
+    case preferMusicOnly, loudnessNormalization, loudnessOffOnSpeaker, crossfade, automix,
+         automixPerformance, skipSilence, sleepTimerFadeOut, spatialAudio, equalizer
     // Appearance
-    case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, legacyMeshGradient,
-         hideTopPicks, animatedCoverArt, animatedCoverCellular, spotifyCanvas, syncedLyrics, lyricsBlur,
-         lyricsSources, translationLanguage, sing
+    case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, showTotalDuration, legacyMeshGradient,
+         hideTopPicks, animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur,
+         syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage, sing
     // Storage
     case cachedSongs, showCacheFolder, localMusicFolder, appleMusicLibrary, songCacheLimit, clearSongCache, clearImageCache
     // Your data
     case googleDriveBackup, replay, workOutGenres, exportData, importData
     // Miscellaneous
-    case playNextOnSwipe, dontRepeatSongs, hideVolumeBar, showQueueHistory, hideSongStatus
+    case playNextOnSwipe, dontRepeatSongs, hideVolumeBar, hideStatusBarInPlayer, showQueueHistory, hideSongStatus
     // Language
     case appLanguage
     // Widgets
@@ -127,10 +127,12 @@ struct SettingsGroupSpec: Hashable, Identifiable {
     var rows: [SettingsRowSpec]
 }
 
-/// The switches that decide which rows exist at all, read off `AppSettings`.
+/// Settings and window capabilities shared by category pages and search results.
 struct SettingsVisibility: Hashable {
     /// Automix picks its own overlap, so the crossfade slider goes while it is on.
     var automix = false
+    /// The player uses a centered sleeve in wide iPad windows regardless of the saved preference.
+    var fullScreenCoverArt = true
     /// The cellular and Spotify rows only mean something while animated covers are on.
     var animatedCanvas = true
     /// The lyrics blur, sources and translation rows only mean something while synced lyrics are on.
@@ -190,7 +192,10 @@ enum SettingsCatalog {
         }
         var playback = [
             row(.preferMusicOnly, L10n.preferMusicOnly, "video", "audio", "music video"),
-            row(.loudnessNormalization, L10n.loudnessNormalization, "loudness", "volume", "normalize", "replaygain", "lufs"),
+            row(.loudnessNormalization, L10n.loudnessNormalization, L10n.loudnessOffOnSpeaker,
+                "loudness", "volume", "normalize", "replaygain", "lufs", "speaker"),
+            row(.loudnessOffOnSpeaker, L10n.loudnessOffOnSpeaker, L10n.loudnessNormalization,
+                "loudness", "speaker", "normalize", sub: true),
         ]
         if !v.automix {
             playback.append(row(.crossfade, L10n.crossfade, "fade", "gapless"))
@@ -199,6 +204,7 @@ enum SettingsCatalog {
             row(.automix, L10n.automix, "crossfade", "smart fade", "mix"),
             row(.automixPerformance, L10n.automixPerformance, "cpu", "battery"),
             row(.skipSilence, L10n.skipSilence, "silence"),
+            row(.sleepTimerFadeOut, L10n.sleepTimerFadeOut, L10n.sleepTimer, "sleep timer", "fade out", "fade-out"),
             row(.spatialAudio, L10n.spatialAudio, "surround", "3d"),
             row(.equalizer, L10n.equalizer, "eq", "bass", "treble"),
         ]
@@ -207,22 +213,31 @@ enum SettingsCatalog {
             row(.theme, L10n.theme, "dark mode", "light mode"),
             row(.reduceAnimation, L10n.reduceAnimation, "motion"),
             row(.reduceDynamicBlur, L10n.reduceDynamicBlur, "blur", "performance"),
-            row(.fullScreenCoverArt, L10n.fullScreenCoverArt, "artwork", "player"),
+        ]
+        if v.fullScreenCoverArt {
+            appearance.append(row(.fullScreenCoverArt, L10n.fullScreenCoverArt, "artwork", "player"))
+        }
+        appearance += [
+            row(.showTotalDuration, L10n.showTotalDuration, L10n.showTotalDurationSubtitle,
+                "player", "progress bar", "seek bar", "remaining time", "duration", "song length"),
             row(.legacyMeshGradient, L10n.legacyMeshGradient, "background", "player"),
             row(.hideTopPicks, BrowseStrings.hideTopPicks, "top picks", "recommendations", "feed", "home"),
             // Carries the keywords of the rows that only appear once it is on, so searching
             // "spotify" with animated covers off turns up the switch that brings that row back.
-            row(.animatedCoverArt, L10n.animatedCoverArt, "canvas", "video", "spotify"),
+            row(.animatedCoverArt, L10n.animatedCoverArt, "canvas", "video", "spotify", L10n.disableSpotifyCanvas),
         ]
         if v.animatedCanvas {
             appearance += [
                 row(.animatedCoverCellular, L10n.animatedCoverCellular, "canvas", "cellular", sub: true),
-                row(.spotifyCanvas, L10n.integrateSpotifyCanvas, "spotify", "canvas", sub: true),
+                row(.spotifyCanvas, L10n.integrateSpotifyCanvas, "spotify", "canvas", L10n.disableSpotifyCanvas,
+                    L10n.spotifyCanvasAutoHide, L10n.prioritizeSpotifyCanvas, sub: true),
+                row(.lyricsCanvasBlur, L10n.lyricsCanvasBlur, "lyrics", "canvas", "blur", "background", sub: true),
             ]
         }
-        appearance.append(row(.syncedLyrics, L10n.syncedLyrics, "lyrics", "translation", "lrclib"))
+        appearance.append(row(.syncedLyrics, L10n.syncedLyrics, "lyrics", "translation", "lrclib", L10n.hideLyricsPreview))
         if v.syncedLyrics {
             appearance += [
+                row(.hideLyricsPreview, L10n.hideLyricsPreview, "lyrics preview", "player", "progress bar", sub: true),
                 row(.lyricsBlur, L10n.blurUnfocusedLyrics, "lyrics", "blur"),
                 row(.lyricsSources, L10n.lyricsSources, "lyrics", "lrclib"),
                 row(.translationLanguage, L10n.translationLanguage, "lyrics", "translate"),
@@ -259,7 +274,7 @@ enum SettingsCatalog {
                 row(.showCacheFolder, DownloadsText.showCacheFolder, DownloadsText.showCacheFolderSubtitle, "library", "folder", "cache"),
                 row(.localMusicFolder, L10n.localMusicFolder, DownloadsText.localFolderSubtitle, "local music", "folder", "sync", "files"),
                 row(.appleMusicLibrary, DownloadsText.appleMusicLibrary, DownloadsText.appleMusicLibrarySubtitle, "local music", "apple music", "media library", "sync"),
-                row(.songCacheLimit, L10n.songCacheLimit, "cache", "space"),
+                row(.songCacheLimit, L10n.songCacheLimit, L10n.songCacheUnlimited, "cache", "space", "unlimited"),
                 row(.clearSongCache, L10n.clearSongCache, "cache", "free space"),
                 row(.clearImageCache, L10n.clearImageCache, "cache", "artwork", "free space"),
             ]),
@@ -271,7 +286,8 @@ enum SettingsCatalog {
                 row(.importData, L10n.importData, "backup", "restore"),
             ]),
             SettingsGroupSpec(id: "widgets", header: "Widgets", rows: [
-                row(.widgets, "Widgets", "home screen", "lock screen", "dynamic island", "artwork", "glass", "minimal", "now playing"),
+                row(.widgets, "Widgets", "home screen", "lock screen", "standby", "stand by", "dynamic island",
+                    "artwork", "glass", "vinyl", "minimal", "now playing"),
             ]),
             SettingsGroupSpec(id: "checkForUpdates", header: "Updates", rows: [
                 row(.checkForUpdates, "Check for Updates", "update", "version", "download", "install", "ipa", "github"),
@@ -280,6 +296,8 @@ enum SettingsCatalog {
                 row(.playNextOnSwipe, L10n.playNextOnSwipe, "swipe", "queue"),
                 row(.dontRepeatSongs, L10n.dontRepeatSongs, "radio", "suggestions"),
                 row(.hideVolumeBar, L10n.hideVolumeBar, "volume", "player"),
+                row(.hideStatusBarInPlayer, L10n.hideStatusBarInPlayer, L10n.hideStatusBarInPlayerSubtitle,
+                    "status bar", "immersive", "fullscreen", "full screen", "player", "clock", "battery", "signal"),
                 row(.showQueueHistory, L10n.showQueueHistory, "player", "queue", "history", "previously played"),
                 row(.hideSongStatus, L10n.hideSongStatus, "player", "playing from", "played by"),
             ]),

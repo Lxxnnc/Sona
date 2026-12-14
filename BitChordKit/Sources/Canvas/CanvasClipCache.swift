@@ -127,6 +127,38 @@ public final class CanvasClipCache: Sendable {
         return nil
     }
 
+    /// A 3:4 portrait MP4 suitable for the iOS lock screen's `3x4` animated artwork key, cropping
+    /// narrower portrait clips (e.g. 9:16 Spotify Canvas) once and caching the result on disk.
+    public func fetchTallCroppedClip(
+        for artwork: CanvasArtwork, session: URLSession = BitChordHTTP.session
+    ) async -> URL? {
+        do {
+            guard let primary = artwork.playbackURLs.first else { return nil }
+            let cropKey = primary.appendingPathExtension("3x4.mp4")
+            if let cached = localFile(for: cropKey) { return cached }
+            guard let sourceFile = await fetchLocalClip(for: artwork, session: session),
+                  !Task.isCancelled else { return nil }
+
+            let tempURL = FileManager.default.temporaryDirectory
+                .appending(path: "bitchord-crop-\(UUID().uuidString).mp4")
+            defer { try? FileManager.default.removeItem(at: tempURL) }
+
+            switch await CanvasClipCropper.cropTo3x4IfNeeded(sourceURL: sourceFile, destinationURL: tempURL) {
+            case .alreadyValidTall:
+                return sourceFile
+            case .cropped:
+                let data = try Data(contentsOf: tempURL)
+                guard !data.isEmpty else { return nil }
+                return store(data, for: cropKey)
+            case .unsuitable:
+                return nil
+            }
+        } catch {
+            canvasLogWarning("CanvasClipCache: tall crop storage failed: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
     /// Drops every cached clip.
     public func clear() {
         lock.withLock {

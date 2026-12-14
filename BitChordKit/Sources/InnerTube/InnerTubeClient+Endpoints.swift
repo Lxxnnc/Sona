@@ -485,6 +485,31 @@ extension InnerTubeClient {
         _ = try await editPlaylist(playlistId, actions: [["action": "ACTION_SET_PLAYLIST_NAME", "playlistName": .string(title)]])
     }
 
+    /// A missing field means leave it alone. An empty description explicitly clears it.
+    func updatePlaylist(playlistId: String, title: String?, description: String?, privacy: PlaylistPrivacy?) async throws {
+        do {
+            var actions: [InnerTubeJSON] = []
+            if let title {
+                actions.append(["action": "ACTION_SET_PLAYLIST_NAME", "playlistName": .string(title)])
+            }
+            if let description {
+                actions.append(["action": "ACTION_SET_PLAYLIST_DESCRIPTION", "playlistDescription": .string(description)])
+            }
+            if let privacy {
+                actions.append(["action": "ACTION_SET_PLAYLIST_PRIVACY", "playlistPrivacy": .string(privacy.apiValue)])
+            }
+            guard !actions.isEmpty else { return }
+            let response = try await editPlaylist(playlistId, actions: actions)
+            try Self.throwIfRefused(response, what: "playlist update")
+            guard response.s("status") == "STATUS_SUCCEEDED" else {
+                throw InnerTubeError.invalidResponse("Missing playlist edit confirmation")
+            }
+        } catch {
+            if !(error is CancellationError) { DebugLog.w("InnerTube", "Playlist update was not confirmed") }
+            throw error
+        }
+    }
+
     /// Moves a playlist entry before `successorSetVideoId`, or to the end when `successorSetVideoId`
     /// is nil. Uses per-entry `setVideoId`s so duplicate songs in one playlist stay distinct.
     public func moveInPlaylist(playlistId: String, setVideoId: String, successorSetVideoId: String?) async throws {

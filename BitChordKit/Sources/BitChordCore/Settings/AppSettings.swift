@@ -35,12 +35,17 @@ public final class AppSettings {
     // MARK: Constants
 
     nonisolated public static let defaultAudioCacheLimitBytes: Int64 = 512 * 1_024 * 1_024
+    /// Largest fixed budget. Unlimited uses the same stored value as Android's Long.MAX_VALUE.
     nonisolated public static let maxAudioCacheLimitBytes: Int64 = 10 * 1_024 * 1_024 * 1_024
+    nonisolated public static let unlimitedAudioCacheLimitBytes: Int64 = .max
     nonisolated public static let lyricsOffsetRangeMs: ClosedRange<Int> = -5_000...5_000
     nonisolated public static let defaultUpgradeLengthSlackSeconds = 3
     nonisolated public static let upgradeLengthSlackRange: ClosedRange<Int> = 0...10
     /// PORTING: crossfade 0–12 s.
     nonisolated public static let crossfadeRange: ClosedRange<Int> = 0...12
+    /// Blur radius (in points) for live looping Canvas artwork behind fullscreen lyrics.
+    nonisolated public static let defaultLyricsCanvasBlurRadius = 28
+    nonisolated public static let lyricsCanvasBlurRange: ClosedRange<Int> = 0...60
     /// PORTING Q10: 0.5×–2×.
     nonisolated public static let playbackSpeedRange: ClosedRange<Float> = 0.5...2.0
     /// How many playlists ``pinnedPlaylists`` can hold.
@@ -149,12 +154,22 @@ public final class AppSettings {
         didSet { write(.skipSilence, skipSilence) }
     }
 
+    /// Fade the player during the final ten seconds of a timed sleep countdown.
+    public var sleepTimerFadeOut: Bool = true {
+        didSet { write(.sleepTimerFadeOut, sleepTimerFadeOut) }
+    }
+
     /// Level every track to the same loudness using YouTube's per-track loudness figure
     /// (``ResolvedStream/loudnessDb``). On by default: a queue drawn from several sources spans
     /// mastering eras fifteen decibels apart. It is still a gain, so the audio pipeline readout
     /// names it as the first stage altering samples.
     public var loudnessNormalization: Bool = true {
         didSet { write(.loudnessNormalization, loudnessNormalization) }
+    }
+
+    /// Keep the original track level when playing through the built-in speaker.
+    public var loudnessOffOnSpeaker: Bool = true {
+        didSet { write(.loudnessOffOnSpeaker, loudnessOffOnSpeaker) }
     }
 
     /// Whether a source offering a Dolby Atmos rendition may serve it. The listener's answer,
@@ -227,11 +242,14 @@ public final class AppSettings {
         didSet { write(.showBestPart, showBestPart) }
     }
 
-    /// Disk budget for cached audio, clamped to default…10 GB (the floor is the default, not zero).
+    /// Disk budget for cached audio. Only the explicit Unlimited value skips the fixed range.
     public var audioCacheLimitBytes: Int64 = AppSettings.defaultAudioCacheLimitBytes {
         didSet {
-            let clamped = audioCacheLimitBytes.clamped(to: Self.defaultAudioCacheLimitBytes...Self.maxAudioCacheLimitBytes)
-            if clamped != audioCacheLimitBytes { audioCacheLimitBytes = clamped; return }
+            if audioCacheLimitBytes != Self.unlimitedAudioCacheLimitBytes {
+                let range = Self.defaultAudioCacheLimitBytes...Self.maxAudioCacheLimitBytes
+                let clamped = audioCacheLimitBytes.clamped(to: range)
+                if clamped != audioCacheLimitBytes { audioCacheLimitBytes = clamped; return }
+            }
             write(.audioCacheLimitBytes, audioCacheLimitBytes)
         }
     }
@@ -326,6 +344,11 @@ public final class AppSettings {
         didSet { write(.hideVolumeBar, hideVolumeBar) }
     }
 
+    /// Hide the system status bar while Now Playing is expanded.
+    public var hideStatusBarInPlayer: Bool = false {
+        didSet { write(.hideStatusBarInPlayer, hideStatusBarInPlayer) }
+    }
+
     /// Shows up to 25 previously played songs above Now playing in the queue.
     public var showQueueHistory: Bool = false {
         didSet { write(.showQueueHistory, showQueueHistory) }
@@ -344,6 +367,11 @@ public final class AppSettings {
     /// Cover art as a full-bleed banner off the top of the screen rather than a square card.
     public var fullBleedArtwork: Bool = true {
         didSet { write(.fullBleedArtwork, fullBleedArtwork) }
+    }
+
+    /// Show the full song length at the trailing end of the Now Playing progress bar.
+    public var showTotalDuration: Bool = false {
+        didSet { write(.showTotalDuration, showTotalDuration) }
     }
 
     /// v1.5's backdrop: four quantised blobs drifting behind the player. Off by default (a mostly
@@ -387,6 +415,11 @@ public final class AppSettings {
         didSet { write(.prioritizeSpotifyCanvas, prioritizeSpotifyCanvas) }
     }
 
+    /// Keep the saved Spotify session and preferences while using other artwork providers.
+    public var disableSpotifyCanvas: Bool = false {
+        didSet { write(.disableSpotifyCanvas, disableSpotifyCanvas) }
+    }
+
     // MARK: Lyrics
 
     /// Time-synced lyrics on the player. Reaches third-party databases for every track, so it stays
@@ -395,9 +428,23 @@ public final class AppSettings {
         didSet { write(.syncedLyrics, syncedLyrics) }
     }
 
+    /// Hide the line above the progress bar while keeping the full lyrics panel available.
+    public var hideLyricsPreview: Bool = false {
+        didSet { write(.hideLyricsPreview, hideLyricsPreview) }
+    }
+
     /// Blurs unfocused lyric lines, keeping the active line sharp.
     public var lyricsBlur: Bool = true {
         didSet { write(.lyricsBlur, lyricsBlur) }
+    }
+
+    /// Blur radius (in points) for live looping Canvas artwork behind fullscreen lyrics.
+    public var lyricsCanvasBlurRadius: Int = AppSettings.defaultLyricsCanvasBlurRadius {
+        didSet {
+            let clamped = lyricsCanvasBlurRadius.clamped(to: Self.lyricsCanvasBlurRange)
+            if clamped != lyricsCanvasBlurRadius { lyricsCanvasBlurRadius = clamped; return }
+            write(.lyricsCanvasBlurRadius, lyricsCanvasBlurRadius)
+        }
     }
 
     /// Positive values delay synced lyrics, negative bring them forward. Clamped to ±5 s.
@@ -449,6 +496,11 @@ public final class AppSettings {
         didSet { writeCredential(.paxSenixApiKey, paxSenixApiKey) }
     }
 
+    /// User-issued developer key for api.spicylyrics.org (Keychain). Set with ``setSpicyLyricsApiKey(_:)``.
+    public private(set) var spicyLyricsApiKey: String = "" {
+        didSet { writeCredential(.spicyLyricsApiKey, spicyLyricsApiKey) }
+    }
+
     // MARK: Library
 
     /// Whether Replay may look up genres by artist name (the one part of Replay that isn't local).
@@ -463,6 +515,18 @@ public final class AppSettings {
 
     public var downloadedMusicSort: LocalMusicSort = .titleAsc {
         didSet { write(.downloadedMusicSort, downloadedMusicSort.rawValue) }
+    }
+
+    public var cachedMusicSort: CachedMusicSort = .recent {
+        didSet { write(.cachedMusicSort, cachedMusicSort.rawValue) }
+    }
+
+    public var cachedMusicViewType: LibraryViewType = .list {
+        didSet { write(.cachedMusicViewType, cachedMusicViewType.rawValue) }
+    }
+
+    public var cachedMusicOrder: [String] = [] {
+        didSet { write(.cachedMusicOrder, Self.encodeStringList(cachedMusicOrder)) }
     }
 
     /// Saved custom track ID sequence for Local Music when `localMusicSort == .custom`.
@@ -820,6 +884,11 @@ public final class AppSettings {
         paxSenixApiKey = Self.normalizedPaxSenixKey(value)
     }
 
+    /// Stores the SpicyLyrics developer key, trimmed and without a pasted `Bearer ` prefix.
+    public func setSpicyLyricsApiKey(_ value: String) {
+        spicyLyricsApiKey = Self.normalizedPaxSenixKey(value)
+    }
+
     /// Puts the lyrics source list, its order and ``prioritizeSyllableSync`` back the way a fresh
     /// install has them. ``syncedLyrics`` is left alone: this is "start over on *which* lyrics".
     public func resetLyricsSourceSettings() {
@@ -1034,7 +1103,9 @@ public final class AppSettings {
         smartFadeEnabled = readBool(.smartFadeEnabled, default: false)
         automixPerformanceMode = readEnum(.automixPerformanceMode, default: .balanced)
         skipSilence = readBool(.skipSilence, default: false)
+        sleepTimerFadeOut = readBool(.sleepTimerFadeOut, default: true)
         loudnessNormalization = readBool(.loudnessNormalization, default: true)
+        loudnessOffOnSpeaker = readBool(.loudnessOffOnSpeaker, default: true)
         dolbyAtmos = readBool(.dolbyAtmos, default: true)
         migrateDirectSourceStream()
         directSourceStream = readEnum(.directSourceStream, default: .off)
@@ -1069,10 +1140,12 @@ public final class AppSettings {
         reduceAnimation = readBool(.reduceAnimation, default: false)
         reduceDynamicBlur = readBool(.reduceDynamicBlur, default: false)
         hideVolumeBar = readBool(.hideVolumeBar, default: false)
+        hideStatusBarInPlayer = readBool(.hideStatusBarInPlayer, default: false)
         showQueueHistory = readBool(.showQueueHistory, default: false)
         hideSongStatus = readBool(.hideSongStatus, default: false)
         hideTopPicks = readBool(.hideTopPicks, default: false)
         fullBleedArtwork = readBool(.fullBleedArtwork, default: true)
+        showTotalDuration = readBool(.showTotalDuration, default: false)
         legacyMeshGradient = readBool(.legacyMeshGradient, default: false)
         lastPlayerScreen = readEnum(.lastPlayerScreen, default: .main)
         liveActivityEnabled = readBool(.liveActivityEnabled, default: false)
@@ -1081,19 +1154,26 @@ public final class AppSettings {
         canvasOverCellular = readBool(.canvasOverCellular, default: false)
         spotifyCanvasAutoHide = readBool(.spotifyCanvasAutoHide, default: true)
         prioritizeSpotifyCanvas = readBool(.prioritizeSpotifyCanvas, default: false)
+        disableSpotifyCanvas = readBool(.disableSpotifyCanvas, default: false)
 
         syncedLyrics = readBool(.syncedLyrics, default: true)
+        hideLyricsPreview = readBool(.hideLyricsPreview, default: false)
         lyricsBlur = readBool(.lyricsBlur, default: true)
+        lyricsCanvasBlurRadius = readInt(.lyricsCanvasBlurRadius, default: Self.defaultLyricsCanvasBlurRadius)
         lyricsOffsetMs = readInt(.lyricsOffsetMs, default: 0)
         translationLanguage = readString(.translationLanguage) ?? ""
         lyricsSources = readLyricsSources()
         lyricsSourceOrder = Self.completedOrder(Self.parseNames(readString(.lyricsSourceOrder)))
         prioritizeSyllableSync = readBool(.prioritizeSyllableSync, default: false)
         paxSenixApiKey = readCredential(.paxSenixApiKey)
+        spicyLyricsApiKey = readCredential(.spicyLyricsApiKey)
 
         replayGenres = readBool(.replayGenres, default: true)
         localMusicSort = readEnum(.localMusicSort, default: .titleAsc)
         downloadedMusicSort = readEnum(.downloadedMusicSort, default: .titleAsc)
+        cachedMusicSort = readEnum(.cachedMusicSort, default: .recent)
+        cachedMusicViewType = readEnum(.cachedMusicViewType, default: .list)
+        cachedMusicOrder = Self.decodeStringList(readString(.cachedMusicOrder))
         localMusicOrder = Self.decodeStringList(readString(.localMusicOrder))
         downloadedMusicOrder = Self.decodeStringList(readString(.downloadedMusicOrder))
         showCacheFolder = readBool(.showCacheFolder, default: false)

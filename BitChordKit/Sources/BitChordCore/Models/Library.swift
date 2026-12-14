@@ -237,6 +237,19 @@ public enum PlaylistPrivacy: String, Codable, Hashable, Sendable, CaseIterable {
     public var apiValue: String { rawValue }
 }
 
+/// Editable fields from the playlist header. Missing visibility must never default to public or private.
+public struct PlaylistMetadata: Equatable, Sendable {
+    public var title: String
+    public var description: String
+    public var privacy: PlaylistPrivacy?
+
+    public init(title: String, description: String, privacy: PlaylistPrivacy?) {
+        self.title = title
+        self.description = description
+        self.privacy = privacy
+    }
+}
+
 /// One of the account's own playlists, as the picker lists them.
 ///
 /// `playlistId` is the raw id (no `VL`), which is what the edit endpoint takes; ``browseId`` is the

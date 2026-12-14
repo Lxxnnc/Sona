@@ -289,7 +289,7 @@ struct PlayerHeroState: Equatable {
 enum NowPlayingLayout {
     /// The player's side margin (Android's `PLAYER_GUTTER`).
     static let gutter: CGFloat = 30
-    /// The widest the player's column gets on a big window.
+    /// Standard column width, also used to determine the full-bleed artwork cutoff.
     static let maxWidth: CGFloat = 560
     /// The least a landscape window has to offer before the player splits into two columns.
     static let landscapeMinWidth: CGFloat = 560

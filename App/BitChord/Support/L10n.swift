@@ -222,6 +222,10 @@ enum L10n {
     static var brandAccount: String { tr("brand_account") }
     /// Buttons
     static var buttons: String { tr("buttons") }
+    /// Connect to the internet to play this partial song.
+    static var cachedSongNeedsConnection: String { tr("cached_song_needs_connection") }
+    /// Partial
+    static var cachedSongPartial: String { tr("cached_song_partial") }
     /// Cancel
     static var cancel: String { tr("cancel") }
     /// Cancel all
@@ -280,6 +284,14 @@ enum L10n {
     static var connected: String { tr("connected") }
     /// Connected, presence off
     static var connectedPresenceOff: String { tr("connected_presence_off") }
+    /// Next Track
+    static var controlNextTrack: String { tr("control_next_track") }
+    /// Play/Pause
+    static var controlPlayPause: String { tr("control_play_pause") }
+    /// Quick Search
+    static var controlQuickSearch: String { tr("control_quick_search") }
+    /// Start a 30-minute sleep timer or cancel the current timer.
+    static var controlSleepTimerDescription: String { tr("control_sleep_timer_description") }
     /// Convert to audio
     static var convertToAudio: String { tr("convert_to_audio") }
     /// Convert to video
@@ -350,6 +362,10 @@ enum L10n {
     static var directSourceStreamQueueOnlySubtitle: String { tr("direct_source_stream_queue_only_subtitle") }
     /// Start on a higher priority source; YouTube remains the fallback.
     static var directSourceStreamSubtitle: String { tr("direct_source_stream_subtitle") }
+    /// Disable Spotify Canvas
+    static var disableSpotifyCanvas: String { tr("disable_spotify_canvas") }
+    /// Use animated artwork from Apple Music, Tidal and the community. Your Spotify login stays saved.
+    static var disableSpotifyCanvasSubtitle: String { tr("disable_spotify_canvas_subtitle") }
     /// Disconnect
     static var disconnect: String { tr("disconnect") }
     /// Discord
@@ -580,10 +596,18 @@ enum L10n {
     static var hebrew: String { tr("hebrew") }
     /// Hi-Res Lossless
     static var hiResLossless: String { tr("hi_res_lossless") }
+    /// Hide Lyrics Preview
+    static var hideLyricsPreview: String { tr("hide_lyrics_preview") }
+    /// Hide the line above the progress bar. Tap the Lyrics button to see the full lyrics.
+    static var hideLyricsPreviewSubtitle: String { tr("hide_lyrics_preview_subtitle") }
     /// Hide Song Status
     static var hideSongStatus: String { tr("hide_song_status") }
     /// Hides the “Playing from” or “Played by” text in the main player
     static var hideSongStatusSubtitle: String { tr("hide_song_status_subtitle") }
+    /// Hide status bar in player
+    static var hideStatusBarInPlayer: String { tr("hide_status_bar_in_player") }
+    /// Hides the clock, battery and signal icons while the player is open
+    static var hideStatusBarInPlayerSubtitle: String { tr("hide_status_bar_in_player_subtitle") }
     /// Hide volume bar
     static var hideVolumeBar: String { tr("hide_volume_bar") }
     /// Removes the volume slider from the main player
@@ -952,6 +976,8 @@ enum L10n {
     static var loudnessNormalization: String { tr("loudness_normalization") }
     /// Levels every track to the same loudness
     static var loudnessNormalizationSubtitle: String { tr("loudness_normalization_subtitle") }
+    /// Disable on Built-in Speaker
+    static var loudnessOffOnSpeaker: String { tr("loudness_off_on_speaker") }
     /// Target loudness
     static var loudnessTarget: String { tr("loudness_target") }
     /// Quieter suits headphones; louder suits a car or a phone speaker
@@ -966,6 +992,10 @@ enum L10n {
     static var lyricsAlreadyRomanized: String { tr("lyrics_already_romanized") }
     /// Lyrics by %1$s
     static func lyricsBy(_ a1: String) -> String { String(format: tr("lyrics_by"), locale: LanguageBundle.locale, a1) }
+    /// Lyrics canvas blur
+    static var lyricsCanvasBlur: String { tr("lyrics_canvas_blur") }
+    /// Blur applied to live Canvas behind fullscreen lyrics
+    static var lyricsCanvasBlurSubtitle: String { tr("lyrics_canvas_blur_subtitle") }
     /// Lyrics debug logs
     static var lyricsDebugLogs: String { tr("lyrics_debug_logs") }
     /// Show live API queries and scraper activity in the lyrics panel
@@ -1244,6 +1274,13 @@ enum L10n {
     static var playback: String { tr("playback") }
     /// Now playing
     static var playbackChannelName: String { tr("playback_channel_name") }
+    /// VoiceOver progress with the time remaining or the full track duration.
+    static func playbackProgress(elapsed: String, trailing: String, showTotal: Bool) -> String {
+        let format = tr(showTotal ? "playback_progress_total" : "playback_progress_remaining")
+        return String(format: format, locale: LanguageBundle.locale, elapsed, trailing)
+    }
+    /// Playback speed
+    static var playbackSpeed: String { tr("playback_speed") }
     /// Played by %1$s
     static func playedBy(_ a1: String) -> String { String(format: tr("played_by"), locale: LanguageBundle.locale, a1) }
     /// Playing from %1$s
@@ -1316,6 +1353,10 @@ enum L10n {
     static var remindMeLater: String { tr("remind_me_later") }
     /// Remove
     static var remove: String { tr("remove") }
+    /// Remove from history
+    static var removeFromHistory: String { tr("remove_from_history") }
+    /// Couldn't remove from history
+    static var removeFromHistoryFailed: String { tr("remove_from_history_failed") }
     /// Remove from library
     static var removeFromLibrary: String { tr("remove_from_library") }
     /// Remove from Liked Music
@@ -1396,6 +1437,8 @@ enum L10n {
     static var replaySubtitle: String { tr("replay_subtitle") }
     /// Your listening had a 
     static var replaySummaryStart: String { tr("replay_summary_start") }
+    /// Reset
+    static var reset: String { tr("reset") }
     /// Reset to default
     static var resetToDefault: String { tr("reset_to_default") }
     /// Retry
@@ -1590,6 +1633,10 @@ enum L10n {
     static var showNerdStatsSubtitle: String { tr("show_nerd_stats_subtitle") }
     /// Show original lyrics
     static var showOriginalLyrics: String { tr("show_original_lyrics") }
+    /// Show total duration
+    static var showTotalDuration: String { tr("show_total_duration") }
+    /// Shows the song's full length instead of the time remaining
+    static var showTotalDurationSubtitle: String { tr("show_total_duration_subtitle") }
     /// Show what I am playing
     static var showWhatPlaying: String { tr("show_what_playing") }
     /// Shuffle
@@ -1620,6 +1667,12 @@ enum L10n {
     static var skipSilenceSubtitle: String { tr("skip_silence_subtitle") }
     /// Sleep timer
     static var sleepTimer: String { tr("sleep_timer") }
+    /// Custom
+    static var sleepTimerCustom: String { tr("sleep_timer_custom") }
+    /// Fade out before pausing
+    static var sleepTimerFadeOut: String { tr("sleep_timer_fade_out") }
+    /// Lower playback volume during the last 10 seconds of the sleep timer.
+    static var sleepTimerFadeOutSubtitle: String { tr("sleep_timer_fade_out_subtitle") }
     /// Smart audio alignment
     static var smartVersionAlignment: String { tr("smart_version_alignment") }
     /// Analyze audio waveforms to match the exact corresponding playback moment
@@ -1662,6 +1715,10 @@ enum L10n {
     static var songCacheLimit: String { tr("song_cache_limit") }
     /// Keeps downloaded audio on disk for instant seeking and replays
     static var songCacheLimitSubtitle: String { tr("song_cache_limit_subtitle") }
+    /// Unlimited
+    static var songCacheUnlimited: String { tr("song_cache_unlimited") }
+    /// No fixed limit. BitChord aims to keep 1 GB free.
+    static var songCacheUnlimitedSubtitle: String { tr("song_cache_unlimited_subtitle") }
     /// %1$d song
     static func songCount(_ a1: Int) -> String { String(format: tr("song_count"), locale: LanguageBundle.locale, a1) }
     /// %1$s, %2$s
@@ -1684,10 +1741,14 @@ enum L10n {
     static var sortDateModified: String { tr("sort_date_modified") }
     /// Default order
     static var sortDefault: String { tr("sort_default") }
+    /// Largest first
+    static var sortLargestFirst: String { tr("sort_largest_first") }
     /// Sort
     static var sortLibrary: String { tr("sort_library") }
     /// Sort music
     static var sortMusic: String { tr("sort_music") }
+    /// Recently cached
+    static var sortRecentlyCached: String { tr("sort_recently_cached") }
     /// Sort songs
     static var sortSongs: String { tr("sort_songs") }
     /// Alphabetical (A to Z)
@@ -1730,6 +1791,14 @@ enum L10n {
     static var spatialAudioSubtitle: String { tr("spatial_audio_subtitle") }
     /// sp_dc token
     static var spdcToken: String { tr("spdc_token") }
+    /// SpicyLyrics API key
+    static var spicyLyricsApiKey: String { tr("spicy_lyrics_api_key") }
+    /// Configured
+    static var spicyLyricsApiKeyConfigured: String { tr("spicy_lyrics_api_key_configured") }
+    /// Optional — add key for SpicyLyrics
+    static var spicyLyricsApiKeyOptional: String { tr("spicy_lyrics_api_key_optional") }
+    /// Paste API key
+    static var spicyLyricsApiKeyPlaceholder: String { tr("spicy_lyrics_api_key_placeholder") }
     /// Auto-hide player controls
     static var spotifyCanvasAutoHide: String { tr("spotify_canvas_auto_hide") }
     /// Collapse the half-player after 5 seconds while Spotify Canvas is playing
@@ -1744,6 +1813,8 @@ enum L10n {
     static var standard: String { tr("standard") }
     /// Start radio
     static var startRadio: String { tr("start_radio") }
+    /// Start timer
+    static var startSleepTimer: String { tr("start_sleep_timer") }
     /// Starting
     static var starting: String { tr("starting") }
     /// Status
@@ -1824,6 +1895,8 @@ enum L10n {
     static var thai: String { tr("thai") }
     /// Theme
     static var theme: String { tr("theme") }
+    /// This iPad
+    static var thisIPad: String { tr("this_ipad") }
     /// This month
     static var thisMonth: String { tr("this_month") }
     /// This phone
@@ -1872,6 +1945,8 @@ enum L10n {
     static var unknownArtist: String { tr("unknown_artist") }
     /// unknown error
     static var unknownError: String { tr("unknown_error") }
+    /// Unknown source
+    static var unknownSource: String { tr("unknown_source") }
     /// Unpin
     static var unpin: String { tr("unpin") }
     /// Unsubscribe

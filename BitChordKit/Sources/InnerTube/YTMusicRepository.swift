@@ -196,6 +196,27 @@ public final class YTMusicRepository: Sendable {
         try await call("history") { try await self.fetchHistory() }
     }
 
+    /// History screen only. Recents and recommendation callers never need account actions.
+    public func historyPage() async throws -> InnerTubeParser.HistoryPage {
+        do {
+            return try await call("history:page") {
+                InnerTubeParser.parseHistory(try await self.client.browse(Self.historyBrowseId))
+            }
+        } catch {
+            if Task.isCancelled { throw CancellationError() }
+            throw error
+        }
+    }
+
+    public func removeFromHistory(token: String) async throws {
+        do {
+            try await call("history:remove") { try await self.client.sendFeedback(token: token) }
+        } catch {
+            if Task.isCancelled { throw CancellationError() }
+            throw error
+        }
+    }
+
     /// Account listening history for the Recents feed (CarPlay's browse tree); empty signed out.
     public func recents() async throws -> [Song] {
         try await call("recents") {
@@ -880,6 +901,39 @@ public final class YTMusicRepository: Sendable {
 
     public func removeFromPlaylist(playlistId: String, entries: [PlaylistEntryRef]) async throws {
         try await call("playlist:remove") { try await self.client.removeFromPlaylist(playlistId: playlistId, entries: entries) }
+    }
+
+    public func playlistMetadata(playlistId: String) async throws -> PlaylistMetadata {
+        do {
+            return try await call("playlist:details") {
+                let page = try await self.client.browse("VL" + playlistId.removingPrefix("VL"))
+                guard let metadata = InnerTubeParser.parsePlaylistMetadata(page, playlistId: playlistId) else {
+                    throw InnerTubeError.missingData("No editable playlist header")
+                }
+                return metadata
+            }
+        } catch {
+            // Treat a cancelled transport as a dismissed editor, even when it reports a URL error.
+            try Task.checkCancellation()
+            throw error
+        }
+    }
+
+    public func updatePlaylist(playlistId: String, from original: PlaylistMetadata, to draft: PlaylistMetadata) async throws {
+        do {
+            try await call("playlist:edit") {
+                try await self.client.updatePlaylist(
+                    playlistId: playlistId,
+                    title: draft.title == original.title ? nil : draft.title,
+                    description: draft.description == original.description ? nil : draft.description,
+                    privacy: draft.privacy == original.privacy ? nil : draft.privacy
+                )
+            }
+        } catch {
+            // Treat a cancelled transport as a dismissed editor, even when it reports a URL error.
+            try Task.checkCancellation()
+            throw error
+        }
     }
 
     public func renamePlaylist(playlistId: String, title: String) async throws {

@@ -164,6 +164,88 @@ extension View {
 
 // MARK: - Compact (2×2)
 
+/// A background-free small widget for StandBy. Keep the title and controls readable at a distance.
+struct StandByWidgetContent: View {
+    let face: WidgetFace
+    let art: WidgetArt?
+    let style: WidgetStyle
+
+    var body: some View {
+        VStack(spacing: 5) {
+            if face.hasTrack {
+                // Give the cover the space left after the text and transport, including on narrow displays.
+                GeometryReader { proxy in
+                    cover(size: min(proxy.size.height, proxy.size.width * 0.72))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .accessibilityHidden(true)
+            } else {
+                Image(systemName: "music.note")
+                    .font(.largeTitle.weight(.semibold))
+                    .accessibilityHidden(true)
+            }
+
+            VStack(spacing: 1) {
+                Text(face.title)
+                    .font(.system(size: 17, weight: .bold))
+                    .lineLimit(face.artist == nil ? 2 : 1)
+                if let artist = face.artist {
+                    Text(artist)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .lineLimit(1)
+                }
+            }
+            .minimumScaleFactor(0.82)
+            .multilineTextAlignment(.center)
+            .accessibilityElement(children: .combine)
+
+            if face.hasTrack {
+                if style == .glass {
+                    WidgetProgressBar(progress: face.progress)
+                }
+                HStack(spacing: 0) {
+                    WidgetControl(intent: PreviousTrackIntent(), symbol: "backward.fill",
+                                  label: SharedStrings.widgetPrevious, opacity: face.opacity(.previous),
+                                  isLive: face.hasTrack, glyph: 17, height: 36)
+                    WidgetPlayControl(face: face, appearance: playAppearance, glyphSize: 17)
+                    WidgetControl(intent: NextTrackIntent(), symbol: "forward.fill",
+                                  label: SharedStrings.widgetNext, opacity: face.opacity(.next),
+                                  isLive: face.hasTrack, glyph: 17, height: 36)
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    private func cover(size: CGFloat) -> some View {
+        if style == .vinyl, art != nil {
+            VinylSleeveAndDiscView(art: art, sleeveSize: size)
+        } else {
+            ArtThumbnail(art: art, size: size, translucentEmpty: true)
+                .overlay(alignment: .bottomTrailing) {
+                    if style == .minimal {
+                        Image(systemName: "waveform")
+                            .font(.system(size: 13, weight: .bold))
+                            .padding(4)
+                            .background(WidgetPalette.crimson, in: Circle())
+                            .offset(x: 5, y: 2)
+                    }
+                }
+        }
+    }
+
+    private var playAppearance: WidgetPlayButtonAppearance {
+        switch style {
+        case .artwork, .vinyl: return .solidWhiteCircle(size: 36)
+        case .glass: return .frostedCircle(size: 36)
+        case .minimal: return .minimalCapsule(width: 46, height: 36)
+        }
+    }
+}
+
 struct StyledCompactContent: View {
     var face: WidgetFace
     var art: WidgetArt?

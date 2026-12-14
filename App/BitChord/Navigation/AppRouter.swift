@@ -248,6 +248,11 @@ final class AppRouter {
         case .search(let query, let play):
             nowPlaying.close()
             sheet = nil
+            if query.isEmpty {
+                pendingSearch = nil
+                select(.search)
+                return
+            }
             selectedTab = .search
             paths[.search] = []
             pendingSearch = PendingSearch(query: query, play: play)

@@ -132,6 +132,19 @@ struct WidgetsScreen: View {
                     }
                     .allowsHitTesting(false)
 
+                    widgetPreviewCard("StandBy") {
+                        HStack(spacing: 12) {
+                            StandByWidgetContent(face: WidgetFace(previewSnapshot), art: previewArt, style: selectedStyle)
+                                .padding(8)
+                                .frame(width: 142, height: 142)
+                            StandByWidgetContent(face: WidgetFace(nil), art: nil, style: selectedStyle)
+                                .padding(8)
+                                .frame(width: 142, height: 142)
+                        }
+                        .background(.black, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    }
+                    .allowsHitTesting(false)
+
                     widgetPreviewCard("4×2 Wide (Medium)") {
                         WideWidgetView(snapshot: previewSnapshot, art: previewArt, style: selectedStyle, canvas: .inline)
                             .frame(width: 296, height: 140)

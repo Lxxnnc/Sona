@@ -2,7 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "offline_backup" : {
-      "comment" : "Cached songs title in Settings → Storage and Library: songs kept whole in the audio cache.",
+      "comment" : "Cached songs title in Settings → Storage and Library: complete and partial songs in the audio cache.",
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cached songs" } } }
     },
     "offline_backup_subtitle" : {
@@ -11,7 +11,7 @@
     },
     "offline_backup_empty" : {
       "comment" : "Empty state for the Cached songs list.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No cached songs yet. Songs you play will appear here so they still play offline." } } }
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No cached songs yet. Songs you play will appear here as audio is saved." } } }
     },
     "show_cache_folder" : {
       "comment" : "Settings → Storage toggle to show Cached songs in Library.",

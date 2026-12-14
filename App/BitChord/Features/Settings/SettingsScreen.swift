@@ -1,4 +1,5 @@
 import BitChordCore
+import Combine
 import Lyrics
 import Replay
 import Sources
@@ -27,6 +28,7 @@ struct SettingsScreen: View {
     @Environment(PlayerController.self) private var player
 
     @State private var query = ""
+    @State private var playerFillsWindow = true
     @State private var metered: Bool?
     @State private var picking: QualityTarget?
     @State private var pickingDownloadQuality = false
@@ -120,10 +122,15 @@ struct SettingsScreen: View {
             }
         }
         .modifier(SettingsHubSearchableModifier(enabled: category == nil, query: $query))
+        .onGeometryChange(for: Bool.self, of: { NowPlayingLayout.fillsWindow(width: $0.size.width) }) {
+            playerFillsWindow = $0
+        }
         .onAppear {
             #if DEBUG
             if category == nil, let presetQuery = SettingsDebugLaunch.takeSearchQuery() {
                 query = presetQuery
+            } else if category == nil, SettingsDebugLaunch.takeCachedSongs() {
+                openingCachedSongs = true
             } else if category == nil, SettingsDebugLaunch.takeAbout() {
                 openingAbout = true
             }
@@ -138,7 +145,14 @@ struct SettingsScreen: View {
         .navigationDestination(isPresented: $openingCachedSongs) { OfflineBackupScreen() }
         .navigationDestination(isPresented: $openingAbout) { AboutScreen() }
         .task {
-            cachedSongCount = await app.offlineBackup.songs().count
+            guard category == nil || category == .storage else { return }
+            for await _ in app.offlineBackup.changes.values {
+                let count = await app.offlineBackup.cachedSongs().count
+                guard !Task.isCancelled else { return }
+                cachedSongCount = count
+            }
+        }
+        .task {
             for await status in app.network.statusUpdates() {
                 metered = status.isMetered
             }
@@ -203,6 +217,7 @@ struct SettingsScreen: View {
 
     private var visibility: SettingsVisibility {
         SettingsVisibility(automix: settings.smartFadeEnabled,
+                           fullScreenCoverArt: UIDevice.current.userInterfaceIdiom != .pad || playerFillsWindow,
                            animatedCanvas: settings.animatedCanvas,
                            syncedLyrics: settings.syncedLyrics,
                            alternateIcons: UIApplication.shared.supportsAlternateIcons,
@@ -335,6 +350,9 @@ struct SettingsScreen: View {
         case .loudnessNormalization:
             SettingsToggleRow(symbol: "speaker.wave.2.fill", title: L10n.loudnessNormalization,
                               subtitle: L10n.loudnessNormalizationSubtitle, isOn: $settings.loudnessNormalization)
+        case .loudnessOffOnSpeaker:
+            SettingsSubToggleRow(title: L10n.loudnessOffOnSpeaker, isOn: $settings.loudnessOffOnSpeaker)
+                .disabled(!settings.loudnessNormalization)
         case .crossfade:
             SettingsSliderRow(symbol: "water.waves", title: L10n.crossfade, subtitle: L10n.crossfadeSubtitle,
                               value: settings.crossfadeSeconds == 0 ? L10n.off : L10n.secondsShort(settings.crossfadeSeconds),
@@ -355,6 +373,9 @@ struct SettingsScreen: View {
             // iOS the detector runs in the app's own tap, so the plain subtitle is always true.
             SettingsToggleRow(symbol: "speaker.slash.fill", title: L10n.skipSilence,
                               subtitle: L10n.skipSilenceSubtitle, isOn: $settings.skipSilence)
+        case .sleepTimerFadeOut:
+            SettingsToggleRow(symbol: AppSymbol.sleepTimer, title: L10n.sleepTimerFadeOut,
+                              subtitle: L10n.sleepTimerFadeOutSubtitle, isOn: $settings.sleepTimerFadeOut)
         case .spatialAudio:
             // Held off for the length of an Atmos track (the object mix is spatialized already);
             // said on the row because the switch stays where the listener left it.
@@ -396,10 +417,11 @@ struct SettingsScreen: View {
             SettingsToggleRow(symbol: "drop.halffull", title: L10n.reduceDynamicBlur,
                               subtitle: L10n.reduceDynamicBlurSubtitle, isOn: $settings.reduceDynamicBlur)
         case .fullScreenCoverArt:
-            // Android hides this where its player can't fill the window; the iOS player always
-            // does (a full-screen cover on iPhone and iPad), so the row is always here.
             SettingsToggleRow(symbol: "arrow.up.left.and.arrow.down.right", title: L10n.fullScreenCoverArt,
                               subtitle: L10n.fullScreenCoverArtSubtitle, isOn: $settings.fullBleedArtwork)
+        case .showTotalDuration:
+            SettingsToggleRow(symbol: "clock", title: L10n.showTotalDuration,
+                              subtitle: L10n.showTotalDurationSubtitle, isOn: $settings.showTotalDuration)
         case .legacyMeshGradient:
             SettingsToggleRow(symbol: "circle.hexagongrid.fill", title: L10n.legacyMeshGradient,
                               subtitle: L10n.legacyMeshGradientSubtitle, isOn: $settings.legacyMeshGradient)
@@ -424,9 +446,25 @@ struct SettingsScreen: View {
             }
             .buttonStyle(SettingsRowButtonStyle())
             .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 10, trailing: 16))
+        case .lyricsCanvasBlur:
+            SettingsSliderRow(
+                symbol: "sparkles.tv",
+                title: L10n.lyricsCanvasBlur,
+                subtitle: L10n.lyricsCanvasBlurSubtitle,
+                value: settings.lyricsCanvasBlurRadius == 0 ? L10n.off : "\(settings.lyricsCanvasBlurRadius) pt",
+                sliderValue: Binding(
+                    get: { Double(settings.lyricsCanvasBlurRadius) },
+                    set: { settings.lyricsCanvasBlurRadius = Int($0.rounded()) }
+                ),
+                range: Double(AppSettings.lyricsCanvasBlurRange.lowerBound)...Double(AppSettings.lyricsCanvasBlurRange.upperBound),
+                step: 4
+            )
         case .syncedLyrics:
             SettingsToggleRow(symbol: "text.alignleft", title: L10n.syncedLyrics,
                               subtitle: L10n.syncedLyricsSubtitle, isOn: $settings.syncedLyrics)
+        case .hideLyricsPreview:
+            SettingsSubToggleRow(title: L10n.hideLyricsPreview, subtitle: L10n.hideLyricsPreviewSubtitle,
+                                 isOn: $settings.hideLyricsPreview)
         case .lyricsBlur:
             SettingsToggleRow(symbol: "aqi.medium", title: L10n.blurUnfocusedLyrics,
                               subtitle: L10n.blurUnfocusedLyricsSubtitle, isOn: $settings.lyricsBlur)
@@ -501,7 +539,7 @@ struct SettingsScreen: View {
                               value: SongCacheLimit.format(megabytes: mb),
                               sliderValue: Binding(get: { Double(SongCacheLimit.megabytes(ofBytes: settings.audioCacheLimitBytes)) },
                                                    set: { settings.audioCacheLimitBytes = SongCacheLimit.bytes(ofMegabytes: Int($0.rounded())) }),
-                              range: Double(SongCacheLimit.minMB)...Double(SongCacheLimit.maxMB),
+                              range: Double(SongCacheLimit.minMB)...Double(SongCacheLimit.unlimitedStopMB),
                               step: Double(SongCacheLimit.stepMB))
         case .clearSongCache:
             SettingsRow(symbol: "trash", title: L10n.clearSongCache, subtitle: L10n.clearSongCacheSubtitle) {
@@ -549,6 +587,9 @@ struct SettingsScreen: View {
         case .hideVolumeBar:
             SettingsToggleRow(symbol: "speaker.slash", title: L10n.hideVolumeBar,
                               subtitle: L10n.hideVolumeBarSubtitle, isOn: $settings.hideVolumeBar)
+        case .hideStatusBarInPlayer:
+            SettingsToggleRow(symbol: "rectangle.topthird.inset.filled", title: L10n.hideStatusBarInPlayer,
+                              subtitle: L10n.hideStatusBarInPlayerSubtitle, isOn: $settings.hideStatusBarInPlayer)
         case .showQueueHistory:
             SettingsToggleRow(symbol: "clock.arrow.circlepath", title: L10n.showQueueHistory,
                               subtitle: L10n.showQueueHistorySubtitle, isOn: $settings.showQueueHistory)
@@ -587,7 +628,7 @@ struct SettingsScreen: View {
             AppIconPickerRow()
         case .widgets:
             SettingsRow(symbol: "rectangle.3.group.fill", title: "Widgets",
-                        subtitle: "Home screen & Lock Screen widgets") {
+                        subtitle: "Home Screen, Lock Screen & StandBy") {
                 openingWidgets = true
             }
         case .checkForUpdates:
@@ -807,6 +848,7 @@ enum SettingsDebugLaunch {
     @MainActor private static var consumedOpen = false
     @MainActor private static var consumedQuery = false
     @MainActor private static var consumedAbout = false
+    @MainActor private static var consumedCachedSongs = false
 
     static var rawTarget: String? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -824,6 +866,12 @@ enum SettingsDebugLaunch {
         guard !consumedQuery, let rawTarget, rawTarget.hasPrefix("search:") else { return nil }
         consumedQuery = true
         return String(rawTarget.dropFirst("search:".count)).replacingOccurrences(of: "+", with: " ")
+    }
+
+    @MainActor static func takeCachedSongs() -> Bool {
+        guard !consumedCachedSongs, rawTarget == "cachedSongs" else { return false }
+        consumedCachedSongs = true
+        return true
     }
 
     @MainActor static func takeAbout() -> Bool {

@@ -9,8 +9,7 @@ import SwiftUI
 // which the lyrics panel reads too.
 
 /// The current lyric over the scrubber — or the line saying why there isn't one. Tapping it
-/// opens the full lyrics. Switched off in Settings it goes entirely, leaving its one-line slot so
-/// the controls don't move.
+/// opens the full lyrics. The preview takes no space when hidden.
 struct PlayerLyricStrip: View {
     let session: LyricsSession
     var onOpen: () -> Void
@@ -19,22 +18,17 @@ struct PlayerLyricStrip: View {
     @Environment(AppSettings.self) private var settings
 
     var body: some View {
-        Group {
-            if settings.syncedLyrics {
-                content
-            } else {
-                Color.clear
-            }
+        if settings.syncedLyrics && !settings.hideLyricsPreview {
+            content
+                .font(.headline)
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 26)
+                // The slider's touch target reaches above the drawn bar.
+                .offset(y: 6)
+                .accessibilityIdentifier("nowPlaying.lyricStrip")
         }
-        .font(.headline)
-        .foregroundStyle(.white)
-        .lineLimit(1)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 26)
-        // The slider's touch target reaches above the drawn bar, so the strip reads as further
-        // off it than it is; nudged down into that dead space (CurrentLyricStrip's offset).
-        .offset(y: 6)
-        .accessibilityIdentifier("nowPlaying.lyricStrip")
     }
 
     @ViewBuilder

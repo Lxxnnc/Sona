@@ -1,5 +1,6 @@
 import BitChordCore
 import SwiftUI
+import Theming
 import UIKit
 
 /// Where a track goes: one of the account's playlists, or a new one (ports
@@ -389,14 +390,7 @@ struct NewPlaylistForm: View {
                 VStack(spacing: 0) {
                     PillNameField(placeholder: L10n.playlistName, text: $name, focused: $focused, onSubmit: submit)
                     SheetHeading(text: L10n.whoCanSeeIt.uppercased(with: LanguageBundle.locale))
-                    HStack(spacing: 8) {
-                        ForEach(PlaylistPrivacy.allCases, id: \.self) { option in
-                            PrivacyPill(option: option, selected: option == privacy) { privacy = option }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 6)
+                    PlaylistPrivacyOptions(selection: privacy) { privacy = $0 }
                 }
                 .padding(.bottom, 28)
             }
@@ -413,6 +407,169 @@ struct NewPlaylistForm: View {
         guard canCreate else { return }
         focused = false
         onCreate(name, privacy)
+    }
+}
+
+/// The editor starts from the live playlist header, never a possibly stale Library card.
+struct EditPlaylistSheet: View {
+    let playlist: UserPlaylist
+    let listener: String
+
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var original: PlaylistMetadata?
+    @State private var draft = PlaylistMetadata(title: "", description: "", privacy: nil)
+    @State private var loadFailed = false
+    @State private var loadAttempt = 0
+    @State private var saving = false
+    @State private var saveFailed = false
+    @FocusState private var nameFocused: Bool
+
+    private var store: CollectionsStore { CollectionsStore.shared(for: model) }
+
+    private var changes: PlaylistMetadata? {
+        guard let original, !saving else { return nil }
+        var edited = draft
+        if draft.title != original.title {
+            edited.title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return edited.title.isEmpty || edited == original ? nil : edited
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SheetTopBar(
+                leadingSymbol: "xmark", leadingLabel: L10n.cancel, leadingIdentifier: "playlist.cancelEdit",
+                onLeading: { dismiss() },
+                confirmLabel: L10n.save, confirmEnabled: changes != nil, confirmIdentifier: "playlist.saveEdit",
+                onConfirm: save
+            ) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.tr("edit_playlist")).font(CollectionsType.title)
+                    if !store.service.accountName.isEmpty {
+                        Text(store.service.accountName).font(CollectionsType.bodySmall).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+            }
+            SheetDivider()
+            if saving { ProgressView().padding(.top, 8) }
+            if saveFailed {
+                Label(L10n.tr("playlist_save_failed"), systemImage: "exclamationmark.circle")
+                    .foregroundStyle(.red)
+                    .padding(.horizontal, 22)
+                    .padding(.top, 12)
+            }
+            if original != nil {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        SheetHeading(text: L10n.playlistName)
+                        PillNameField(placeholder: L10n.playlistName, text: $draft.title,
+                                      focused: $nameFocused, verticalPadding: 8) {
+                            nameFocused = false
+                        }
+                        SheetHeading(text: L10n.tr("playlist_description"))
+                        TextField(L10n.tr("playlist_description"), text: $draft.description, axis: .vertical)
+                            .font(CollectionsType.body)
+                            .lineLimit(3...8)
+                            .padding(12)
+                            .background { PlaylistControlBackground(shape: RoundedRectangle(cornerRadius: 11)) }
+                            .padding(.horizontal, 22)
+                            .padding(.vertical, 8)
+                            .accessibilityIdentifier("playlist.description")
+                        SheetHeading(text: L10n.whoCanSeeIt)
+                        PlaylistPrivacyOptions(selection: draft.privacy) { draft.privacy = $0 }
+                        if draft.privacy == nil {
+                            Text(L10n.tr("playlist_visibility_unknown"))
+                                .font(CollectionsType.bodySmall)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 22)
+                        }
+                    }
+                    .padding(.bottom, 24)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .scrollBounceBehavior(.basedOnSize)
+            } else if loadFailed {
+                MessageState(message: L10n.tr("playlist_load_failed"), actionLabel: L10n.retry) {
+                    loadAttempt += 1
+                }
+                Spacer()
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .disabled(saving)
+        .environment(\.playlistEditorGlass, true)
+        .presentationCornerRadius(26)
+        .presentationBackground {
+            if colorScheme == .dark {
+                ArtworkPaletteReader(artwork: playlist.thumbnailUrl) { palette in
+                    PlayerSheetGlassBackdrop(tintWash: palette.wash.color)
+                }
+            } else if reduceTransparency || settings.reduceDynamicBlur {
+                Color(.systemBackground)
+            } else {
+                Rectangle().fill(.thinMaterial)
+            }
+        }
+        .interactiveDismissDisabled(saving)
+        .task(id: loadAttempt) {
+            loadFailed = false
+            let details = await store.playlistMetadata(playlist, listener: listener)
+            guard !Task.isCancelled else { return }
+            guard let details else {
+                loadFailed = true
+                return
+            }
+            draft = details
+            original = details
+        }
+        .onChange(of: store.service.listenerKey) { _, current in
+            if current != listener { dismiss() }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sheet.editPlaylist")
+        .inAppLayoutDirection()
+    }
+
+    private func save() {
+        guard let original, let changes else { return }
+        nameFocused = false
+        saving = true
+        saveFailed = false
+        Task {
+            let saved = await store.updatePlaylist(playlist, listener: listener, from: original, to: changes)
+            saving = false
+            if saved {
+                dismiss()
+            } else {
+                saveFailed = true
+            }
+        }
+    }
+}
+
+private struct PlaylistPrivacyOptions: View {
+    let selection: PlaylistPrivacy?
+    let onSelect: (PlaylistPrivacy) -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { options }.fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 10) { options }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 22)
+        .padding(.vertical, 8)
+    }
+
+    private var options: some View {
+        ForEach(PlaylistPrivacy.allCases, id: \.self) { option in
+            PrivacyPill(option: option, selected: option == selection) { onSelect(option) }
+        }
     }
 }
 
@@ -437,14 +594,13 @@ private struct PrivacyPill: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
-                // Android labels these with the enum's own English words too (Models.kt).
-                Text(option.label).font(CollectionsType.title)
+                Text(L10n.tr("playlist_privacy_\(option.rawValue.lowercased())")).font(CollectionsType.title)
             }
             .foregroundStyle(selected ? AppTheme.onAccent : Color.secondary)
             .padding(.leading, 11)
             .padding(.trailing, 14)
             .padding(.vertical, 7)
-            .background(selected ? Color.primary : Color(.secondarySystemFill), in: Capsule())
+            .background { PlaylistControlBackground(shape: Capsule(), selected: selected) }
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

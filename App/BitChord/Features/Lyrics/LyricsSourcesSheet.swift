@@ -41,6 +41,8 @@ enum LyricsSourceSelection {
 struct LyricsSourcesSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppSettings.self) private var settings
+    @State private var editingSpicyKey = false
+    @State private var spicyKeyDraft = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -75,6 +77,8 @@ struct LyricsSourcesSheet: View {
             .accessibilityIdentifier("lyricsSources.list")
 
             Divider()
+            spicyApiKeyRow
+            Divider()
             syllableSyncRow
             Divider()
             AlertActionRow(label: L10n.resetToDefault, emphasised: false) {
@@ -85,6 +89,22 @@ struct LyricsSourcesSheet: View {
             Divider()
             AlertActionRow(label: L10n.done, emphasised: true) { dismiss() }
                 .accessibilityIdentifier("lyricsSources.done")
+        }
+        .alert(L10n.spicyLyricsApiKey, isPresented: $editingSpicyKey) {
+            SecureField(L10n.spicyLyricsApiKeyPlaceholder, text: $spicyKeyDraft)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button(L10n.save) {
+                settings.setSpicyLyricsApiKey(spicyKeyDraft)
+            }
+            if !settings.spicyLyricsApiKey.isEmpty {
+                Button(L10n.clear, role: .destructive) {
+                    settings.setSpicyLyricsApiKey("")
+                }
+            }
+            Button(L10n.cancel, role: .cancel) {}
+        } message: {
+            Text("api.spicylyrics.org")
         }
         .presentationDetents([.large])
         .presentationBackground(.regularMaterial)
@@ -130,6 +150,36 @@ struct LyricsSourcesSheet: View {
         .accessibilityValue(checked ? L10n.enabled : "")
         .accessibilityHint(L10n.dragToReorder)
         .accessibilityIdentifier("lyricsSources.\(source.rawValue)")
+    }
+
+    private var spicyApiKeyRow: some View {
+        let configured = !settings.spicyLyricsApiKey.isEmpty
+        return Button {
+            spicyKeyDraft = settings.spicyLyricsApiKey
+            editingSpicyKey = true
+        } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(L10n.spicyLyricsApiKey)
+                        .font(.subheadline)
+                        .foregroundStyle(.primary)
+                    Text(configured ? L10n.spicyLyricsApiKeyConfigured : L10n.spicyLyricsApiKeyOptional)
+                        .font(.caption)
+                        .foregroundStyle(configured ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: configured ? "key.fill" : "key")
+                    .font(.body)
+                    .foregroundStyle(configured ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(AlertRowButtonStyle())
+        .accessibilityIdentifier("lyricsSources.spicyApiKey")
     }
 
     /// Not a source to ask or not, but a rule about what to do once one has answered — so a row

@@ -1400,6 +1400,8 @@ final class LookAheadCopySource: AudioRangeDataSource, @unchecked Sendable {
         }
     }
 
+    var cacheOrigin: StreamOrigin? { lock.withLock { found }?.cacheOrigin }
+
     /// The copy's own, once found; until then the cache's default.
     var maxRangeBytes: Int64 {
         lock.withLock { found }?.maxRangeBytes ?? 1_024 * 1_024

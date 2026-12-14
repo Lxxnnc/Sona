@@ -16,6 +16,7 @@ public enum LyricsSource: String, Codable, Hashable, Sendable, CaseIterable, Ide
     case biniLyrics = "BINI_LYRICS"
     case betterLyrics = "BETTER_LYRICS"
     case betterLyricsPortato = "BETTER_LYRICS_PORTATO"
+    case spicyLyrics = "SPICY_LYRICS"
     case lyricsPlus = "LYRICS_PLUS"
     case simpMusic = "SIMP_MUSIC"
     case unison = "UNISON"
@@ -34,6 +35,7 @@ public enum LyricsSource: String, Codable, Hashable, Sendable, CaseIterable, Ide
         case .biniLyrics: return "BiniLyrics"
         case .betterLyrics: return "BetterLyrics"
         case .betterLyricsPortato: return "BetterLyrics Portato"
+        case .spicyLyrics: return "SpicyLyrics"
         case .lyricsPlus: return "LyricsPlus"
         case .simpMusic: return "SimpMusic"
         case .unison: return "Unison"
@@ -52,6 +54,7 @@ public enum LyricsSource: String, Codable, Hashable, Sendable, CaseIterable, Ide
         case .biniLyrics: return "The same Apple timings, matched on the recording itself"
         case .betterLyrics: return "Apple Music timings, word by word"
         case .betterLyricsPortato: return "QQ Music karaoke timings through BetterLyrics"
+        case .spicyLyrics: return "Syllable and line timings from Spicy Lyrics (uses API key)"
         case .lyricsPlus: return "Syllable by syllable, on community mirrors"
         case .simpMusic: return "Matched on the video, so never the wrong edit"
         case .unison: return "Contributed by listeners, so it has what nobody licensed"
@@ -67,7 +70,7 @@ public enum LyricsSource: String, Codable, Hashable, Sendable, CaseIterable, Ide
     /// Whether it can return per-word timings, or only whole lines.
     public var wordSynced: Bool {
         switch self {
-        case .lrcRed, .biniLyrics, .betterLyrics, .betterLyricsPortato, .lyricsPlus, .simpMusic, .unison, .lrcLib:
+        case .lrcRed, .biniLyrics, .betterLyrics, .betterLyricsPortato, .spicyLyrics, .lyricsPlus, .simpMusic, .unison, .lrcLib:
             return true
         case .youtubeTranscript, .youtubeMusic, .megalobiz, .kuGou, .genius:
             return false

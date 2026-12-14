@@ -188,6 +188,31 @@ public enum LocalMusicSort: String, Codable, Hashable, Sendable, CaseIterable {
     case custom = "CUSTOM"
 }
 
+/// Cached songs offer every local folder sort plus two cache-specific orders.
+public enum CachedMusicSort: RawRepresentable, Hashable, Sendable {
+    case local(LocalMusicSort)
+    case recent
+    case largest
+
+    public init?(rawValue: String) {
+        switch rawValue {
+        case "RECENT": self = .recent
+        case "LARGEST": self = .largest
+        default:
+            guard let sort = LocalMusicSort(rawValue: rawValue) else { return nil }
+            self = .local(sort)
+        }
+    }
+
+    public var rawValue: String {
+        switch self {
+        case .local(let sort): sort.rawValue
+        case .recent: "RECENT"
+        case .largest: "LARGEST"
+        }
+    }
+}
+
 /// Ordering for a Library "Show all" grid (playlists or albums). A card only carries a title, so
 /// there is nothing date-based to offer.
 public enum LibrarySort: String, Codable, Hashable, Sendable, CaseIterable {

@@ -34,6 +34,7 @@ final class CurrentTrackLyrics {
         var playerDurationMs: Int
         var syncedLyrics: Bool
         var lyricsSources: [String]
+        var spicyLyricsApiKey: String
     }
 
     init(makeSession: @escaping @MainActor () -> LyricsSession) {
@@ -66,7 +67,8 @@ final class CurrentTrackLyrics {
             videoId: song?.videoId,
             playerDurationMs: playerDuration > 0 ? Int(playerDuration * 1_000) : 0,
             syncedLyrics: settings.syncedLyrics,
-            lyricsSources: settings.lyricsSources.map(\.rawValue).sorted()
+            lyricsSources: settings.lyricsSources.map(\.rawValue).sorted(),
+            spicyLyricsApiKey: settings.spicyLyricsApiKey
         )
     }
 

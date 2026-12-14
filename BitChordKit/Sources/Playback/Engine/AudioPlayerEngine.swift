@@ -549,7 +549,11 @@ public final class AudioPlayerEngine {
             guard let entry else { continue }
             applySignalPath(to: entry, on: deck)
         }
-        if let entry = active.current, entry.item.id == currentItem?.id { signalPath = entry.signalPath }
+        if let entry = active.current, entry.item.id == currentItem?.id {
+            signalPath = entry.signalPath
+            // Gain can change even when the track keeps the same processing tap.
+            publishPipelineFacts(for: entry)
+        }
     }
 
     /// Lights the lock screen's like/dislike for the current item.
@@ -560,9 +564,18 @@ public final class AudioPlayerEngine {
 
     // MARK: - Sleep timer
 
+    /// Affects only timed requests. The crossfade controller handles end-of-track separately.
+    public var sleepTimerFadeOut = true {
+        didSet {
+            guard oldValue != sleepTimerFadeOut, let deadline = sleepTimer?.deadline else { return }
+            clearSleepSchedule()
+            scheduleSleep(at: deadline)
+        }
+    }
+
     public func startSleepTimer(_ request: SleepTimerRequest) {
-        sleepTask?.cancel()
-        sleepTask = nil
+        clearSleepSchedule()
+        if sleepTimer?.afterTrack == true { crossfade.onSleepTimerCleared() }
         switch request {
         case .minutes(let minutes):
             sleepTimer = SleepTimerState(presetMinutes: minutes, deadline: clock.now + TimeInterval(minutes) * 60)
@@ -577,8 +590,7 @@ public final class AudioPlayerEngine {
 
     public func cancelSleepTimer() {
         let hadTimer = sleepTimer != nil
-        sleepTask?.cancel()
-        sleepTask = nil
+        clearSleepSchedule()
         sleepTimer = nil
         updateAdvancePolicy()
         crossfade.onSleepTimerCleared()
@@ -591,15 +603,45 @@ public final class AudioPlayerEngine {
         sleepTimer?.remaining(at: clock.now)
     }
 
+    private func clearSleepSchedule() {
+        sleepTask?.cancel()
+        sleepTask = nil
+        setSleepTimerGain(1)
+    }
+
+    private func setSleepTimerGain(_ gain: Float) {
+        deckA.sleepTimerGain = gain
+        deckB.sleepTimerGain = gain
+    }
+
     private func scheduleSleep(at deadline: TimeInterval) {
         let clock = self.clock
+        let fadeDuration = sleepTimerFadeOut ? min(10, max(0, deadline - clock.now)) : 0
         sleepTask = Task { [weak self] in
-            let wait = deadline - clock.now
-            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
-            guard !Task.isCancelled, let self, self.sleepTimer?.deadline == deadline else { return }
-            PlaybackLog.info("sleep timer ran out; pausing", about: self.currentItem?.trackID)
-            self.pause()
-            self.cancelSleepTimer()
+            do {
+                // Sleep through the countdown. Derive each gain from the original deadline so
+                // delayed wake-ups and track changes cannot extend the timer.
+                let wait = deadline - clock.now - fadeDuration
+                if wait > 0 { try await Task.sleep(for: .seconds(wait)) }
+                while !Task.isCancelled, let self, self.sleepTimer?.deadline == deadline {
+                    let remaining = max(0, deadline - clock.now)
+                    if fadeDuration > 0 {
+                        self.setSleepTimerGain(Float(min(1, remaining / fadeDuration)))
+                    }
+                    if remaining == 0 {
+                        PlaybackLog.info("sleep timer ran out; pausing", about: self.currentItem?.trackID)
+                        self.pause()
+                        self.cancelSleepTimer()
+                        return
+                    }
+                    try await Task.sleep(for: .seconds(min(0.05, remaining)))
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                PlaybackLog.warning("Sleep timer interrupted", error: error)
+                if !Task.isCancelled, self?.sleepTimer?.deadline == deadline { self?.cancelSleepTimer() }
+            }
         }
     }
 

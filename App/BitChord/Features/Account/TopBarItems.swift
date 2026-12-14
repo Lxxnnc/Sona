@@ -70,7 +70,7 @@ struct TopBarPlacement: Equatable {
 
     private var isLocalFolderRoute: Bool {
         switch route {
-        case .folder, .networkLibrary: return true
+        case .folder, .networkLibrary, .offlineBackup: return true
         default: return false
         }
     }

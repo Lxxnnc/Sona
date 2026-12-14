@@ -2,6 +2,7 @@ import BitChordCore
 import Foundation
 import Playback
 import PlaybackPolicy
+import UIKit
 
 // What the player says about the stream: stats for nerds (PlayerControls.kt's PlayerNerdStatsOverlay and
 // `NerdStats.Snapshot.describe`), the quality badge between the timestamps (`LosslessOrStats`), the
@@ -125,6 +126,7 @@ extension PlaybackQualityBadge {
 
 // MARK: - Output names
 
+@MainActor
 enum PlayerOutputLabel {
     /// What to call an output on screen. Devices that carry their own name keep it; the phone's
     /// speaker and wired headphones get a label from here ("Kushagra's Phone", "Wired headphones").
@@ -152,8 +154,9 @@ enum PlayerOutputLabel {
         return label(for: active, accountName: accountName)
     }
 
-    /// "Kushagra's Phone" when the account has a name, "This phone" otherwise.
+    /// iPad uses its device label even when a phone would show the account's first name.
     static func phone(accountName: String?) -> String {
+        if UIDevice.current.userInterfaceIdiom == .pad { return L10n.thisIPad }
         let first = accountName?
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .split(whereSeparator: \.isWhitespace)
@@ -164,7 +167,7 @@ enum PlayerOutputLabel {
 
     static func symbol(for kind: AudioRouting.Kind) -> String {
         switch kind {
-        case .phone: return "iphone"
+        case .phone: return UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         case .wired: return "headphones"
         case .usb: return "cable.connector"
         case .bluetooth: return "hifispeaker"
@@ -240,7 +243,7 @@ enum PlayerPipelineWording {
             equalizerEnabled: settings.equalizerEnabled && tapped,
             equalizerDescription: settings.equalizerEnabled ? L10n.equalizer : nil,
             spatialAudio: settings.spatialAudio && tapped,
-            loudnessNormalization: settings.loudnessNormalization && tapped,
+            loudnessNormalization: settings.effectiveLoudnessNormalization && tapped,
             playbackSpeed: settings.playbackSpeed,
             tapped: tapped
         )

@@ -47,6 +47,7 @@ struct SegmentedAudioSource: AudioRangeDataSource {
     /// The stream found again and laid out afresh (see ``refreshing(_:expiresAt:)``).
     typealias Refresh = @Sendable () async throws -> SegmentedAudioSource
 
+    let cacheOrigin: StreamOrigin?
     let initialization: Data
     let parts: [Part]
     let headers: [String: String]
@@ -70,7 +71,9 @@ struct SegmentedAudioSource: AudioRangeDataSource {
 
     /// Without `readSegment`, each read is `fetch`'s, handed over whole.
     init(initialization: Data, parts: [Part], headers: [String: String], fetch: @escaping Fetch, readSegment: ReadSegment? = nil,
-         stallTimer: @escaping StallTimer = SegmentedAudioSource.waitOutStallWindow, knownDuration: TimeInterval? = nil) {
+         stallTimer: @escaping StallTimer = SegmentedAudioSource.waitOutStallWindow, knownDuration: TimeInterval? = nil,
+         cacheOrigin: StreamOrigin? = nil) {
+        self.cacheOrigin = cacheOrigin
         self.initialization = initialization
         self.parts = parts
         self.headers = headers
@@ -192,7 +195,7 @@ struct SegmentedAudioSource: AudioRangeDataSource {
         let seconds = durations.count == media.count ? durations.reduce(0, +) : 0
         let known = seconds > 0 ? seconds : stream.durationSeconds.map(TimeInterval.init)
         return SegmentedAudioSource(initialization: initialization, parts: parts, headers: headers, fetch: fetch, readSegment: readSegment,
-                                    stallTimer: stallTimer, knownDuration: known)
+                                    stallTimer: stallTimer, knownDuration: known, cacheOrigin: stream.origin)
     }
 
     /// Each media segment's length from its `#EXTINF`, in playlist order.

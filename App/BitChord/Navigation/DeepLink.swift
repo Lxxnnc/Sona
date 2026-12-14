@@ -79,8 +79,8 @@ enum DeepLink: Hashable {
             if host == "playlist", !id.hasPrefix("VL") { return .page(browseId: "VL\(id)") }
             return .page(browseId: id)
         case "search":
-            guard let q = query("q") ?? (path.isEmpty ? nil : path), !q.isEmpty else { return nil }
-            return .search(query: q, play: query("play") == "1" || query("play") == "true")
+            let q = query("q") ?? path
+            return .search(query: q, play: !q.isEmpty && (query("play") == "1" || query("play") == "true"))
         case "resume": return .resume
         case "audio-output", "audiooutput", "output": return .audioOutput
         case "settings": return .route(.settings)

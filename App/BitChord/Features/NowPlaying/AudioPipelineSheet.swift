@@ -160,9 +160,3 @@ private struct SignalBus: View {
         .accessibilityHidden(true)
     }
 }
-
-/// A pipeline as it stood when the sheet was asked for, for `sheet(item:)`.
-struct PlayerPipelineSnapshot: Identifiable {
-    let id = UUID()
-    let pipeline: AudioPipeline
-}

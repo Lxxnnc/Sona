@@ -6,6 +6,216 @@ import SwiftUI
 
 private let localMusicViewLog = Logger(subsystem: "com.music.bitchord", category: "LocalMusicView")
 
+// MARK: - Shared folder appearance
+
+struct FolderBackdrop: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let dark = colorScheme == .dark
+        ZStack {
+            LinearGradient(
+                stops: dark ? [
+                    .init(color: Color(white: 0.14), location: 0),
+                    .init(color: Color(white: 0.08), location: 0.28),
+                    .init(color: Color(white: 0.03), location: 0.56),
+                    .init(color: Color.black, location: 0.82),
+                ] : [
+                    .init(color: Color(white: 0.90), location: 0),
+                    .init(color: Color(white: 0.96), location: 0.34),
+                    .init(color: Color.white, location: 0.78),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            GeometryReader { proxy in
+                RadialGradient(
+                    stops: dark ? [
+                        .init(color: Color.white.opacity(0.06), location: 0),
+                        .init(color: Color.clear, location: 1),
+                    ] : [
+                        .init(color: Color.white.opacity(0.65), location: 0),
+                        .init(color: Color.clear, location: 1),
+                    ],
+                    center: UnitPoint(x: 0.5, y: 0.18),
+                    startRadius: 12,
+                    endRadius: max(240, proxy.size.width * 0.72)
+                )
+                .frame(width: proxy.size.width, height: max(320, proxy.size.height * 0.52))
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+struct FolderCoverStyle: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(AppSettings.self) private var settings
+
+    func body(content: Content) -> some View {
+        let dark = colorScheme == .dark
+        let cardTint = dark ? Color(white: 0.08).opacity(0.84) : Color.white.opacity(0.65)
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        content
+            .foregroundStyle(Color.secondary.opacity(dark ? 0.78 : 0.65))
+            .liquidGlassSurface(in: shape, interactive: false, tint: cardTint, reduceBlur: settings.reduceDynamicBlur)
+            .shadow(color: .black.opacity(dark ? 0.48 : 0.10), radius: 18, y: 10)
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Shared folder controls
+
+struct FolderSearchToggle: View {
+    @Binding var searching: Bool
+    @Binding var query: String
+    var focus: FocusState<Bool>.Binding
+    let identifier: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button {
+            Haptics.shared.play(.select)
+            withAnimation(reduceMotion ? .linear(duration: 0.14) : .spring(response: 0.34, dampingFraction: 0.86)) {
+                if searching {
+                    searching = false
+                    query = ""
+                    focus.wrappedValue = false
+                } else {
+                    searching = true
+                }
+            }
+        } label: {
+            Image(systemName: searching ? AppSymbol.close : AppSymbol.search)
+        }
+        .accessibilityLabel(searching ? L10n.closeSearch : L10n.searchThisFolder)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+/// A folder keeps its header above search and scrolls the input into view as the keyboard appears.
+struct FolderSearchField: View {
+    @Binding var query: String
+    @Binding var searching: Bool
+    var focus: FocusState<Bool>.Binding
+    let identifier: String
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: AppSymbol.search)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField(L10n.searchThisFolder, text: $query)
+                .font(CollectionsType.body)
+                .focused(focus)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .accessibilityIdentifier(identifier)
+            Button {
+                if query.isEmpty {
+                    withAnimation(.snappy(duration: 0.25)) {
+                        searching = false
+                        focus.wrappedValue = false
+                    }
+                } else {
+                    query = ""
+                }
+            } label: {
+                Image(systemName: AppSymbol.close)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 30, height: 30)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(query.isEmpty ? L10n.closeSearch : L10n.clearSearch)
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 46)
+        .liquidGlassSurface(
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous),
+            interactive: false,
+            reduceBlur: settings.reduceDynamicBlur
+        )
+        .padding(.horizontal, AppTheme.gutter)
+        .padding(.top, 14)
+    }
+}
+
+struct FolderSearchScroll: ViewModifier {
+    let reader: ScrollViewProxy
+    let searching: Bool
+    var focus: FocusState<Bool>.Binding
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: searching) {
+                guard searching else { return }
+                do {
+                    try await Task.sleep(for: .milliseconds(60))
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, searching else { return }
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    reader.scrollTo("localSearch", anchor: .top)
+                }
+                focus.wrappedValue = true
+            }
+    }
+}
+
+struct FolderSortChoices: View {
+    let selection: LocalMusicSort?
+    let onSelect: (LocalMusicSort) -> Void
+
+    var body: some View {
+        ForEach(LocalMusicSort.allCases, id: \.self) { option in
+            Button {
+                onSelect(option)
+            } label: {
+                if option == selection {
+                    Label(option.label, systemImage: AppSymbol.check)
+                } else {
+                    Text(option.label)
+                }
+            }
+        }
+    }
+}
+
+struct FolderLayoutActions: View {
+    let viewType: LibraryViewType
+    let identifier: String
+    let onSwitch: (LibraryViewType) -> Void
+    let onReorder: (() -> Void)?
+
+    var body: some View {
+        Button {
+            Haptics.shared.play(.select)
+            withAnimation(.snappy(duration: 0.3)) {
+                onSwitch(viewType == .grid ? .list : .grid)
+            }
+        } label: {
+            Label(viewType == .grid ? L10n.switchToListView : L10n.switchToGridView,
+                  systemImage: viewType == .grid ? AppSymbol.listView : AppSymbol.gridView)
+        }
+        .accessibilityIdentifier("\(identifier).viewType")
+        if let onReorder {
+            Button {
+                Haptics.shared.play(.tap)
+                onReorder()
+            } label: {
+                Label(DownloadsText.customReorder, systemImage: "arrow.up.and.down.text.horizontal")
+            }
+            .accessibilityIdentifier("\(identifier).customReorder")
+        }
+    }
+}
+
 /// Ports ui/screens/LocalFolder.kt & DetailScreen.kt (release layout for Downloads & Local Music):
 /// a centered hero icon card, title/subtitle/duration meta, Play & Shuffle pills,
 /// PillSegmentedControl tabs (Songs / Artists / Albums), collapsible top-bar search, sort/view menu,
@@ -47,9 +257,7 @@ struct LocalMusicView: View {
     @Environment(PlayerController.self) private var player
     @Environment(AppRouter.self) private var router
     @Environment(AppSettings.self) private var settings
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(title: String, subtitle: String? = nil, browseId: String, songs: [Song],
          collections: [DownloadedCollection] = [], isDownloads: Bool, emptyMessage: String? = nil,
@@ -78,6 +286,14 @@ struct LocalMusicView: View {
 
     private var sort: LocalMusicSort {
         state.isDownloads ? settings.downloadedMusicSort : settings.localMusicSort
+    }
+
+    private func setSort(_ value: LocalMusicSort) {
+        if state.isDownloads {
+            settings.downloadedMusicSort = value
+        } else {
+            settings.localMusicSort = value
+        }
     }
 
     private var viewType: LibraryViewType {
@@ -125,7 +341,7 @@ struct LocalMusicView: View {
             }
         }
         .animation(.snappy(duration: 0.25), value: state.isSelecting)
-        .background { localBackdrop }
+        .background { FolderBackdrop() }
         .navigationTitle(showNavTitle || state.isSelecting || state.inDrillDown ? title : "")
         #if DEBUG
         .task(id: songs.count) { applyDebugTargets(listing) }
@@ -153,73 +369,24 @@ struct LocalMusicView: View {
             if !state.isSelecting && !state.inDrillDown {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if !songs.isEmpty {
-                        Button {
-                            Haptics.shared.play(.select)
-                            withAnimation(reduceMotion ? .linear(duration: 0.14) : .spring(response: 0.34, dampingFraction: 0.86)) {
-                                if searching {
-                                    searching = false
-                                    state.query = ""
-                                    searchFocused = false
-                                } else {
-                                    searching = true
-                                }
-                            }
-                        } label: {
-                            Image(systemName: searching ? AppSymbol.close : AppSymbol.search)
-                        }
-                        .accessibilityLabel(searching ? L10n.closeSearch : L10n.searchThisFolder)
-                        .accessibilityIdentifier("downloads.searchToggle")
+                        FolderSearchToggle(searching: $searching, query: $state.query, focus: $searchFocused,
+                                           identifier: "downloads.searchToggle")
                     }
                     Menu {
                         Section {
-                            ForEach(LocalMusicSort.allCases, id: \.self) { option in
-                                Button {
-                                    if state.isDownloads {
-                                        settings.downloadedMusicSort = option
-                                    } else {
-                                        settings.localMusicSort = option
-                                    }
-                                } label: {
-                                    if option == sort {
-                                        Label(option.label, systemImage: AppSymbol.check)
-                                    } else {
-                                        Text(option.label)
-                                    }
-                                }
-                            }
+                            FolderSortChoices(selection: sort, onSelect: setSort)
                         }
                         Section {
-                            Button {
-                                Haptics.shared.play(.select)
-                                let next: LibraryViewType = viewType == .grid ? .list : .grid
-                                withAnimation(.snappy(duration: 0.3)) {
-                                    if state.isDownloads {
-                                        settings.downloadedMusicViewType = next
-                                    } else {
-                                        settings.localMusicViewType = next
-                                    }
+                            FolderLayoutActions(viewType: viewType, identifier: "downloads", onSwitch: { next in
+                                if state.isDownloads {
+                                    settings.downloadedMusicViewType = next
+                                } else {
+                                    settings.localMusicViewType = next
                                 }
-                            } label: {
-                                Label(
-                                    viewType == .grid ? L10n.switchToListView : L10n.switchToGridView,
-                                    systemImage: viewType == .grid ? AppSymbol.listView : AppSymbol.gridView
-                                )
-                            }
-                            .accessibilityIdentifier("downloads.viewType")
-                            if !listing.sorted.isEmpty {
-                                Button {
-                                    Haptics.shared.play(.tap)
-                                    if state.isDownloads {
-                                        settings.downloadedMusicSort = .custom
-                                    } else {
-                                        settings.localMusicSort = .custom
-                                    }
-                                    showingReorder = true
-                                } label: {
-                                    Label(DownloadsText.customReorder, systemImage: "arrow.up.and.down.text.horizontal")
-                                }
-                                .accessibilityIdentifier("downloads.customReorder")
-                            }
+                            }, onReorder: listing.sorted.isEmpty ? nil : {
+                                setSort(.custom)
+                                showingReorder = true
+                            })
                             if let onImport {
                                 Button {
                                     Haptics.shared.play(.tap)
@@ -322,10 +489,12 @@ struct LocalMusicView: View {
         .sheet(isPresented: $showingReorder) {
             LocalMusicReorderSheet(
                 title: title,
-                isDownloads: state.isDownloads,
                 songs: listing.sorted,
                 symbol: state.isDownloads ? "arrow.down.to.line" : "folder.fill"
-            )
+            ) { ids in
+                setSort(.custom)
+                settings.setLocalMusicOrder(ids, isDownloads: state.isDownloads)
+            }
         }
     }
 
@@ -389,50 +558,6 @@ struct LocalMusicView: View {
     }
 
     // MARK: - Search & Selection Bar
-
-    /// Inline filter pill expanded under the hero actions when the top-bar Search button is tapped.
-    private var inlineSearchField: some View {
-        HStack(spacing: 10) {
-            Image(systemName: AppSymbol.search)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            TextField(L10n.searchThisFolder, text: $state.query)
-                .font(CollectionsType.body)
-                .focused($searchFocused)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .accessibilityIdentifier("downloads.search")
-            Button {
-                if state.query.isEmpty {
-                    withAnimation(.snappy(duration: 0.25)) {
-                        searching = false
-                        searchFocused = false
-                    }
-                } else {
-                    state.query = ""
-                }
-            } label: {
-                Image(systemName: AppSymbol.close)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 30, height: 30)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(state.query.isEmpty ? L10n.closeSearch : L10n.clearSearch)
-        }
-        .padding(.horizontal, 12)
-        .frame(height: 46)
-        .liquidGlassSurface(
-            in: RoundedRectangle(cornerRadius: 14, style: .continuous),
-            interactive: false,
-            reduceBlur: settings.reduceDynamicBlur
-        )
-        .padding(.horizontal, AppTheme.gutter)
-        .padding(.top, 14)
-    }
 
     /// DownloadSelectionBar: the Downloads folder's replacement for the search field.
     private func selectionBar(_ listing: LocalMusicListing) -> some View {
@@ -500,45 +625,7 @@ struct LocalMusicView: View {
         )
     }
 
-    // MARK: - Monochrome Black & White Gradient Backdrop + Hero + Tabs + Content
-
-    /// Stable monochrome black-and-white gradient so folder pages never wash out or shift colors.
-    @ViewBuilder
-    private var localBackdrop: some View {
-        let dark = colorScheme == .dark
-        ZStack {
-            LinearGradient(
-                stops: dark ? [
-                    .init(color: Color(white: 0.14), location: 0),
-                    .init(color: Color(white: 0.08), location: 0.28),
-                    .init(color: Color(white: 0.03), location: 0.56),
-                    .init(color: Color.black, location: 0.82),
-                ] : [
-                    .init(color: Color(white: 0.90), location: 0),
-                    .init(color: Color(white: 0.96), location: 0.34),
-                    .init(color: Color.white, location: 0.78),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            GeometryReader { proxy in
-                RadialGradient(
-                    stops: dark ? [
-                        .init(color: Color.white.opacity(0.06), location: 0),
-                        .init(color: Color.clear, location: 1),
-                    ] : [
-                        .init(color: Color.white.opacity(0.65), location: 0),
-                        .init(color: Color.clear, location: 1),
-                    ],
-                    center: UnitPoint(x: 0.5, y: 0.18),
-                    startRadius: 12,
-                    endRadius: max(240, proxy.size.width * 0.72)
-                )
-                .frame(width: proxy.size.width, height: max(320, proxy.size.height * 0.52))
-            }
-        }
-        .ignoresSafeArea()
-    }
+    // MARK: - Folder header, tabs and content
 
     private var heroSymbol: String {
         switch browseId {
@@ -558,25 +645,17 @@ struct LocalMusicView: View {
 
     private func heroHeader(listing: LocalMusicListing, containerSize: CGSize) -> some View {
         let sleeveSize = heroSleeveSize(for: containerSize)
-        let dark = colorScheme == .dark
-        let cardTint = dark ? Color(white: 0.08).opacity(0.84) : Color.white.opacity(0.65)
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         let queue = listing.songs.isEmpty ? listing.sorted : listing.songs
         let playtime = listing.sorted.playtime
         let countText = L10n.trackCountPlural(listing.sorted.count)
         let meta = [countText, playtime].compactMap { $0 }.joined(separator: " · ")
 
         return VStack(spacing: 0) {
-            ZStack {
-                Image(systemName: heroSymbol)
-                    .font(.system(size: sleeveSize * 0.34, weight: .bold))
-                    .foregroundStyle(Color.secondary.opacity(dark ? 0.78 : 0.65))
-            }
-            .frame(width: sleeveSize, height: sleeveSize)
-            .liquidGlassSurface(in: shape, interactive: false, tint: cardTint, reduceBlur: settings.reduceDynamicBlur)
-            .shadow(color: .black.opacity(dark ? 0.48 : 0.10), radius: 18, y: 10)
-            .padding(.top, 8)
-            .accessibilityHidden(true)
+            Image(systemName: heroSymbol)
+                .font(.system(size: sleeveSize * 0.34, weight: .bold))
+                .frame(width: sleeveSize, height: sleeveSize)
+                .modifier(FolderCoverStyle())
+                .padding(.top, 8)
 
             Text(title)
                 .font(CollectionsType.headline)
@@ -664,7 +743,8 @@ struct LocalMusicView: View {
                 VStack(spacing: 0) {
                     heroHeader(listing: listing, containerSize: containerSize)
                     if searching, !state.isSelecting {
-                        inlineSearchField
+                        FolderSearchField(query: $state.query, searching: $searching, focus: $searchFocused,
+                                          identifier: "downloads.search")
                             .id("localSearch")
                             .transition(.asymmetric(
                                 insertion: .opacity.combined(with: .move(edge: .top)),
@@ -702,19 +782,7 @@ struct LocalMusicView: View {
             }
             .collectionsListBottomInset()
             .scrollDismissesKeyboard(.interactively)
-            .task(id: searching) {
-                guard searching else { return }
-                do {
-                    try await Task.sleep(for: .milliseconds(60))
-                } catch {
-                    return
-                }
-                guard !Task.isCancelled, searching else { return }
-                withAnimation(.easeInOut(duration: 0.25)) {
-                    reader.scrollTo("localSearch", anchor: .top)
-                }
-                searchFocused = true
-            }
+            .modifier(FolderSearchScroll(reader: reader, searching: searching, focus: $searchFocused))
         }
     }
 

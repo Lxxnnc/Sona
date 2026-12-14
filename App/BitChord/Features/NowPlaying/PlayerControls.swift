@@ -113,7 +113,7 @@ private struct SliderSheen: View {
 
 // MARK: - Scrubber
 
-/// The seek bar, with elapsed and remaining under it and the quality badge pinned between them.
+/// The seek bar with a centered quality badge between elapsed time and remaining or total time.
 /// Its own view: the position ticks four times a second and only this should redraw with it.
 struct PlayerScrubberView: View {
     let scrub: PlayerScrub
@@ -123,9 +123,14 @@ struct PlayerScrubberView: View {
     @Environment(PlayerController.self) private var player
 
     var body: some View {
-        let duration = max(player.duration, 0)
+        let length = player.duration
+        let duration = length.isFinite ? max(length, 0) : 0
         let shown = scrub.shown(position: player.heardPosition, duration: duration)
         let labels = PlayerTime.labels(fraction: shown, duration: duration)
+        let showTotal = player.settings.showTotalDuration
+        let trailing = showTotal ? PlayerTime.format(duration) : labels.remaining
+        // VoiceOver says “remaining” in the selected language, so omit the visual minus sign.
+        let spokenTime = String(trailing.trimmingPrefix("-"))
         let window = scrub.scrubbing ? nil : player.engine.transitionWindow.map { $0.start...$0.end }
         VStack(spacing: 0) {
             PlayerThinSlider(
@@ -146,7 +151,7 @@ struct PlayerScrubberView: View {
                 HStack {
                     Text(labels.elapsed)
                     Spacer()
-                    Text(duration > 0 ? labels.remaining : "--:--")
+                    Text(duration > 0 ? trailing : "--:--")
                 }
                 .font(.caption.weight(.medium).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.55))
@@ -159,7 +164,9 @@ struct PlayerScrubberView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(badge.map { "\(L10n.nowPlaying), \($0.playerLabel)" } ?? L10n.nowPlaying)
-        .accessibilityValue("\(labels.elapsed), \(labels.remaining)")
+        .accessibilityValue(duration > 0
+            ? L10n.playbackProgress(elapsed: labels.elapsed, trailing: spokenTime, showTotal: showTotal)
+            : labels.elapsed)
         .accessibilityAdjustableAction { direction in
             let step: TimeInterval = 10
             let target = direction == .increment ? player.position + step : max(player.position - step, 0)
@@ -241,6 +248,7 @@ struct PlayerShimmerText: View {
 
 /// Previous, play/pause, next. `compact` is the landscape player on a phone.
 struct PlayerTransportRow: View {
+    @Environment(\.playerControlScale) private var controlScale
     var isPlaying: Bool
     /// While the stream resolves and buffers, the play glyph would be a lie.
     var isLoading: Bool
@@ -252,9 +260,9 @@ struct PlayerTransportRow: View {
     var onNext: () -> Void
 
     var body: some View {
-        let skip: CGFloat = compact ? 30 : 36
-        let play: CGFloat = compact ? 40 : 50
-        let touch: CGFloat = compact ? 64 : 84
+        let skip: CGFloat = compact ? 30 : 36 * controlScale
+        let play: CGFloat = compact ? 40 : 50 * controlScale
+        let touch: CGFloat = compact ? 64 : 84 * controlScale
         HStack {
             Spacer(minLength: 0)
             Button {

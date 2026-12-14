@@ -55,7 +55,8 @@ struct TopPicksShelf: View {
             .scrollClipDisabled()
         }
         .padding(.bottom, BrowseMetrics.shelfBottom)
-        .task(id: picks.map(\.id).joined(separator: "|")) {
+        .task(id: CanvasQuery(ids: picks.map(\.id), allowed: canAnimateCanvas,
+                              spotifyFirst: settings.prioritizeSpotifyCanvas, spotifyDisabled: settings.disableSpotifyCanvas)) {
             await loadReleaseCanvases()
         }
     }
@@ -96,6 +97,13 @@ struct TopPicksShelf: View {
         .accessibilityIdentifier("topPickCard")
     }
 
+    private struct CanvasQuery: Equatable {
+        let ids: [String]
+        let allowed: Bool
+        let spotifyFirst: Bool
+        let spotifyDisabled: Bool
+    }
+
     private var canAnimateCanvas: Bool {
         CanvasPolicy.isAllowed(
             animatedCanvas: settings.animatedCanvas,
@@ -105,7 +113,13 @@ struct TopPicksShelf: View {
     }
 
     private func loadReleaseCanvases() async {
-        guard canAnimateCanvas else { return }
+        guard canAnimateCanvas else {
+            canvases.removeAll()
+            return
+        }
+        if settings.disableSpotifyCanvas {
+            canvases = canvases.filter { $0.value.source != .spotify }
+        }
         for pick in picks.prefix(3) where pick.kind == .latestRelease {
             if Task.isCancelled { return }
             let artist = pick.artistName ?? ""
@@ -115,6 +129,7 @@ struct TopPicksShelf: View {
                 artist: artist,
                 spotifyFirst: settings.prioritizeSpotifyCanvas
             ) {
+                guard !Task.isCancelled else { return }
                 canvases[pick.id] = found
             }
         }

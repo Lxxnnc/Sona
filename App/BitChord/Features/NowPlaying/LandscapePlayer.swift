@@ -2,6 +2,10 @@ import BitChordCore
 import PlaybackQueue
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var playerControlScale: CGFloat = 1
+}
+
 /// The player in a landscape window — a phone on its side, or a tablet (ports
 /// ui/player/LandscapePlayer.kt).
 ///
@@ -45,6 +49,16 @@ struct LandscapePlayer: View {
         ZStack(alignment: .top) {
             PlayerArtworkBlurBackdrop(url: PlayerArtworkLoader.url(for: song), palettes: app.palettes)
                 .dockFade()
+            if model.panes.lyricsOpen, let canvas = model.canvas.canvas, !settings.reduceDynamicBlur {
+                PlayerCanvasBlurBackdrop(
+                    canvas: canvas.lyricsBackdropCanvas,
+                    isPlaying: player.isPlaying,
+                    pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil,
+                    blurRadius: CGFloat(settings.lyricsCanvasBlurRadius)
+                )
+                .dockFade()
+                .transition(.opacity.animation(.easeInOut(duration: 0.36)))
+            }
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     // Unpadded: the artwork runs to both edges of the column, the way the banner
@@ -317,10 +331,13 @@ struct LandscapePlayer: View {
                     scale: PlayerArtworkPose.landscapeScale(isPlaying: player.playWhenReady, scrubbing: model.scrub.scrubbing),
                     offset: CGSize(width: PlayerSkipSwipe.artworkOffset(translation: model.swipeTranslation), height: 0)
                 )
+                let sleeveCanvas = model.panes.lyricsOpen
+                    ? (model.canvas.canvas?.squareCoverArtwork ?? model.canvas.canvas)
+                    : model.canvas.canvas
                 ZStack {
                     PlayerHeroBanner(
                         image: image,
-                        canvas: model.canvas.canvas,
+                        canvas: sleeveCanvas,
                         isPlaying: player.isPlaying,
                         pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil,
                         onCanvasRendered: { model.canvas.rendered = $0 },
@@ -374,14 +391,16 @@ struct LandscapePlayer: View {
     /// portrait deck less the row the left column already has. Centred: there's no artwork above
     /// it to hand spare height to.
     private func mainPane(compact: Bool) -> some View {
-        VStack(alignment: .leading, spacing: compact ? 2 : 8) {
+        let roomy = UIDevice.current.userInterfaceIdiom == .pad && size.width >= 880 && size.height >= 560
+        let scale: CGFloat = roomy ? 1.18 : 1
+        return VStack(alignment: .leading, spacing: compact ? 2 : 8 * scale) {
             if !settings.hideSongStatus, let caption = player.playingFrom?.caption {
                 // Tappable, as LandscapeMainPane's `onOpenCaption`: back to where the music came from.
                 Button {
                     PlayerPlaybackOrigin.open(song: song, player: player, router: router, model: model)
                 } label: {
                     Text(caption)
-                        .font(.caption2.weight(.semibold))
+                        .font((roomy ? Font.footnote : .caption2).weight(.semibold))
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.55), radius: 2, y: 1)
                         .lineLimit(1)
@@ -392,6 +411,7 @@ struct LandscapePlayer: View {
             PlayerCredits(song: song, model: model)
             PlayerDeck(song: song, model: model, showsActions: false, compact: compact)
         }
+        .environment(\.playerControlScale, scale)
         .frame(maxWidth: NowPlayingLayout.maxWidth)
         .frame(maxHeight: .infinity)
     }

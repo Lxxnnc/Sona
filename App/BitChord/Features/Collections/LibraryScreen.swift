@@ -230,7 +230,7 @@ private struct LibraryOnDeviceList: View {
 
     private struct RowItem: Identifiable {
         let id: String
-        let symbol: String
+        let symbol: String?
         let title: String
         let route: AppRoute
     }
@@ -241,7 +241,7 @@ private struct LibraryOnDeviceList: View {
             RowItem(id: "localMusic", symbol: "folder.fill", title: L10n.localMusic, route: .localMusic),
         ]
         if settings.showCacheFolder {
-            list.append(RowItem(id: "cachedSongs", symbol: "internaldrive.fill", title: DownloadsText.offlineBackup, route: .offlineBackup))
+            list.append(RowItem(id: "cachedSongs", symbol: nil, title: DownloadsText.offlineBackup, route: .offlineBackup))
         }
         if !settings.webdavUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             list.append(RowItem(id: "webdav", symbol: "server.rack", title: L10n.webdav, route: .networkLibrary(.webDAV)))
@@ -262,10 +262,17 @@ private struct LibraryOnDeviceList: View {
                     onOpenRoute(row.route)
                 } label: {
                     HStack(spacing: 14) {
-                        Image(systemName: row.symbol)
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .frame(width: 26, alignment: .center)
+                        Group {
+                            if let symbol = row.symbol {
+                                Image(systemName: symbol)
+                                    .font(.system(size: 17, weight: .semibold))
+                            } else {
+                                CacheStorageMark().frame(width: 20, height: 16)
+                            }
+                        }
+                        .foregroundStyle(.primary)
+                        .frame(width: 26)
+                        .accessibilityHidden(true)
                         Text(row.title)
                             .font(.body.weight(.medium))
                             .foregroundStyle(.primary)

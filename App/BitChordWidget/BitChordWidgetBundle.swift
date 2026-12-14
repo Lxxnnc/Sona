@@ -1,4 +1,6 @@
-// Widget bundle: home-screen (2×2, 4×2, 4×1, 4×4) + lock-screen (inline, circular, rectangular) using StaticConfiguration.
+// Home and Lock Screen widgets, Live Activity and iOS 18 Control Center controls.
+import AppIntents
+import OSLog
 import SwiftUI
 import WidgetKit
 
@@ -18,6 +20,88 @@ struct BitChordWidgetBundle: WidgetBundle {
         #if canImport(ActivityKit)
         PlaybackLiveActivity()
         #endif
+        if #available(iOS 18.0, *) {
+            PlaybackControl()
+            NextTrackControl()
+            QuickSearchControl()
+            SleepTimerControl()
+        }
+    }
+}
+
+// MARK: - Control Center
+
+@available(iOS 18.0, *)
+extension PlayerControlState: ControlValueProvider {
+    var previewValue: Bool { false }
+
+    func currentValue() async throws -> Bool {
+        do {
+            guard let defaults = NowPlayingSnapshot.sharedDefaults else { throw CocoaError(.fileReadUnknown) }
+            switch self {
+            case .playback:
+                return defaults.bool(forKey: rawValue)
+            case .sleepTimer:
+                guard let end = defaults.object(forKey: rawValue) as? Date else { return false }
+                return end > .now
+            }
+        } catch {
+            Self.log.error("Could not read control state: \(error.localizedDescription, privacy: .public)")
+            throw error
+        }
+    }
+}
+
+@available(iOS 18.0, *)
+struct PlaybackControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: PlayerControlState.playback.rawValue, provider: PlayerControlState.playback) { playing in
+            ControlWidgetButton(action: TogglePlaybackIntent()) {
+                Label(playing ? SharedStrings.widgetPause : SharedStrings.widgetPlay,
+                      systemImage: playing ? "pause.fill" : "play.fill")
+            }
+        }
+        .displayName(LocalizedStringResource("control_play_pause", defaultValue: "Play/Pause", bundle: .atURL(SharedStrings.bundle.bundleURL)))
+    }
+}
+
+@available(iOS 18.0, *)
+struct NextTrackControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        let name = LocalizedStringResource("control_next_track", defaultValue: "Next Track", bundle: .atURL(SharedStrings.bundle.bundleURL))
+        StaticControlConfiguration(kind: "com.music.bitchord.control.next") {
+            ControlWidgetButton(action: NextTrackIntent()) {
+                Label { Text(name) } icon: { Image(systemName: "forward.end.fill") }
+            }
+        }
+        .displayName(name)
+    }
+}
+
+@available(iOS 18.0, *)
+struct QuickSearchControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        let name = LocalizedStringResource("control_quick_search", defaultValue: "Quick Search", bundle: .atURL(SharedStrings.bundle.bundleURL))
+        StaticControlConfiguration(kind: "com.music.bitchord.control.search") {
+            ControlWidgetButton(action: QuickSearchIntent()) {
+                Label { Text(name) } icon: { Image(systemName: "magnifyingglass") }
+            }
+        }
+        .displayName(name)
+    }
+}
+
+@available(iOS 18.0, *)
+struct SleepTimerControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        let name = LocalizedStringResource("sleep_timer", defaultValue: "Sleep timer", bundle: .atURL(SharedStrings.bundle.bundleURL))
+        StaticControlConfiguration(kind: PlayerControlState.sleepTimer.rawValue, provider: PlayerControlState.sleepTimer) { enabled in
+            ControlWidgetToggle(isOn: enabled, action: SetSleepTimerIntent()) {
+                Label { Text(name) } icon: { Image(systemName: "moon.zzz.fill") }
+            }
+        }
+        .displayName(name)
+        .description(LocalizedStringResource("control_sleep_timer_description", defaultValue: "Start a 30-minute sleep timer or cancel the current timer.", bundle: .atURL(SharedStrings.bundle.bundleURL)))
     }
 }
 
@@ -42,7 +126,7 @@ struct NowPlayingSquareWidget: Widget {
         .description(SharedStrings.widgetSquareDescription)
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
-        .containerBackgroundRemovable(false)
+        .containerBackgroundRemovable(true)
     }
 }
 

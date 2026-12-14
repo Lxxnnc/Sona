@@ -59,9 +59,8 @@ public final class AudioStreamCache: Sendable {
         /// (Android keeps it in `noBackupFilesDir` for the same reason). Eviction already keeps it
         /// clear of the last ``minimumFreeBytes``.
         public var directory: URL
-        /// The disk budget (``AppSettings/audioCacheLimitBytes``: 512 MB by default, up to 10 GB).
-        /// Least-recently-used spans are dropped past it, so it's a ceiling rather than something
-        /// the listener has to manage.
+        /// The fixed disk budget (512 MB by default, up to 10 GB), or `Int64.max` for Unlimited.
+        /// The store still applies its free-space reserve when the user removes the fixed limit.
         public var limitBytes: Int64
         /// Free space the cache never eats into, whatever the limit says: a 10 GB limit on a phone
         /// with 3 GB free must not fill it.
@@ -182,8 +181,7 @@ public final class AudioStreamCache: Sendable {
         self.store = store
         self.readAhead = AudioCacheReadAhead(store: store, configuration: configuration)
         self.heads = AudioCacheAnalysisHeads(store: store)
-        // Fetched again on demand, so never worth a slot in the listener's iCloud backup. Set on
-        // every open: the version-update wipe makes the directory afresh, without it.
+        // Keep cached audio out of iCloud backups, including directories migrated from legacy builds.
         var directory = configuration.directory
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
@@ -392,6 +390,19 @@ public final class AudioStreamCache: Sendable {
         await store.renditions(ofTrack: trackID)
     }
 
+    /// Posted on the store queue when committed bytes change. No track or request data is included.
+    public static let contentsDidChange = Notification.Name("AudioStreamCache.contentsDidChange")
+
+    /// One snapshot of committed song bytes. Reading it never fetches audio or touches LRU order.
+    public func inventory(includeFileMetadata: Bool = false) async -> [CachedAudioFile] {
+        do {
+            return try await store.inventory(includeFileMetadata: includeFileMetadata)
+        } catch {
+            // The store logs read failures. Cancelled views discard the snapshot.
+            return []
+        }
+    }
+
     /// Every rendition that is whole on disk, across all tracks: what plays with no connection.
     public func completeRenditions() async -> [AudioCacheRendition] {
         await store.completeRenditions()
@@ -574,10 +585,24 @@ public struct AudioCacheUsage: Hashable, Sendable {
     /// clearing frees.
     public var diskBytes: Int64
     public var entryCount: Int
-    /// The user's limit.
+    /// The user's limit, or `Int64.max` when only the free-space reserve limits growth.
     public var limitBytes: Int64
     /// The limit after free-space awareness: what eviction is working to right now.
     public var ceilingBytes: Int64
+}
+
+/// One cached rendition, including partial files with a missing opening.
+public struct CachedAudioFile: Equatable, Sendable {
+    /// Only complete renditions may be inspected as audio files. The cache can evict them at any time.
+    public let inspectionURL: URL?
+    public let created: Date?
+    public let modified: Date?
+    public let contentLength: Int64?
+    public let mimeType: String?
+    public let key: AudioCacheKey
+    public let origin: StreamOrigin?
+    public let bytes: Int64
+    public let isComplete: Bool
 }
 
 /// One rendition of a recording, as the analyzer sees it. `key` names the entry, not a URL: the

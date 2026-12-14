@@ -22,6 +22,7 @@ struct PillSegmentedOption<Value: Hashable>: Identifiable {
 struct PillSegmentedControl<Value: Hashable>: View {
     let options: [PillSegmentedOption<Value>]
     let selection: Value
+    var highContrast = false
     let onSelect: (Value) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
@@ -48,13 +49,13 @@ struct PillSegmentedControl<Value: Hashable>: View {
 
     private var trackColor: Color {
         colorScheme == .dark
-            ? Color(white: 0.08).opacity(0.84)
+            ? Color(white: highContrast ? 0.13 : 0.08).opacity(0.84)
             : Color(red: 0x76 / 255, green: 0x76 / 255, blue: 0x80 / 255).opacity(0.12)
     }
 
     private var pillColor: Color {
         colorScheme == .dark
-            ? Color(white: 0.22).opacity(0.88)
+            ? Color(white: highContrast ? 0.42 : 0.22).opacity(0.88)
             : .white
     }
 
@@ -146,7 +147,7 @@ struct PillSegmentedControl<Value: Hashable>: View {
         } label: {
             Text(option.title)
                 .font(.subheadline.weight(selected ? .semibold : .medium))
-                .foregroundStyle(selected ? Color.primary : Color.secondary)
+                .foregroundStyle(selected || highContrast ? Color.primary : Color.secondary)
                 .lineLimit(1)
                 .fixedSize(horizontal: !equalWidth, vertical: false)
                 .padding(.horizontal, Self.labelHorizontalPadding)

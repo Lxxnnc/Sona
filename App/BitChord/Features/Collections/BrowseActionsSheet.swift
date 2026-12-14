@@ -10,7 +10,7 @@ import UIKit
 /// Opened by holding a card anywhere, or from a release page's own More circle. From a card: Play,
 /// Shuffle, Play next, Add to queue, Download all, Open, Share, Pin; from the page itself Play,
 /// Shuffle and Open are the buttons beside the one that opened it, so they are left off. The
-/// account's own playlists add Rename (a panel in place) and Delete (asked a second time, in place:
+/// account's own playlists add Edit playlist and Delete (asked a second time, in place:
 /// the one loss in the app a second tap can't undo); a release downloaded whole adds Delete download.
 /// Every row closes the menu first — the tracks may still have to be fetched.
 struct BrowseActionsSheet: View {
@@ -22,7 +22,6 @@ struct BrowseActionsSheet: View {
     @Environment(PlayerController.self) private var player
     @Environment(AppSettings.self) private var settings
     @Environment(\.dismiss) private var dismiss
-    @State private var renaming = false
     @State private var confirmingDelete = false
     @State private var confirmingDeleteDownload = false
     @State private var resolvingPlaylists = false
@@ -41,7 +40,7 @@ struct BrowseActionsSheet: View {
     private var fromCard: Bool { context == nil }
     private var songs: [Song] { context ?? [] }
     private var remote: Bool { !LocalBrowseID.isLocal(item.browseId) }
-    /// Whose playlist this is, read live: only a playlist the account made can be renamed or deleted,
+    /// Whose playlist this is, read live: only a playlist the account made can be edited or deleted,
     /// and the answer for a card arrives after the sheet is up.
     private var playlist: UserPlaylist? {
         store.service.isSignedIn ? store.editablePlaylist(item.browseId) : nil
@@ -56,21 +55,12 @@ struct BrowseActionsSheet: View {
     }
 
     var body: some View {
-        Group {
-            if renaming, let playlist {
-                RenamePlaylistForm(playlist: playlist, onBack: { renaming = false }) { name in
-                    close()
-                    Task { await store.renamePlaylist(playlist, to: name) }
-                }
-            } else {
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 0) { rows }
-                        .padding(.top, embeddedInOverlay ? 6 : 12)
-                        .padding(.bottom, embeddedInOverlay ? 6 : 24)
-                }
-                .scrollBounceBehavior(.basedOnSize)
-            }
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 0) { rows }
+                .padding(.top, embeddedInOverlay ? 6 : 12)
+                .padding(.bottom, embeddedInOverlay ? 6 : 24)
         }
+        .scrollBounceBehavior(.basedOnSize)
         .presentationDragIndicator(.visible)
         .onDisappear {
             playlistFetchTask?.cancel()
@@ -151,12 +141,16 @@ struct BrowseActionsSheet: View {
                 model.router.presentAfterTransition(.reorderPlaylist(item))
             }
         }
-        if playlist != nil {
-            SheetActionRow(symbol: "pencil", label: L10n.rename, identifier: "browseActions.rename") { renaming = true }
+        if let playlist {
+            if let listener = store.service.listenerKey, store.service.playlistEditor != nil {
+                SheetActionRow(symbol: "pencil", label: L10n.tr("edit_playlist"), identifier: "browseActions.editPlaylist") {
+                    close()
+                    model.router.presentAfterTransition(.editPlaylist(playlist, listener: listener))
+                }
+            }
             if confirmingDelete {
                 SheetActionRow(symbol: "trash.fill", label: L10n.deletePlaylistConfirmation(item.title), tint: .red,
                                identifier: "browseActions.confirmDelete") {
-                    guard let playlist else { return }
                     close()
                     Task { await store.deletePlaylist(playlist) }
                 }

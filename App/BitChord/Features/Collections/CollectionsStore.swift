@@ -625,13 +625,65 @@ final class CollectionsStore {
         }
     }
 
+    /// Recheck the active profile and ownership on both sides of a network request.
+    private func editor(for playlist: UserPlaylist, listener: String) throws -> any PlaylistEditing {
+        guard service.isSignedIn, service.listenerKey == listener,
+              editablePlaylist(playlist.browseId) != nil, let editor = service.playlistEditor else {
+            throw InnerTubeError.refused("Playlist is no longer editable by this profile")
+        }
+        return editor
+    }
+
+    func playlistMetadata(_ playlist: UserPlaylist, listener: String) async -> PlaylistMetadata? {
+        do {
+            let editor = try editor(for: playlist, listener: listener)
+            let metadata = try await editor.playlistMetadata(playlistId: playlist.playlistId)
+            try Task.checkCancellation()
+            _ = try self.editor(for: playlist, listener: listener)
+            return metadata
+        } catch {
+            if !(error is CancellationError) { collectionsLog.error("Could not load playlist details: \(error.localizedDescription)") }
+            return nil
+        }
+    }
+
+    func updatePlaylist(_ playlist: UserPlaylist, listener: String, from original: PlaylistMetadata,
+                        to draft: PlaylistMetadata) async -> Bool {
+        guard original != draft, !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        do {
+            let editor = try editor(for: playlist, listener: listener)
+            try await editor.updatePlaylist(playlistId: playlist.playlistId, from: original, to: draft)
+            _ = try self.editor(for: playlist, listener: listener)
+            if original.title != draft.title { applyPlaylistTitle(draft.title, to: playlist) }
+            if original.description != draft.description {
+                updatePage(playlist.browseId) { $0.description = draft.description }
+            }
+            libraryStale = true
+            return true
+        } catch {
+            if !(error is CancellationError) { collectionsLog.error("Could not update playlist: \(error.localizedDescription)") }
+            return false
+        }
+    }
+
     /// Renames a playlist and restates the name everywhere it is drawn: the picker, the library
     /// card, and its open page.
     func renamePlaylist(_ playlist: UserPlaylist, to title: String) async {
         guard service.isSignedIn else { return }
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name != playlist.title else { return }
-        guard (try? await service.renamePlaylist(playlistId: playlist.playlistId, title: name)) != nil else { return }
+        let listener = service.listenerKey
+        do {
+            try await service.renamePlaylist(playlistId: playlist.playlistId, title: name)
+            guard listener == service.listenerKey else { return }
+            applyPlaylistTitle(name, to: playlist)
+            libraryStale = true
+        } catch {
+            collectionsLog.error("Could not rename playlist: \(error.localizedDescription)")
+        }
+    }
+
+    private func applyPlaylistTitle(_ name: String, to playlist: UserPlaylist) {
         playlists = playlists.map { entry in
             guard entry.playlistId == playlist.playlistId else { return entry }
             var renamed = entry
@@ -647,7 +699,6 @@ final class CollectionsStore {
             }
         }
         updatePage(playlist.browseId) { $0.title = name }
-        libraryStale = true
     }
 
     func deletePlaylist(_ playlist: UserPlaylist) async {
@@ -872,30 +923,84 @@ final class CollectionsStore {
 
     // MARK: - History
 
-    private(set) var history: LoadState<[Song]> = .loading
+    private var historyPage: LoadState<InnerTubeParser.HistoryPage> = .loading
+    private var historyListener: String?
+    private struct HistoryRemoval: Hashable {
+        let listener: String
+        let videoId: String
+    }
+    private var pendingRemovals: [HistoryRemoval: Task<Void, Never>] = [:]
+
+    /// Hide pending rows without changing their order. Failed writes simply reveal them again.
+    var history: LoadState<[Song]> {
+        guard historyListener == service.listenerKey else { return .loading }
+        guard let page = historyPage.value, let listener = historyListener else {
+            return historyPage.map(\.songs)
+        }
+        let songs = page.songs.filter { pendingRemovals[HistoryRemoval(listener: listener, videoId: $0.videoId)] == nil }
+        return songs.isEmpty ? .error(L10n.historyEmpty) : .success(songs)
+    }
+
+    func canRemoveFromHistory(_ song: Song) -> Bool {
+        guard service.isSignedIn, let listener = historyListener, listener == service.listenerKey,
+              historyPage.value?.removalTokens[song.videoId] != nil else { return false }
+        return pendingRemovals[HistoryRemoval(listener: listener, videoId: song.videoId)] == nil
+    }
+
+    func removeFromHistory(_ song: Song) {
+        guard canRemoveFromHistory(song), let listener = historyListener, let editor = service.historyEditor,
+              let token = historyPage.value?.removalTokens[song.videoId] else { return }
+        let removal = HistoryRemoval(listener: listener, videoId: song.videoId)
+        pendingRemovals[removal] = Task {
+            defer { pendingRemovals[removal] = nil }
+            guard service.listenerKey == listener else { return }
+            do {
+                try await editor.removeFromHistory(token: token)
+                guard historyListener == listener, var page = historyPage.value else { return }
+                page.songs.removeAll { $0.videoId == song.videoId }
+                page.removalTokens[song.videoId] = nil
+                historyPage = .success(page)
+            } catch {
+                guard !(error is CancellationError), service.listenerKey == listener else { return }
+                collectionsLog.error("History removal failed: \(error.localizedDescription, privacy: .private)")
+                notify(L10n.removeFromHistoryFailed, AppSymbol.error)
+            }
+        }
+    }
 
     /// Loaded on each visit: a page whose subject is what happened most recently must not open on
     /// the state it was in last time.
     func loadHistory() async {
         historyGeneration += 1
         let mine = historyGeneration
+        historyListener = service.listenerKey
         guard service.isSignedIn else {
-            history = .error(L10n.historySignInRequired)
+            historyPage = .error(L10n.historySignInRequired)
             return
         }
-        let listener = service.listenerKey
-        history = .loading
-        let next: LoadState<[Song]>
+        let listener = historyListener
+        historyPage = .loading
+        // Reopening History during a write must not fetch the pre-removal list.
+        for (removal, task) in pendingRemovals where removal.listener == listener {
+            await task.value
+        }
+        guard mine == historyGeneration, listener == service.listenerKey, !Task.isCancelled else { return }
+        let next: LoadState<InnerTubeParser.HistoryPage>
         do {
-            let songs = try await service.history()
-            next = songs.isEmpty ? .error(L10n.historyEmpty) : .success(songs)
+            let page: InnerTubeParser.HistoryPage
+            if let editor = service.historyEditor {
+                page = try await editor.historyPage()
+            } else {
+                page = InnerTubeParser.HistoryPage(songs: try await service.history())
+            }
+            next = page.songs.isEmpty ? .error(L10n.historyEmpty) : .success(page)
         } catch is CancellationError {
             return
         } catch {
             collectionsLog.error("History fetch failed: \(error.localizedDescription, privacy: .public)")
             next = .error(error.localizedDescription)
         }
-        if mine == historyGeneration, listener == service.listenerKey { history = next }
+        if mine == historyGeneration, listener == service.listenerKey { historyPage = next }
     }
 
     // MARK: - Whole releases

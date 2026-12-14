@@ -619,11 +619,12 @@ struct SongRowAccessibility: ViewModifier {
     let isCurrent: Bool
     let onTap: () -> Void
     let onMore: () -> Void
+    var detail: String?
 
     func body(content: Content) -> some View {
         content
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(DetailText.songRowLabel(song))
+            .accessibilityLabel([DetailText.songRowLabel(song), detail].compactMap { $0 }.joined(separator: ", "))
             .accessibilityValue(isCurrent ? L10n.nowPlaying : "")
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("songRow")

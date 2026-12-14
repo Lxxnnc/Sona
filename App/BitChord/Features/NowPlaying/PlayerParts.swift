@@ -91,6 +91,8 @@ struct PlayerCredits: View {
     /// The collapsed header over the lyrics or the queue: smaller, and it doesn't crawl.
     var compact = false
 
+    @Environment(\.playerControlScale) private var controlScale
+    @ScaledMetric(relativeTo: .title3) private var creditSize: CGFloat = 20
     @Environment(PlayerController.self) private var player
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
@@ -98,10 +100,11 @@ struct PlayerCredits: View {
     @State private var titleWidth: CGFloat = .infinity
 
     var body: some View {
+        let creditFont: Font = controlScale > 1 ? .system(size: creditSize * controlScale) : .title3
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: compact ? 0 : 1) {
                 HStack(spacing: 6) {
-                    PlayerMarqueeText(text: song.title, font: compact ? .headline : .title3.weight(.bold), enabled: !compact,
+                    PlayerMarqueeText(text: song.title, font: compact ? .headline : creditFont.weight(.bold), enabled: !compact,
                                 onOverflowChange: { titleOverflowing = $0 })
                         // Only as wide as the words, so the badge sits at the end of the title;
                         // a title too long for the row fills it and scrolls as before.
@@ -125,7 +128,7 @@ struct PlayerCredits: View {
                 .contentShape(Rectangle())
                 .onTapGesture { open(song.albumId) }
                 .accessibilityAddTraits(song.albumId == nil ? [] : .isLink)
-                PlayerMarqueeText(text: song.artist, font: compact ? .subheadline.weight(.medium) : .title3.weight(.medium),
+                PlayerMarqueeText(text: song.artist, font: compact ? .subheadline.weight(.medium) : creditFont.weight(.medium),
                             color: .white.opacity(0.55), enabled: !compact,
                             startDelay: titleOverflowing ? PlayerMarqueeText.artistStagger : 0)
                     .contentShape(Rectangle())
@@ -151,7 +154,7 @@ struct PlayerCredits: View {
             }
             PlayerMenuButton(model: model)
         }
-        .frame(height: compact ? NowPlayingLayout.thumbSize : NowPlayingLayout.headerHeight)
+        .frame(height: compact ? NowPlayingLayout.thumbSize : NowPlayingLayout.headerHeight * controlScale)
     }
 
     private func open(_ browseId: String?) {

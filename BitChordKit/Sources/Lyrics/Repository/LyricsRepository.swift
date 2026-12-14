@@ -77,6 +77,7 @@ public final class LyricsRepository: Sendable {
             .biniLyrics: bini,
             .betterLyrics: BetterLyricsProvider(endpoint: .apple, session: session),
             .betterLyricsPortato: BetterLyricsProvider(endpoint: .portato, session: session),
+            .spicyLyrics: SpicyLyricsProvider(session: session),
             .lyricsPlus: LyricsPlusProvider(session: session),
             .simpMusic: SimpMusicProvider(session: session),
             .unison: UnisonProvider(session: session),
@@ -104,6 +105,7 @@ public final class LyricsRepository: Sendable {
             sources: preferences.activeSources,
             order: preferences.sourceOrder,
             prioritizeSyllableSync: preferences.prioritizeSyllableSync,
+            spicyLyricsApiKey: preferences.spicyLyricsApiKey,
             onEvent: onEvent
         )
         if let found {
@@ -138,6 +140,7 @@ public final class LyricsRepository: Sendable {
         sources: Set<LyricsSource>,
         order: [LyricsSource] = LyricsSource.allCases,
         prioritizeSyllableSync: Bool = false,
+        spicyLyricsApiKey: String = "",
         onEvent: (@Sendable (LyricsProviderEvent) async -> Void)? = nil
     ) async -> LyricsResult? {
         let sequence = order.filter { sources.contains($0) } + LyricsSource.allCases.filter { sources.contains($0) && !order.contains($0) }
@@ -150,7 +153,8 @@ public final class LyricsRepository: Sendable {
             title: track.title.forLyricsSearch,
             artist: track.artist.artistForLyricsSearch,
             durationMs: track.durationMs,
-            album: track.album
+            album: track.album,
+            spicyLyricsApiKey: spicyLyricsApiKey
         )
 
         // Settled before anyone is asked for words. What the caller knows beats what we

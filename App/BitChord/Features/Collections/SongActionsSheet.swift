@@ -339,6 +339,13 @@ struct SongActionsSheet: View {
                     model.router.present(.playlistPicker([song]))
                 }
             }
+            if !model.router.nowPlaying.isPresented, model.router.path(for: model.router.selectedTab).last == .history,
+               store.canRemoveFromHistory(song) {
+                FrostedMenuRow(symbol: "trash", label: L10n.removeFromHistory, tint: .red, identifier: "songActions.removeFromHistory") {
+                    close()
+                    store.removeFromHistory(song)
+                }
+            }
             if let editable = editablePlaylist {
                 FrostedMenuRow(symbol: "text.badge.minus", label: L10n.removeFromPlaylist, identifier: "songActions.removeFromPlaylist") {
                     close()
@@ -424,12 +431,7 @@ struct SongActionsSheet: View {
 
         if fromPlayer {
             FrostedMenuGroupDivider()
-            FrostedMenuRow(
-                symbol: AppSymbol.sleepTimer,
-                label: L10n.sleepTimer,
-                value: SongMenuActions.sleepTimerStatus(player: player),
-                identifier: "songActions.sleepTimer"
-            ) {
+            SleepTimerMenuRow {
                 withAnimation(.snappy(duration: 0.24)) { pickingSleepTimer = true }
             }
             FrostedMenuRow(symbol: "slider.horizontal.3", label: L10n.lyricsOffset, identifier: "songActions.lyricsOffset") {
@@ -675,6 +677,9 @@ enum SongMenuActions {
         if timer.afterTrack { return L10n.afterThisSong }
         guard let remaining = player.sleepTimerRemaining else { return nil }
         let seconds = Int(remaining.rounded(.up))
+        if seconds >= 3_600 {
+            return String(format: "%d:%02d:%02d", seconds / 3_600, seconds / 60 % 60, seconds % 60)
+        }
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 
@@ -792,44 +797,168 @@ struct SongDownloadRow: View {
     }
 }
 
-/// End of track or a duration, and a way out once one is running (SongActionsSheet.kt's SleepTimerPicker).
+/// Keep the countdown current in both song menus even after the picker closes.
+struct SleepTimerMenuRow: View {
+    let action: () -> Void
+    @Environment(PlayerController.self) private var player
+
+    var body: some View {
+        if player.sleepTimer?.deadline != nil {
+            TimelineView(.periodic(from: .now, by: 1)) { _ in row }
+        } else {
+            row
+        }
+    }
+
+    private var row: some View {
+        FrostedMenuRow(
+            symbol: AppSymbol.sleepTimer,
+            label: L10n.sleepTimer,
+            value: SongMenuActions.sleepTimerStatus(player: player),
+            identifier: "songActions.sleepTimer",
+            action: action
+        )
+    }
+}
+
+/// End of track, presets and custom durations share the same countdown and fade preference.
 struct SleepTimerPicker: View {
     let accent: Color
     let divider: Color
     let onBack: () -> Void
 
     @Environment(PlayerController.self) private var player
+    @State private var pickingCustom = false
+    @State private var minutes = 90
+    private static let step = 5
+    private static let range = step...720
 
     var body: some View {
-        let timer = player.sleepTimer
         VStack(spacing: 0) {
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                SheetPanelHeader(title: L10n.sleepTimer, subtitle: subtitle(timer), onBack: onBack)
-            }
-            SheetDivider(color: divider)
-            option(L10n.afterThisSong, selected: timer?.afterTrack == true) {
-                player.startSleepTimerAfterTrack()
-            }
-            ForEach(SleepTimerRequest.presetMinutes, id: \.self) { minutes in
-                presetOption(minutes, timer: timer)
-            }
-            if timer != nil {
-                SheetActionRow(symbol: AppSymbol.close, label: L10n.turnOffTimer, accent: accent, identifier: "sleepTimer.off") {
-                    player.cancelSleepTimer()
-                    onBack()
-                }
+            if pickingCustom {
+                customPicker
+            } else {
+                timerOptions
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sheet.sleepTimer")
     }
 
-    private func subtitle(_ timer: SleepTimerState?) -> String {
-        if let remaining = player.sleepTimerRemaining {
-            let seconds = Int(remaining.rounded(.up))
-            return L10n.pauseCountdown(String(format: "%d:%02d", seconds / 60, seconds % 60))
+    @ViewBuilder
+    private var timerOptions: some View {
+        @Bindable var settings = player.settings
+        let timer = player.sleepTimer
+        let custom = timer?.presetMinutes.flatMap { SleepTimerRequest.presetMinutes.contains($0) ? nil : $0 }
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            SheetPanelHeader(title: L10n.sleepTimer, subtitle: subtitle(timer), onBack: onBack)
         }
-        return timer?.afterTrack == true ? L10n.pauseAfterSong : L10n.pauseAfterAWhile
+        SheetDivider(color: divider)
+        option(L10n.afterThisSong, selected: timer?.afterTrack == true) {
+            player.startSleepTimerAfterTrack()
+        }
+        ForEach(SleepTimerRequest.presetMinutes, id: \.self) { preset in
+            presetOption(preset, timer: timer)
+        }
+        Button {
+            minutes = custom ?? 90
+            withAnimation(.snappy(duration: 0.24)) { pickingCustom = true }
+        } label: {
+            HStack {
+                Text(L10n.sleepTimerCustom)
+                Spacer()
+                if let custom {
+                    Text(durationLabel(custom)).monospacedDigit()
+                    Image(systemName: AppSymbol.check).accessibilityLabel(L10n.running)
+                } else {
+                    Image(systemName: "chevron.forward").foregroundStyle(.secondary)
+                }
+            }
+            .font(CollectionsType.body)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 15)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SheetRowButtonStyle())
+        .accessibilityAddTraits(custom == nil ? [] : .isSelected)
+        .accessibilityIdentifier("sleepTimer.custom")
+        SheetDivider(color: divider)
+        Toggle(L10n.sleepTimerFadeOut, isOn: $settings.sleepTimerFadeOut)
+            .tint(AppTheme.switchTint)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 12)
+            .accessibilityIdentifier("sleepTimer.fadeOut")
+        if timer != nil {
+            SheetActionRow(symbol: AppSymbol.close, label: L10n.turnOffTimer, accent: accent, identifier: "sleepTimer.off") {
+                player.cancelSleepTimer()
+                onBack()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var customPicker: some View {
+        SheetPanelHeader(title: L10n.sleepTimerCustom, subtitle: L10n.sleepTimer) {
+            withAnimation(.snappy(duration: 0.24)) { pickingCustom = false }
+        }
+        SheetDivider(color: divider)
+        VStack(spacing: 12) {
+            HStack(spacing: 4) {
+                adjustButton(-Self.step)
+                Text(durationLabel(minutes))
+                    .font(.title3.weight(.semibold).monospacedDigit())
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                adjustButton(Self.step)
+            }
+            Slider(value: Binding(get: { Double(minutes) }, set: { minutes = Int($0.rounded()) }),
+                   in: Double(Self.range.lowerBound)...Double(Self.range.upperBound), step: Double(Self.step)) {
+                Text(L10n.minutes)
+            }
+            .tint(accent)
+            .accessibilityValue(durationLabel(minutes))
+            .accessibilityIdentifier("sleepTimer.minutes")
+            Button {
+                Haptics.shared.play(.select)
+                player.startSleepTimer(minutes: minutes)
+                onBack()
+            } label: {
+                Text(L10n.startSleepTimer)
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .foregroundStyle(Color(uiColor: .systemBackground))
+                    .background(accent, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("sleepTimer.start")
+        }
+        .padding(18)
+    }
+
+    private func adjustButton(_ delta: Int) -> some View {
+        Button {
+            minutes += delta
+        } label: {
+            Image(systemName: delta < 0 ? "minus" : "plus")
+                .frame(width: 44, height: 44)
+                .background(.primary.opacity(0.1), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!Self.range.contains(minutes + delta))
+        .accessibilityLabel((delta < 0 ? "−" : "+") + L10n.minuteCount(Self.step))
+    }
+
+    private func durationLabel(_ minutes: Int) -> String {
+        if minutes < 60 { return L10n.minuteCount(minutes) }
+        if minutes == 60 { return L10n.oneHour }
+        if minutes.isMultiple(of: 60) { return L10n.hourCount(minutes / 60) }
+        return L10n.hoursMinutesShort(minutes / 60, minutes % 60)
+    }
+
+    private func subtitle(_ timer: SleepTimerState?) -> String {
+        if timer?.afterTrack == true { return L10n.pauseAfterSong }
+        guard let countdown = SongMenuActions.sleepTimerStatus(player: player) else { return L10n.pauseAfterAWhile }
+        return L10n.pauseCountdown(countdown)
     }
 
     private func presetOption(_ minutes: Int, timer: SleepTimerState?) -> some View {

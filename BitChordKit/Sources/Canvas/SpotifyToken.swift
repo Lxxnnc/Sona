@@ -50,6 +50,7 @@ public actor CanvasSpotifyTokenStore {
     static let tokenRefreshMargin: TimeInterval = 30
 
     private let http: CanvasHTTP
+    nonisolated let isEnabled: @Sendable () async -> Bool
     private let cookie: @Sendable () async -> String
     private let harvester: (any CanvasSpotifyTokenHarvester)?
 
@@ -70,21 +71,25 @@ public actor CanvasSpotifyTokenStore {
 
     /// - Parameters:
     ///   - session: used for the plain-HTTP parts (client token, session info).
+    ///   - isEnabled: live provider preference, independent of the saved cookie.
     ///   - cookie: returns the listener's `sp_dc` cookie (normally
     ///     `{ await settings.spotifySpdcToken }`); blank means no Spotify source.
     ///   - harvester: the web-view harvest; nil (the default) means `accessToken()` always
     ///     misses and the Spotify source stays off.
     public init(
         session: URLSession = BitChordHTTP.session,
+        isEnabled: @escaping @Sendable () async -> Bool = { true },
         cookie: @escaping @Sendable () async -> String = { "" },
         harvester: (any CanvasSpotifyTokenHarvester)? = nil
     ) {
         http = CanvasHTTP(session: session)
+        self.isEnabled = isEnabled
         self.cookie = cookie
         self.harvester = harvester
     }
 
     public func accessToken() async -> String? {
+        guard await isEnabled() else { return nil }
         let spDc = await cookie()
         if spDc.isBlankForCanvas { return nil }
 
@@ -95,7 +100,7 @@ public actor CanvasSpotifyTokenStore {
             return cachedAccessToken
         }
 
-        guard let harvester else { return nil }
+        guard let harvester, await isEnabled() else { return nil }
         // One web-view load per cookie at a time: lookups arriving while it runs wait for the same
         // token (Android serialises these behind a mutex).
         let harvest: Task<CanvasHarvestedToken?, Never>
@@ -123,6 +128,7 @@ public actor CanvasSpotifyTokenStore {
     /// whatever the endpoint does with that. Requires `accessToken()` to have already
     /// succeeded once, since the client id it needs comes off that response.
     public func clientToken() async -> String? {
+        guard await isEnabled() else { return nil }
         let now = Date()
         if let cachedClientToken, now < clientTokenExpiresAt.addingTimeInterval(-Self.tokenRefreshMargin) {
             return cachedClientToken
@@ -132,7 +138,7 @@ public actor CanvasSpotifyTokenStore {
             canvasLogDebug("CanvasSpotifyTokenStore: no client id yet (access token not minted); skipping client token")
             return nil
         }
-        guard let sessionInfo = await session() else { return nil }
+        guard let sessionInfo = await session(), await isEnabled() else { return nil }
 
         let payload = """
         {"client_data":{"client_version":"\(sessionInfo.clientVersion)","client_id":"\(clientId)",\

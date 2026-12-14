@@ -210,6 +210,7 @@ final class AppModel {
         session: BitChordHTTP.session,
         tokens: CanvasSpotifyTokenStore(
             session: BitChordHTTP.session,
+            isEnabled: { [settings] in await !settings.disableSpotifyCanvas },
             cookie: { [settings] in await settings.spotifySpdcToken },
             harvester: SpotifyTokenHarvester()))
 
@@ -438,10 +439,8 @@ final class AppModel {
     static func live(launch: AppLaunchOptions = .current) -> AppModel {
         // Before anything that logs: the file opens with the build and the device, or stays off.
         DiagnosticLog.shared.setEnabled(AppSettings.shared.keepDiagnosticLog, header: DiagnosticLog.launchHeader())
-        // First, before any cache opens: the first launch of a new build drops what the old one
-        // wrote, the audio cache an earlier build left in Caches included.
         VersionUpdateWipe.run(settings: .shared)
-        // Then whatever is still in Caches (where iOS may purge it) moves to the audio cache's home.
+        // Migrate legacy songs before the store checks each entry's format and cached ranges.
         AudioStreamCache.moveCache()
         let cache: AudioStreamCache?
         do {
@@ -612,7 +611,14 @@ final class AppModel {
         }
         // Keep widgets in their idle state after a cold launch/termination until playback starts.
         widgetSnapshotObserver.clearSnapshot()
+        if #available(iOS 18.0, *) {
+            PlayerControlState.publishPlayback(player.playWhenReady)
+            trackers.append(ChangeTracker.track({ [player] in player.sleepTimer }) { [player] _ in
+                PlayerControlState.publishTimer(of: player)
+            })
+        }
         trackers.append(ChangeTracker.track({ [player] in player.playWhenReady }, initial: false) { [weak self] playing in
+            if #available(iOS 18.0, *) { PlayerControlState.publishPlayback(playing) }
             self?.playbackIntentChanged(playing)
         })
         if sceneDisconnectObserver == nil {
@@ -694,6 +700,10 @@ final class AppModel {
         let needsWidgetReset = hasActiveWidgetSession || NowPlayingSnapshot.load() != nil
         hasActiveWidgetSession = false
         player.stopPlaybackForIdle()
+        if #available(iOS 18.0, *) {
+            PlayerControlState.publishPlayback(false)
+            PlayerControlState.publishTimer(of: player)
+        }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         if needsWidgetReset {
             widgetObserver?.clearSnapshot()
@@ -922,7 +932,8 @@ extension LyricsPreferences {
             prioritizeSyllableSync: settings.prioritizeSyllableSync,
             offsetMs: settings.lyricsOffsetMs,
             translationLanguage: settings.translationLanguage,
-            blurUnfocusedLines: settings.lyricsBlur
+            blurUnfocusedLines: settings.lyricsBlur,
+            spicyLyricsApiKey: settings.spicyLyricsApiKey
         )
     }
 }

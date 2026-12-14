@@ -33,6 +33,7 @@ public final class LyricsSession {
     private struct LoadKey: Equatable {
         let videoId: String
         let sources: Set<LyricsSource>
+        let spicyLyricsApiKey: String
     }
 
     /// What the loaded lyrics are for: the track *and* the settings that chose them, so
@@ -68,7 +69,7 @@ public final class LyricsSession {
     /// re-trigger that carries the duration is never dropped as a duplicate.
     public func load(_ track: LyricsTrack, preferences: LyricsPreferences) {
         let sources = preferences.activeSources
-        let key = LoadKey(videoId: track.videoId, sources: sources)
+        let key = LoadKey(videoId: track.videoId, sources: sources, spicyLyricsApiKey: preferences.spicyLyricsApiKey)
         if loadedFor == key { return }
         // Nothing is matched when no source is on, so a missing duration is no reason to wait.
         if track.localFileURL == nil && track.durationMs <= 0 && !sources.isEmpty { return }
@@ -159,6 +160,7 @@ public final class LyricsSession {
                 sources: [source],
                 order: [source],
                 prioritizeSyllableSync: false,
+                spicyLyricsApiKey: currentPreferences.spicyLyricsApiKey,
                 onEvent: onEvent
             )
             if let self, self.generation == generation { self.manualLookups[source] = nil }

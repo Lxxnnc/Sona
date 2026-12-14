@@ -4,7 +4,7 @@ import SwiftUI
 // Ports ui/screens/SpotifyCanvasAuthScreen.kt, opened from Settings › Appearance › "Set up Spotify
 // Canvas" (under Animated cover art).
 
-/// The sp_dc cookie Spotify Canvas needs, plus the two Canvas behaviour switches. Save stores the
+/// The sp_dc cookie Spotify Canvas needs, plus the Canvas behaviour switches. Save stores the
 /// token and goes back, as Android's does.
 struct SpotifyCanvasSetupScreen: View {
     @Environment(AppSettings.self) private var settings
@@ -23,9 +23,12 @@ struct SpotifyCanvasSetupScreen: View {
             }
             Section {
                 SettingsToggleRow(title: L10n.spotifyCanvasAutoHide, subtitle: L10n.spotifyCanvasAutoHideSubtitle,
-                                  isOn: $settings.spotifyCanvasAutoHide)
+                                  enabled: !settings.disableSpotifyCanvas, isOn: $settings.spotifyCanvasAutoHide)
                 SettingsToggleRow(title: L10n.prioritizeSpotifyCanvas, subtitle: L10n.prioritizeSpotifyCanvasSubtitle,
-                                  isOn: $settings.prioritizeSpotifyCanvas)
+                                  enabled: !settings.disableSpotifyCanvas, isOn: $settings.prioritizeSpotifyCanvas)
+                SettingsToggleRow(title: L10n.disableSpotifyCanvas, subtitle: L10n.disableSpotifyCanvasSubtitle,
+                                  isOn: $settings.disableSpotifyCanvas)
+                    .accessibilityIdentifier("spotifyCanvas.disable")
             } footer: {
                 Text(L10n.spotifyCanvasSetupSteps)
             }

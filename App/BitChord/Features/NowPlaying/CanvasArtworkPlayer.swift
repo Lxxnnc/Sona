@@ -23,7 +23,7 @@ protocol PlayerCanvasLookup: Sendable {
 
 extension CanvasRepository: PlayerCanvasLookup {
     func cachedCanvas(for song: Song, spotifyFirst: Bool) async -> CanvasArtwork? {
-        cached(song, spotifyFirst: spotifyFirst)
+        await cached(song, spotifyFirst: spotifyFirst)
     }
 
     func lookUpCanvas(for song: Song, spotifyFirst: Bool) async -> CanvasArtwork? {
@@ -60,13 +60,14 @@ final class PlayerCanvasModel {
     /// policy inputs.
     ///
     /// - Parameter allowed: the switch and the Wi-Fi-only rule (``CanvasPolicy``) together.
-    func load(for song: Song?, allowed: Bool, spotifyFirst: Bool, lookup: PlayerCanvasLookup) async {
+    func load(for song: Song?, allowed: Bool, spotifyFirst: Bool, spotifyDisabled: Bool = false, lookup: PlayerCanvasLookup) async {
         guard let song, allowed, song.localUri == nil else {
             setCanvas(nil)
             identity = nil
             return
         }
-        let key = "\(song.title)\u{1F}\(song.artist)"
+        // A provider change must also discard any companion clip carried over for the same song.
+        let key = "\(song.title)\u{1F}\(song.artist)\u{1F}\(spotifyDisabled)"
         if key != identity {
             identity = key
             setCanvas(nil)
@@ -84,8 +85,14 @@ final class PlayerCanvasModel {
         // searches match. Give it that moment; if it arrives the task restarts, and a track with
         // no album still gets its search a beat later.
         if canvas == nil, song.albumName == nil, albumSettle > 0 {
-            try? await Task.sleep(for: .seconds(albumSettle))
-            guard !Task.isCancelled else { return }
+            do {
+                try await Task.sleep(for: .seconds(albumSettle))
+            } catch is CancellationError {
+                return
+            } catch {
+                DebugLog.w("CanvasArtworkPlayer", "Could not wait for album metadata", error: error)
+                return
+            }
         }
         let found = await lookup.lookUpCanvas(for: song, spotifyFirst: spotifyFirst)
         guard !Task.isCancelled, identity == key else { return }
@@ -162,6 +169,8 @@ struct PlayerCanvasView: View {
     /// Halts decoding while the sleeve collapses into a panel and back; the last frame stays up.
     var pausedForTransition = false
     var contentMode: ContentMode = .fill
+    /// Gaussian blur radius in points for fullscreen Canvas backdrops (rendered via Core Image).
+    var blurRadius: CGFloat = 0
     var onRenderedChange: (Bool) -> Void = { _ in }
     var onAspectChange: (CGFloat) -> Void = { _ in }
     /// A frame off the clip as soon as it is displayed, then every
@@ -174,12 +183,17 @@ struct PlayerCanvasView: View {
     @State private var source: URL?
     @State private var poster: UIImage?
 
+    private var clipTaskKey: String {
+        "\(canvas.url)|\(blurRadius > 0)"
+    }
+
     var body: some View {
         PlayerCanvasClipView(
             url: source,
             fallback: canvas.fallbackUrl.flatMap(URL.init(string:)),
             playing: isPlaying && app.isInForeground && !pausedForTransition,
             gravity: contentMode == .fill ? .resizeAspectFill : .resizeAspect,
+            blurRadius: blurRadius,
             captureFrames: onFrame != nil,
             onRendered: { value in
                 rendered = value
@@ -195,20 +209,28 @@ struct PlayerCanvasView: View {
                 Image(uiImage: poster)
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
+                    .scaleEffect(blurRadius > 0 ? 1.08 : 1)
+                    .blur(radius: max(blurRadius, 0), opaque: true)
+                    .clipped()
                     .transition(.opacity)
             }
         }
         .animation(.easeOut(duration: 0.32), value: poster == nil)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .task(id: canvas.url) {
+        .task(id: clipTaskKey) {
             // A new clip starts hidden: the last one's `rendered` would show an empty layer.
             rendered = false
             source = nil
             poster = PlayerCanvasPosters.cached(for: canvas)
             if poster == nil { await showPoster() }
             guard !Task.isCancelled else { return }
-            let fetched = await PlayerCanvasClips.cache.fetchClip(for: canvas, session: BitChordHTTP.session)
+            let fetched: URL
+            if blurRadius > 0, let local = await PlayerCanvasClips.cache.fetchLocalClip(for: canvas, session: BitChordHTTP.session) {
+                fetched = local
+            } else {
+                fetched = await PlayerCanvasClips.cache.fetchClip(for: canvas, session: BitChordHTTP.session)
+            }
             // A cancelled fetch still answers (with the remote URL); the next clip's task owns `source`.
             guard !Task.isCancelled else { return }
             source = fetched
@@ -230,6 +252,7 @@ private struct PlayerCanvasClipView: UIViewRepresentable {
     let fallback: URL?
     let playing: Bool
     let gravity: AVLayerVideoGravity
+    let blurRadius: CGFloat
     let captureFrames: Bool
     let onRendered: (Bool) -> Void
     let onAspect: (CGFloat) -> Void
@@ -246,6 +269,7 @@ private struct PlayerCanvasClipView: UIViewRepresentable {
         view.onRendered = onRendered
         view.onAspect = onAspect
         view.onFrame = captureFrames ? onFrame : nil
+        view.setBlurRadius(blurRadius)
         view.mount(url, fallback: fallback)
         view.setPlaying(playing)
     }
@@ -357,7 +381,31 @@ final class PlayerCanvasUIView: UIView {
     private var videoOutput: AVPlayerItemVideoOutput?
     private weak var attachedItem: AVPlayerItem?
     private var endObserver: NSObjectProtocol?
+    private var compositionTask: Task<Void, Never>?
+    private let blurRadiusBox = BlurRadiusBox()
     private static let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+
+    private final class BlurRadiusBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var storage: CGFloat = 0
+
+        var value: CGFloat {
+            get { lock.withLock { storage } }
+            set { lock.withLock { storage = newValue } }
+        }
+    }
+
+    func setBlurRadius(_ radius: CGFloat) {
+        let clamped = max(radius, 0)
+        let wasBlurred = blurRadiusBox.value > 0
+        blurRadiusBox.value = clamped
+        let isBlurred = clamped > 0
+        if wasBlurred != isBlurred, let active = mountState.requested {
+            tearDownPlayer()
+            start(active)
+            if wantsPlay { player?.play() }
+        }
+    }
 
     func mount(_ url: URL?, fallback: URL?) {
         switch mountState.mount(url, fallback: fallback) {
@@ -374,7 +422,41 @@ final class PlayerCanvasUIView: UIView {
 
     private func start(_ url: URL) {
         let asset = AVURLAsset(url: url)
-        let item = AVPlayerItem(asset: asset)
+        let needsBlurComposition = blurRadiusBox.value > 0 && url.pathExtension.lowercased() != "m3u8"
+        if needsBlurComposition {
+            let radiusBox = blurRadiusBox
+            compositionTask = Task { @MainActor [weak self] in
+                guard let self else { return }
+                do {
+                    let composition = try await AVVideoComposition.videoComposition(with: asset) { request in
+                        let radius = Double(radiusBox.value)
+                        let source = request.sourceImage
+                        guard radius > 0 else {
+                            request.finish(with: source, context: Self.ciContext)
+                            return
+                        }
+                        let blurred = source
+                            .clampedToExtent()
+                            .applyingGaussianBlur(sigma: radius * 0.65)
+                            .cropped(to: source.extent)
+                        request.finish(with: blurred, context: Self.ciContext)
+                    }
+                    guard !Task.isCancelled else { return }
+                    let item = AVPlayerItem(asset: asset)
+                    item.videoComposition = composition
+                    self.startPlayer(with: item, url: url)
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    DebugLog.w("CanvasArtworkPlayer", "Blur composition failed; falling back to unblurred item", error: error)
+                    self.startPlayer(with: AVPlayerItem(asset: asset), url: url)
+                }
+            }
+        } else {
+            startPlayer(with: AVPlayerItem(asset: asset), url: url)
+        }
+    }
+
+    private func startPlayer(with item: AVPlayerItem, url: URL) {
         let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
         videoOutput = output
         let player = AVQueuePlayer()
@@ -521,6 +603,8 @@ final class PlayerCanvasUIView: UIView {
     }
 
     private func tearDownPlayer() {
+        compositionTask?.cancel()
+        compositionTask = nil
         setUndisplayed()
         readyObservation = nil
         statusObservation = nil

@@ -24,7 +24,9 @@ extension AppSettings {
         case smartFadeEnabled = "smart_fade_enabled"
         case automixPerformanceMode = "automix_performance_mode"
         case skipSilence = "skip_silence"
+        case sleepTimerFadeOut = "sleep_timer_fade_out"
         case loudnessNormalization = "loudness_normalization"
+        case loudnessOffOnSpeaker = "loudness_off_on_speaker"
         case dolbyAtmos = "dolby_atmos"
         /// Android's on/off switch for "Direct source stream" (on is Always). Still written beside
         /// ``directSourceStream`` so a backup restores on Android and older builds; read only
@@ -59,10 +61,12 @@ extension AppSettings {
         case reduceAnimation = "reduce_animation"
         case reduceDynamicBlur = "reduce_dynamic_blur"
         case hideVolumeBar = "hide_volume_bar"
+        case hideStatusBarInPlayer = "hide_status_bar_in_player"
         case showQueueHistory = "show_queue_history"
         case hideSongStatus = "hide_song_status"
         case hideTopPicks = "hide_top_picks"
         case fullBleedArtwork = "full_bleed_artwork"
+        case showTotalDuration = "show_total_duration"
         case legacyMeshGradient = "legacy_mesh_gradient"
         case lastPlayerScreen = "last_player_screen"
         case liveActivityEnabled = "custom_playback_live_activity"
@@ -72,10 +76,13 @@ extension AppSettings {
         case canvasOverCellular = "canvas_over_cellular"
         case spotifyCanvasAutoHide = "spotify_canvas_auto_hide"
         case prioritizeSpotifyCanvas = "prioritize_spotify_canvas"
+        case disableSpotifyCanvas = "disable_spotify_canvas"
 
         // Lyrics
         case syncedLyrics = "synced_lyrics"
+        case hideLyricsPreview = "hide_lyrics_preview"
         case lyricsBlur = "lyrics_blur"
+        case lyricsCanvasBlurRadius = "lyrics_canvas_blur_radius"
         case lyricsOffsetMs = "lyrics_offset_ms"
         case translationLanguage = "translation_language"
         case lyricsSources = "lyrics_sources"
@@ -87,6 +94,9 @@ extension AppSettings {
         case replayGenres = "replay_genres"
         case localMusicSort = "local_music_sort"
         case downloadedMusicSort = "downloaded_music_sort"
+        case cachedMusicSort = "cached_music_sort"
+        case cachedMusicOrder = "cached_music_order"
+        case cachedMusicViewType = "cached_music_view_type"
         case localMusicOrder = "local_music_order"
         case downloadedMusicOrder = "downloaded_music_order"
         case librarySort = "library_sort"
@@ -150,7 +160,7 @@ extension AppSettings {
         var kind: Kind {
             switch self {
             case .upgradeLengthSlackSeconds, .crossfadeSeconds, .repeatMode, .equalizerToneX,
-                 .equalizerToneY, .lyricsOffsetMs, .scrobbleMinDuration, .scrobbleDelaySeconds,
+                 .equalizerToneY, .lyricsCanvasBlurRadius, .lyricsOffsetMs, .scrobbleMinDuration, .scrobbleDelaySeconds,
                  .lastVersionCode:
                 return .int
             case .audioCacheLimitBytes:
@@ -161,7 +171,7 @@ extension AppSettings {
                  .youtubeAudioCodec, .directSourceStream, .automixPerformanceMode, .equalizerMode, .equalizerBands, .themeMode,
                  .lastPlayerScreen, .translationLanguage, .lyricsSources, .lyricsSourcesSeen,
                  .lyricsSourceOrder, .localMusicSort, .downloadedMusicSort, .localMusicOrder,
-                 .downloadedMusicOrder, .librarySort,
+                 .downloadedMusicOrder, .cachedMusicSort, .cachedMusicOrder, .cachedMusicViewType, .librarySort,
                  .detailSongSorts, .localMusicViewType, .downloadedMusicViewType,
                  .homeRecentsViewType, .pinnedPlaylists, .syncedPlaylistIds, .searchHistory,
                  .addonSearchHistory, .webdavUrl,
@@ -197,6 +207,7 @@ extension AppSettings {
         case listenBrainzToken = "listenbrainz_token"
         case spotifySpdcToken = "spotify_spdc_token"
         case paxSenixApiKey = "paxsenix_api_key"
+        case spicyLyricsApiKey = "spicy_lyrics_api_key"
         case discordToken = "discord_token"
         case webdavPassword = "webdav_password"
         case smbPassword = "smb_password"

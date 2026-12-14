@@ -650,6 +650,10 @@ struct SheetDestination: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.hidden)
                 .presentationBackground(Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .black : .white }))
+        case .editPlaylist(let playlist, let listener):
+            EditPlaylistSheet(playlist: playlist, listener: listener)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.hidden)
         case .reorderPlaylist(let item):
             PlaylistReorderSheet(item: item)
         case .downloadManager:

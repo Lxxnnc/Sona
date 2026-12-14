@@ -12,12 +12,14 @@ import Replay
 /// is real YouTube Music content found by searching; pages load live; every account write succeeds
 /// without being sent.
 @MainActor
-final class CollectionsDemoService: CollectionsService {
+final class CollectionsDemoService: CollectionsService, PlaylistEditing {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-collectionsDemo") }
 
     private let live: LiveCollectionsService
     private let repository: YTMusicRepository
     private var owned: Set<String> = []
+    private var details: [String: PlaylistMetadata] = [:]
+    var playlistEditor: (any PlaylistEditing)? { self }
 
     init(live: LiveCollectionsService, repository: YTMusicRepository) {
         self.live = live
@@ -46,6 +48,12 @@ final class CollectionsDemoService: CollectionsService {
         async let artists = browseItems("French house", .artists)
         let found = await (playlists, albums, artists)
         owned = Set(found.0.prefix(2).map(\.browseId))
+        for item in found.0.prefix(2) {
+            let id = String(item.browseId.dropFirst(2))
+            if details[id] == nil {
+                details[id] = PlaylistMetadata(title: item.title, description: "", privacy: .private)
+            }
+        }
         let liked = ShelfItem(title: "Liked Music", subtitle: "Auto playlist", thumbnailUrl: found.1.first?.thumbnailUrl, videoId: nil,
                               browseId: YTMusicRepository.likedMusicBrowseId)
         return LibraryPage(likedSongs: [], librarySongs: [], shelves: [
@@ -88,7 +96,23 @@ final class CollectionsDemoService: CollectionsService {
     func playlistOwned(_ browseId: String) async throws -> Bool? { owned.contains(browseId) }
     func setSaved(playlistId: String, saved: Bool) async throws {}
     func setSubscribed(channelId: String, subscribed: Bool) async throws {}
-    func createPlaylist(title: String, privacy: PlaylistPrivacy, videoIds: [String]) async throws -> String { "PLdemo\(UUID().uuidString.prefix(6))" }
+    func createPlaylist(title: String, privacy: PlaylistPrivacy, videoIds: [String]) -> String {
+        let id = "PLdemo\(UUID().uuidString.prefix(6))"
+        owned.insert("VL" + id)
+        details[id] = PlaylistMetadata(title: title, description: "", privacy: privacy)
+        return id
+    }
+
+    func playlistMetadata(playlistId: String) throws -> PlaylistMetadata {
+        guard let metadata = details[playlistId] else { throw InnerTubeError.missingData("Demo playlist unavailable") }
+        return metadata
+    }
+
+    func updatePlaylist(playlistId: String, from original: PlaylistMetadata, to draft: PlaylistMetadata) throws {
+        guard details[playlistId] == original else { throw InnerTubeError.refused("Demo playlist changed") }
+        details[playlistId] = draft
+    }
+
     func addToPlaylist(playlistId: String, videoIds: [String]) async throws -> [String: String] { [:] }
     func removeFromPlaylist(playlistId: String, entries: [PlaylistEntryRef]) async throws {}
     func renamePlaylist(playlistId: String, title: String) async throws {}

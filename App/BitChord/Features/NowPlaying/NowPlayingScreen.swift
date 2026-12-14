@@ -76,6 +76,7 @@ struct NowPlayingScreen: View {
             }
         }
         .preferredColorScheme(.dark)
+        .statusBarHidden(settings.hideStatusBarInPlayer)
         // Capped where the fixed-height strips (caption, lyric line, credits) still hold their text;
         // the sheets presented from here are outside the cap and scale fully.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -133,6 +134,7 @@ struct NowPlayingScreen: View {
                 for: player.currentSong,
                 allowed: canvasAllowed,
                 spotifyFirst: settings.prioritizeSpotifyCanvas,
+                spotifyDisabled: settings.disableSpotifyCanvas,
                 lookup: app.canvas
             )
         }
@@ -273,7 +275,7 @@ struct NowPlayingScreen: View {
 
     private var canvasKey: String {
         let song = player.currentSong
-        return "\(song?.videoId ?? "")|\(song?.albumName ?? "")|\(canvasAllowed)|\(settings.prioritizeSpotifyCanvas)"
+        return "\(song?.videoId ?? "")|\(song?.albumName ?? "")|\(canvasAllowed)|\(settings.prioritizeSpotifyCanvas)|\(settings.disableSpotifyCanvas)"
     }
 
     private var bestPartKey: String {
@@ -315,7 +317,7 @@ private struct PortraitPlayer: View {
     var body: some View {
         let main = model.panes.pane == .main
         let moving = router.nowPlaying.isMoving
-        let hero = router.nowPlaying.isBanner(live: heroMode)
+        let hero = fillsWindow && router.nowPlaying.isBanner(live: heroMode)
         let bannerHeight = sleeveFrame == .zero ? 0 : sleeveFrame.maxY + NowPlayingLayout.artTitleGap / 2
         let spread = self.spread
         let deckShown = model.panes.deckShown(picking: lyricsShare?.picking ?? false)
@@ -361,7 +363,7 @@ private struct PortraitPlayer: View {
                         panelBlock
                     }
                 }
-                .frame(maxWidth: NowPlayingLayout.maxWidth)
+                .frame(maxWidth: columnWidth)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, NowPlayingLayout.gutter)
                 // Away while the lyrics are being read (``PlayerPaneState/deckShown(picking:)``).
@@ -370,7 +372,7 @@ private struct PortraitPlayer: View {
                 // nothing brings the player back under somebody choosing lines.
                 if deckShown || deckMounted {
                     PlayerDeck(song: song, model: model, spread: spread)
-                        .frame(maxWidth: NowPlayingLayout.maxWidth)
+                        .frame(maxWidth: columnWidth)
                         .padding(.horizontal, NowPlayingLayout.gutter)
                         .padding(.top, 8)
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
@@ -448,13 +450,24 @@ private struct PortraitPlayer: View {
 
     // MARK: Geometry
 
+    private var fillsWindow: Bool { NowPlayingLayout.fillsWindow(width: size.width) }
+
+    // Keep the full-bleed cutoff independent of the room available for tablet artwork.
+    private var artworkWidth: CGFloat {
+        UIDevice.current.userInterfaceIdiom == .pad ? 680 : NowPlayingLayout.maxWidth
+    }
+
+    private var columnWidth: CGFloat {
+        model.panes.queueOpen && UIDevice.current.userInterfaceIdiom == .pad ? 720 : artworkWidth
+    }
+
     /// Full-bleed is a phone idiom: on by setting, and only while the player fills its window.
     /// The banner also stays once it has settled for this track, so a clip dropping out does not
     /// flip the screen between the banner and the sleeve (NowPlayingScreen.kt's `heroT`).
     private var heroMode: Bool {
         model.hero.isHero(
             fullBleedArtwork: settings.fullBleedArtwork,
-            fillsWindow: NowPlayingLayout.fillsWindow(width: size.width),
+            fillsWindow: fillsWindow,
             // The mini player's cover counts: the banner draws it until the player's own arrives.
             // A fresh player waiting on its own took a pull's first frame for a sleeve, flew the
             // square and swapped to the banner on landing.
@@ -466,7 +479,7 @@ private struct PortraitPlayer: View {
     /// Height the artwork block doesn't need, handed to the two gaps around the transport, where a
     /// tall screen should do its breathing — at most 48 pt, the rest back to the artwork.
     private var spread: CGFloat {
-        let width = min(size.width - NowPlayingLayout.gutter * 2, NowPlayingLayout.maxWidth)
+        let width = min(size.width - NowPlayingLayout.gutter * 2, artworkWidth)
         let middle = size.height - Self.topStrip - deckBase - 8 - max(insets.bottom, 12) - 4 + insets.bottom
         let block = NowPlayingLayout.artTitleGap + NowPlayingLayout.headerHeight
         let wantArt = min(width, middle - block)
@@ -481,21 +494,32 @@ private struct PortraitPlayer: View {
         let url = PlayerArtworkLoader.url(for: song)
         ZStack {
             ArtworkMeshBackdropStyle.fallback.color
-            if settings.legacyMeshGradient {
-                PlayerLegacyMeshBackdrop(palette: model.legacyPalette.palette, trackKey: song.videoId, reduceMotion: reduceAnimation)
-            } else {
-                PlayerMeshBackdrop(
-                    mesh: model.mesh.currentMesh(for: url),
-                    seam: seam,
-                    reduceBlur: settings.reduceDynamicBlur,
-                    reduceMotion: reduceAnimation
-                )
+            if fillsWindow {
+                if settings.legacyMeshGradient {
+                    PlayerLegacyMeshBackdrop(palette: model.legacyPalette.palette, trackKey: song.videoId, reduceMotion: reduceAnimation)
+                } else {
+                    PlayerMeshBackdrop(
+                        mesh: model.mesh.currentMesh(for: url),
+                        seam: seam,
+                        reduceBlur: settings.reduceDynamicBlur,
+                        reduceMotion: reduceAnimation
+                    )
+                }
             }
-            // The lyrics and the queue have no artwork edge to continue from, so they stand on
-            // one blurred copy of the cover instead. Kept mounted; only its opacity changes.
+            // Wide portrait windows keep the same blur behind the centered sleeve, lyrics and queue.
             PlayerArtworkBlurBackdrop(url: url, palettes: app.palettes)
-                .opacity(main ? 0 : 1)
+                .opacity(main && fillsWindow ? 0 : 1)
                 .animation(.easeInOut(duration: 0.36), value: main)
+
+            if !main, model.panes.lyricsOpen, let canvas = model.canvas.canvas, !settings.reduceDynamicBlur {
+                PlayerCanvasBlurBackdrop(
+                    canvas: canvas.lyricsBackdropCanvas,
+                    isPlaying: player.isPlaying,
+                    pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil,
+                    blurRadius: CGFloat(settings.lyricsCanvasBlurRadius)
+                )
+                .transition(.opacity.animation(.easeInOut(duration: 0.36)))
+            }
         }
     }
 
@@ -568,13 +592,16 @@ private struct PortraitPlayer: View {
                 ) : .rest
                 ZStack {
                     if !(main && hero) {
+                        let sleeveCanvas = main
+                            ? model.canvas.canvas
+                            : (model.panes.lyricsOpen ? model.canvas.canvas?.squareCoverArtwork : nil)
                         PlayerSleeve(
                             image: image,
-                            canvas: main ? model.canvas.canvas : nil,
+                            canvas: sleeveCanvas,
                             isPlaying: player.isPlaying,
                             pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil,
                             onCanvasRendered: { model.canvas.rendered = $0 },
-                            onCanvasFrame: canvasFrameHandler(main: true)
+                            onCanvasFrame: canvasFrameHandler(main: main)
                         )
                         .docked(open: rect, shape: ArtworkShape(corner: main ? 8 : 6, castsShadow: image != nil), pose: pose)
                         .animation(reduceAnimation ? nil : .spring(response: 0.55, dampingFraction: 0.62), value: player.playWhenReady)

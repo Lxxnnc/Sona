@@ -12,24 +12,29 @@ import UniformTypeIdentifiers
 
 /// The song cache limit slider (SettingsSheet.kt `SliderRow` over `audioCacheLimitBytes`).
 ///
-/// 512 MB to 10 GB in 20 positions (Android's `steps = 18`), so each notch is 512 MB.
+/// Twenty fixed 512 MB increments followed by one position for Unlimited.
 enum SongCacheLimit {
     static let bytesPerMB: Int64 = 1_024 * 1_024
     static var minMB: Int { Int(AppSettings.defaultAudioCacheLimitBytes / bytesPerMB) }
     static var maxMB: Int { Int(AppSettings.maxAudioCacheLimitBytes / bytesPerMB) }
-    /// Android's slider has 18 steps between its ends: 20 positions.
-    static var stepMB: Int { (maxMB - minMB) / 19 }
+    static let stepMB = 512
+    /// Slider coordinate only. The actual budget stays in Int64 to preserve the Unlimited value.
+    static var unlimitedStopMB: Int { maxMB + stepMB }
     /// Above this the subtitle warns rather than reassures (Android `CACHE_WARNING_MB`).
     static let warningMB = 2_048
 
-    static func megabytes(ofBytes bytes: Int64) -> Int { Int(bytes / bytesPerMB) }
+    static func megabytes(ofBytes bytes: Int64) -> Int {
+        bytes == AppSettings.unlimitedAudioCacheLimitBytes ? unlimitedStopMB : Int(bytes / bytesPerMB)
+    }
 
     static func bytes(ofMegabytes mb: Int) -> Int64 {
-        Int64(min(max(mb, minMB), maxMB)) * bytesPerMB
+        if mb == unlimitedStopMB { return AppSettings.unlimitedAudioCacheLimitBytes }
+        return Int64(min(max(mb, minMB), maxMB)) * bytesPerMB
     }
 
     /// "512 MB", "2 GB", "2.5 GB" — whichever reads more naturally at that size.
     static func format(megabytes mb: Int) -> String {
+        if mb == unlimitedStopMB { return L10n.songCacheUnlimited }
         if mb < 1_024 { return "\(mb) MB" }
         let gb = Double(mb) / 1_024
         if gb == gb.rounded() { return "\(Int(gb)) GB" }
@@ -38,7 +43,8 @@ enum SongCacheLimit {
 
     /// The row's subtitle: a warning once the limit is large enough to crowd a phone.
     static func subtitle(megabytes mb: Int) -> String {
-        mb > warningMB ? L10n.songCacheLargeSubtitle(format(megabytes: mb)) : L10n.songCacheLimitSubtitle
+        if mb == unlimitedStopMB { return L10n.songCacheUnlimitedSubtitle }
+        return mb > warningMB ? L10n.songCacheLargeSubtitle(format(megabytes: mb)) : L10n.songCacheLimitSubtitle
     }
 }
 

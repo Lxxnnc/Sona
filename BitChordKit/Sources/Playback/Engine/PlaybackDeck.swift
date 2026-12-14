@@ -270,7 +270,7 @@ final class PlaybackDeck: TransitionDeck {
             }
         }
         player.insert(entry.playerItem, after: nil)
-        player.volume = storedVolume
+        applyVolume()
         updateActionAtItemEnd()
         if wantsToPlay { startPlayer() }
     }
@@ -412,7 +412,7 @@ final class PlaybackDeck: TransitionDeck {
             // The queue player refused (the item failed while waiting): put it in by hand.
             player.removeAllItems()
             player.insert(next.playerItem, after: nil)
-            player.volume = storedVolume
+            applyVolume()
         }
         updateActionAtItemEnd()
         if wantsToPlay { startPlayer() }
@@ -491,14 +491,19 @@ final class PlaybackDeck: TransitionDeck {
     /// volume set while it is empty (measured on macOS: a retired deck set back to 1 still read as
     /// the gain it had faded out on), and the next transition would then bring the incoming track in
     /// already turned down. Re-applied whenever an item goes onto the player.
-    private var storedVolume: Float = 1
+    var volume: Float = 1 {
+        didSet { applyVolume() }
+    }
 
-    var volume: Float {
-        get { storedVolume }
-        set {
-            storedVolume = newValue
-            player.volume = newValue
+    /// Independent of the transition gain, so the timer can fade both sides of a blend.
+    var sleepTimerGain: Float = 1 {
+        didSet {
+            if sleepTimerGain != oldValue { applyVolume() }
         }
+    }
+
+    private func applyVolume() {
+        player.volume = volume * sleepTimerGain
     }
 
     var rate: Float {

@@ -82,7 +82,7 @@ struct AlbumPlaylistScreen: View {
             await Task { await store.openPage(browseId, seed: seed, type: type) }.value
         }
         .task(id: CanvasQuery(type: page.type, title: page.title, credit: credit(of: page), enabled: canvasAllowed,
-                              spotifyFirst: settings.prioritizeSpotifyCanvas)) {
+                              spotifyFirst: settings.prioritizeSpotifyCanvas, spotifyDisabled: settings.disableSpotifyCanvas)) {
             await loadCanvas(page: page)
         }
         .accessibilityElement(children: .contain)
@@ -354,6 +354,7 @@ struct AlbumPlaylistScreen: View {
         let credit: String
         let enabled: Bool
         let spotifyFirst: Bool
+        let spotifyDisabled: Bool
     }
 
     /// The animated-canvas switch, with the player's Wi-Fi-only rule (Settings' "over cellular"
@@ -373,6 +374,7 @@ struct AlbumPlaylistScreen: View {
     /// playlist's artwork is a collage, and nobody publishes a clip for one. Runs again when the
     /// credit fills in with the tracks, keeping a clip already playing if that pass finds nothing.
     private func loadCanvas(page: DetailPage) async {
+        if settings.disableSpotifyCanvas, canvas?.source == .spotify { canvas = nil }
         guard canvasAllowed, page.type == .album else {
             canvas = nil
             return
@@ -381,6 +383,7 @@ struct AlbumPlaylistScreen: View {
         // Nothing to search by until the header or the tracks have said whose album this is.
         guard !page.title.isEmpty, !credit.isEmpty else { return }
         let found = await store.service.albumCanvas(page.title, artist: credit, spotifyFirst: settings.prioritizeSpotifyCanvas)
+        guard !Task.isCancelled else { return }
         if let found { canvas = found }
     }
 

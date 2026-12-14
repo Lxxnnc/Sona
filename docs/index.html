@@ -54,7 +54,7 @@
       "applicationCategory": "MusicApplication",
       "url": "https://bitchord-ios.vercel.app/",
       "downloadUrl": "https://github.com/K007-K/BitChord/releases/latest",
-      "softwareVersion": "1.3.5",
+      "softwareVersion": "1.3.6",
       "license": "https://www.gnu.org/licenses/gpl-3.0.html",
       "image": "https://bitchord-ios.vercel.app/assets/og-card.png",
       "logo": "https://bitchord-ios.vercel.app/assets/bitchord-icon-192.png",
@@ -87,7 +87,7 @@
           "name": "How do I install BitChord iOS on iPhone?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Download the latest unsigned BitChord IPA from GitHub Releases and sideload it on iOS 17+ using AltStore, SideStore, or ESign."
+            "text": "Add the BitChord source to AltStore Classic, SideStore or FlareStore on iOS 17 or later. You can also download the IPA from GitHub Releases and sign it with ESign."
           }
         },
         {
@@ -113,7 +113,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
 
   <style>
     :root {
@@ -215,92 +215,72 @@
       outline-offset: 3px;
     }
 
-    /* Navigation (slim Apple translucent bar with brand logo and actions) */
+    /* Keep the brand and source link aligned with the hero. */
     .nav {
       position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
+      inset: 0 0 auto;
       z-index: 100;
-      background: transparent;
-      border-bottom: none;
-      transition: background-color 0.28s ease, box-shadow 0.28s ease, backdrop-filter 0.28s ease;
+      transition: background-color 0.25s ease, box-shadow 0.25s ease;
     }
 
     .nav.scrolled {
-      background: rgba(0, 0, 0, 0.72);
-      backdrop-filter: blur(22px) saturate(180%);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
-      box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+      background: rgb(6 5 5 / 82%);
+      -webkit-backdrop-filter: blur(24px);
+      backdrop-filter: blur(24px);
+      box-shadow: inset 0 -1px var(--border);
     }
 
     .nav-inner {
-      max-width: var(--max-width);
-      margin: 0 auto;
-      padding: 0 24px;
-      height: 54px;
-      display: flex;
+      width: min(100%, var(--max-width));
+      margin-inline: auto;
+      padding-inline: 24px;
+      display: grid;
       align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    .nav-brand {
-      display: inline-flex;
-      align-items: center;
-      height: 28px;
-      overflow: hidden;
-      flex-shrink: 0;
-      transition: opacity 0.2s ease;
-    }
-
-    .nav-brand:hover {
-      opacity: 0.86;
-    }
-
-    .nav-wordmark {
-      height: 40px;
-      width: auto;
-      max-width: none;
-      display: block;
-      flex-shrink: 0;
-    }
-
-    .nav-right {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
+      grid-template-columns: 1fr auto 1fr;
       gap: 20px;
-      min-width: 0;
+      height: 72px;
     }
 
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 22px;
-      font-size: 0.82rem;
-      font-weight: 500;
-      letter-spacing: -0.005em;
-      color: #a1a1a6;
-    }
-
-    .nav-links a {
+    .nav-brand { justify-self: start; }
+    .nav-wordmark { display: block; width: 142px; height: auto; }
+    .nav-links { display: flex; gap: clamp(20px, 2.6vw, 36px); }
+    .nav-links a, .nav-source {
       display: inline-flex;
       align-items: center;
-      min-height: 40px;
-      white-space: nowrap;
-      transition: color 0.2s ease;
+      min-height: 42px;
+      color: #bebbb9;
+      font-size: 0.875rem;
+      font-weight: 500;
+      transition: color 0.2s, background-color 0.2s;
     }
 
-    .nav-links a:hover {
-      color: #f5f5f7;
+    .nav-source {
+      justify-self: end;
+      gap: 9px;
+      padding-inline: 17px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-pill);
+      color: white;
+      background: rgb(255 255 255 / 4%);
+      font-weight: 600;
     }
 
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
+    .nav-links a:hover { color: white; }
+    .nav-source:hover { background: rgb(255 255 255 / 12%); }
+
+    @media (max-width: 880px) {
+      .nav-links .nav-secondary { display: none; }
+    }
+
+    @media (max-width: 560px) {
+      .nav-inner {
+        height: 64px;
+        grid-template-columns: 1fr auto;
+        padding-inline: 18px;
+      }
+      .nav-links { display: none; }
+      .nav-wordmark { width: 125px; }
+      .nav-source { min-height: 40px; padding-inline: 14px; }
     }
 
     .star-icon {
@@ -308,34 +288,7 @@
       flex-shrink: 0;
     }
 
-    .nav-cta {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      height: 32px;
-      padding: 0 14px;
-      border-radius: 9999px;
-      background: #f5f5f7;
-      color: #000000;
-      font-weight: 600;
-      font-size: 0.78rem;
-      letter-spacing: -0.01em;
-      white-space: nowrap;
-      transition: background-color 0.2s ease, transform 0.22s var(--ease-spring);
-    }
-
-    .nav-cta::before {
-      content: "";
-      position: absolute;
-      inset: -6px -4px;
-    }
-
-    .nav-cta:hover {
-      background: #ffffff;
-      transform: translateY(-1px);
-    }
-
-    /* Hero (#top matching bitchord.kushagrasingh.in/#top) */
+    /* Amber hero and synced lyrics preview */
     @keyframes mesh-drift-a {
       0% { transform: translate3d(0, 0, 0) scale(1); }
       100% { transform: translate3d(4%, -4%, 0) scale(1.06); }
@@ -352,44 +305,11 @@
     .hero-top-section {
       max-width: var(--max-width);
       margin: 0 auto;
-      padding: 66px 24px 20px;
-    }
-
-    @media (max-width: 780px) {
-      .nav-links .nav-secondary {
-        display: none;
-      }
+      padding: 88px 24px 20px;
     }
 
     @media (max-width: 680px) {
-      .hero-top-section {
-        padding: 64px 16px 14px;
-      }
-      .nav-inner {
-        padding: 0 16px;
-        gap: 12px;
-      }
-      .nav-right {
-        gap: 12px;
-      }
-      .nav-links {
-        gap: 14px;
-      }
-    }
-
-    @media (max-width: 520px) {
-      .nav-brand {
-        height: 26px;
-      }
-      .nav-wordmark {
-        height: 34px;
-      }
-      .nav-links {
-        display: none;
-      }
-      .nav-cta {
-        padding: 0 12px;
-      }
+      .hero-top-section { padding: 84px 16px 14px; }
     }
 
     .hero-ref-card {
@@ -483,19 +403,24 @@
 
     .hero-subtitle {
       font-size: clamp(0.94rem, 0.89rem + 0.2vw, 1.04rem);
-      color: rgba(255, 255, 255, 0.66);
-      max-width: 530px;
+      color: rgba(255, 255, 255, 0.76);
+      max-width: 48ch;
+      text-wrap: pretty;
       margin-bottom: 26px;
       line-height: 1.62;
     }
 
     .hero-ref-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-start;
+      display: grid;
+      grid-template-columns: 1.12fr 1fr;
+      width: min(100%, 395px);
       gap: 10px;
       margin-bottom: 18px;
+    }
+
+    .hero-ref-actions a {
+      justify-content: center;
+      min-height: 44px;
     }
 
     .btn-ref-white {
@@ -543,13 +468,13 @@
 
     .hero-ref-meta-1 {
       font-size: 12.5px;
-      color: rgba(255, 255, 255, 0.54);
+      color: rgba(255, 255, 255, 0.68);
     }
 
     .hero-ref-meta-2 {
       margin-top: 6px;
       font-size: 13px;
-      color: rgba(255, 255, 255, 0.52);
+      color: rgba(255, 255, 255, 0.64);
     }
 
     .hero-ref-meta-1 strong,
@@ -572,8 +497,8 @@
       width: 100%;
       height: 540px;
       margin-top: 28px;
-      overflow-x: visible;
-      overflow-y: hidden;
+      /* The outer card clips the phone at its base without cutting off the sides. */
+      overflow: visible;
     }
 
     .hero-phone-scaler {
@@ -592,6 +517,11 @@
       }
     }
 
+    @media (min-width: 921px) and (max-width: 1030px) {
+      .hero-phone-scaler { transform: translateX(-50%) scale(0.86); }
+      .hero-phone-clip { height: 496px; }
+    }
+
     @media (max-width: 920px) {
       .hero-ref-grid {
         grid-template-columns: minmax(0, 1fr);
@@ -608,9 +538,6 @@
       .hero-brand-wordmark {
         margin: 0 auto 14px;
       }
-      .hero-ref-actions {
-        justify-content: center;
-      }
       .hero-phone-clip {
         height: 410px;
         margin-top: 6px;
@@ -621,6 +548,11 @@
     }
 
     @media (max-width: 460px) {
+      .hero-ref-grid { padding-inline: 16px; }
+      .hero-ref-actions { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .hero-ref-actions a { padding-inline: 6px; font-size: 0.8rem; }
+      .eyebrow { font-size: clamp(0.6rem, 2.8vw, 0.74rem); padding-inline: 10px; }
+      .hero-ref-meta-1, .hero-ref-meta-2 { text-wrap: balance; }
       .hero-phone-clip {
         height: 360px;
       }
@@ -630,6 +562,7 @@
     }
 
     @media (max-width: 360px) {
+      .hero-ref-actions { grid-template-columns: 1fr; }
       .hero-phone-clip {
         height: 315px;
       }
@@ -761,6 +694,7 @@
     }
 
     .iphone-circle-btn {
+      border: 0;
       width: 34px;
       height: 34px;
       border-radius: 9999px;
@@ -791,6 +725,7 @@
     }
 
     .lyrics-track {
+      position: relative;
       display: flex;
       flex-direction: column;
       gap: 20px;
@@ -828,6 +763,12 @@
     .lyric-line .dim-word { color: rgba(255, 255, 255, 0.45); }
     .lyric-line.past .lit-word,
     .lyric-line.past .dim-word { color: inherit; }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .hero-mesh-wrap .mesh-blob { animation: none !important; }
+      .lyrics-track, .lyric-line { transition: none; }
+    }
 
     /* Integrations Strip + Reference Replay Showcase Box */
     .integrations-section {
@@ -1215,6 +1156,8 @@
     }
 
     .apple-tile {
+      scroll-margin-top: 94px;
+      container-type: inline-size;
       position: relative;
       display: flex;
       flex-direction: column;
@@ -1226,20 +1169,81 @@
         #111113;
       padding: 32px 30px 28px;
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-      transition:
-        background-color 0.35s var(--ease-spring),
-        box-shadow 0.35s var(--ease-spring),
-        transform 0.4s var(--ease-spring);
     }
 
-    .apple-tile:hover {
-      background:
-        radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.07), transparent 62%),
-        #161618;
-      box-shadow:
-        inset 0 0 0 1px rgba(255, 255, 255, 0.16),
-        0 24px 48px rgba(0, 0, 0, 0.45);
-      transform: translateY(-2px);
+    .apple-tile:is(:target, :focus-within, :has([aria-expanded="true"])) {
+      box-shadow: inset 0 0 0 1px #f6c48f66, 0 14px 32px #0005;
+    }
+
+    .feature-toggle {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+      letter-spacing: inherit;
+      gap: 10px;
+      background: none;
+      border: 0;
+    }
+
+    .feature-toggle::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+
+    .apple-tile .apple-inline-link { position: relative; z-index: 2; }
+
+    .feature-plus {
+      flex: 0 0 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgb(255 255 255 / 8%);
+      display: grid;
+      place-items: center;
+    }
+
+    .feature-plus::before, .feature-plus::after {
+      content: "";
+      grid-area: 1 / 1;
+      width: 12px;
+      height: 2px;
+      border-radius: 2px;
+      background: currentColor;
+    }
+
+    .feature-plus::after { transform: rotate(90deg); }
+    .feature-toggle[aria-expanded="true"] .feature-plus {
+      transform: rotate(45deg);
+      background: #ffe0bc;
+      color: #261606;
+    }
+
+    /* Reserve the larger face's height so adjacent cards stay put when opened. */
+    .feature-preview {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      margin-top: 22px;
+    }
+
+    .feature-preview > * { grid-area: 1 / 1; }
+    .feature-tip {
+      display: grid;
+      align-content: center;
+      padding: 16px 18px;
+      gap: 5px;
+      font-size: 0.92rem;
+      color: #ffdfbb;
+      border-radius: 18px;
+      background: #0c0b0a;
+    }
+    .feature-tip p { font-size: 0.87rem; line-height: 1.48; color: #d0cdca; }
+    .feature-tip[aria-hidden="true"],
+    .feature-preview:has(.feature-tip[aria-hidden="false"]) .apple-stage {
+      opacity: 0;
+      visibility: hidden;
     }
 
     .tile-span-7 { grid-column: span 7; }
@@ -1260,8 +1264,9 @@
     .apple-tile p {
       font-size: 0.94rem;
       line-height: 1.54;
-      color: #a1a1a6;
+      color: #b8b8bf;
       max-width: 48ch;
+      text-wrap: pretty;
     }
 
     .apple-inline-link {
@@ -1277,12 +1282,11 @@
     }
 
     .apple-stage {
-      margin-top: 26px;
       border-radius: 18px;
       background: rgba(0, 0, 0, 0.42);
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
       padding: 18px 20px;
-      min-height: 88px;
+      min-height: 116px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -1290,17 +1294,22 @@
     }
 
     /* Lossless EQ vignette */
+    .stage-lossless {
+      background: radial-gradient(ellipse at 12% 100%, #442c17, transparent 66%), #0b0a0a;
+    }
+
     .stage-eq-bars {
       display: flex;
-      align-items: flex-end;
-      gap: 5px;
-      height: 44px;
+      align-items: center;
+      justify-content: space-between;
+      width: min(40%, 192px);
+      height: 60px;
     }
 
     .stage-eq-bars span {
       width: 4px;
       border-radius: 999px;
-      background: linear-gradient(to top, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.88));
+      background: linear-gradient(#fff6df, #edac65);
     }
 
     .stage-lossless-badge {
@@ -1318,21 +1327,22 @@
       letter-spacing: -0.01em;
     }
 
-    .stage-lossless-badge span {
+    .stage-lossless-badge > span {
       font-size: 0.76rem;
-      color: #8e8e93;
+      color: #b6aea6;
     }
 
     /* Listen Together vignette */
     .stage-sync {
-      width: 100%;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 8px 14px;
+      flex-direction: column;
+      justify-content: center;
+      gap: 12px;
+      background: radial-gradient(ellipse at 50% 0%, #153128, transparent 82%), #090d0c;
     }
 
     .stage-device-pair {
-      display: inline-flex;
+      display: flex;
+      width: min(100%, 290px);
       align-items: center;
       gap: 10px;
       font-size: 0.84rem;
@@ -1350,18 +1360,23 @@
     }
 
     .stage-connector {
-      width: 34px;
-      height: 1px;
-      background: linear-gradient(90deg, rgba(255,255,255,0.18), rgba(255,255,255,0.6), rgba(255,255,255,0.18));
+      flex: 1;
+      min-width: 24px;
+      max-height: 30px;
+      color: #7de5b4;
     }
 
     .stage-caption {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       font-size: 0.78rem;
-      color: #8e8e93;
+      color: #c0d7ca;
     }
 
     /* AutoMix vignette */
     .stage-automix {
+      background: linear-gradient(120deg, #211c34, #0c0b11 60%, #13202a);
       display: flex;
       flex-direction: column;
       align-items: stretch;
@@ -1379,11 +1394,12 @@
       display: flex;
       justify-content: space-between;
       font-size: 0.74rem;
-      color: #8e8e93;
+      color: #c5bfd7;
     }
 
     /* Lyrics vignette */
     .stage-lyrics {
+      background: linear-gradient(125deg, #452411, #180e0b 84%);
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -1394,7 +1410,7 @@
     .sl-dim {
       font-size: 0.82rem;
       font-weight: 600;
-      color: rgba(255, 255, 255, 0.34);
+      color: rgba(255, 255, 255, 0.58);
     }
 
     .sl-now {
@@ -1404,53 +1420,46 @@
       letter-spacing: -0.01em;
     }
 
-    .sl-tr {
-      font-size: 0.76rem;
-      color: #8e8e93;
+    .sl-now span { color: #d3a888; }
+
+    /* Vinyl widget preview */
+    .stage-widgets {
+      justify-content: center;
+      background: linear-gradient(135deg, #332023, #120f11 80%);
     }
 
-    /* Widgets + Dynamic Island vignette */
-    .stage-widgets {
+    .vinyl-record {
+      flex: none;
+      width: clamp(48px, 23cqw, 70px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle, #131113 4%, #e88170 5% 24%, transparent 25%),
+        repeating-radial-gradient(circle, #0005 0 1px, transparent 1px 3px),
+        conic-gradient(#09090a, #484447 15%, #09090a 28% 50%, #484447 65%, #09090a 78%);
+      box-shadow: 0 0 0 1px #ffffff24, 0 4px 10px #0008;
+    }
+
+    .widget-track {
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
       gap: 10px;
-    }
-
-    .mini-island-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      background: #000000;
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-      font-size: 0.72rem;
-      color: #f5f5f7;
-    }
-
-    .mini-widget-bar {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 8px 12px;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.05);
-      font-size: 0.76rem;
-      color: #a1a1a6;
+      font-size: 0.81rem;
+      text-align: center;
     }
 
     /* Clean divided spec rows for storage & cloud */
     .stage-specs {
       padding: 14px 18px;
-      min-height: 64px;
+      min-height: 92px;
+      gap: 12px;
+      text-align: center;
     }
 
     .stage-spec-item {
       display: flex;
+      flex: 1;
       flex-direction: column;
       gap: 2px;
       min-width: 0;
@@ -1464,7 +1473,7 @@
 
     .stage-spec-item span {
       font-size: 0.75rem;
-      color: #8e8e93;
+      color: #aaaab2;
     }
 
     .stage-spec-divider {
@@ -1512,20 +1521,25 @@
         border-radius: 22px;
         padding: 24px 20px 22px;
       }
-      .stage-specs {
-        flex-wrap: wrap;
+    }
+
+    @container (max-width: 420px) {
+      .stage-lossless, .stage-specs { flex-direction: column; }
+      .stage-eq-bars { width: min(85%, 180px); height: 42px; }
+      .stage-lossless-badge { align-items: center; text-align: center; }
+      .stage-specs { align-items: stretch; text-align: left; }
+      .stage-spec-item {
+        flex-flow: row wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 3px 8px;
       }
-      .stage-spec-divider {
-        display: none;
-      }
-      .apple-stage {
-        flex-wrap: wrap;
-        align-items: flex-start;
-      }
-      .stage-lossless-badge {
-        align-items: flex-start;
-        text-align: left;
-      }
+      .stage-spec-divider { height: 1px; width: 100%; }
+    }
+
+    @container (max-width: 270px) {
+      .apple-stage { padding-inline: 12px; }
+      .stage-device-pair { gap: 6px; }
     }
 
     /* Apple-Style Sideloading Guide */
@@ -1562,7 +1576,10 @@
     }
 
     .apple-segmented {
-      display: inline-flex;
+      position: relative;
+      isolation: isolate;
+      display: inline-grid;
+      grid-template-columns: repeat(4, 1fr);
       align-items: center;
       padding: 4px;
       border-radius: 9999px;
@@ -1574,11 +1591,11 @@
     }
 
     .apple-segmented [role="tab"] {
-      flex: none;
+      min-height: 40px;
       border: 0;
       border-radius: 9999px;
       background: transparent;
-      padding: 8px 18px;
+      padding: 8px 14px;
       font-size: 0.86rem;
       font-weight: 600;
       color: #a1a1a6;
@@ -1590,14 +1607,28 @@
     }
 
     .apple-segmented [role="tab"][aria-selected="true"] {
-      background: #f5f5f7;
       color: #000000;
+    }
+
+    .apple-segmented [role="tab"]:focus-visible { outline-offset: -3px; }
+    .apple-segmented::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: 4px auto auto 4px;
+      width: calc((100% - 14px) / 4);
+      height: calc(100% - 8px);
+      border-radius: var(--radius-pill);
+      background: #f5f5f7;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      transform: translateX(calc(var(--tab-index, 0) * (100% + 2px)));
     }
 
     .apple-install-cta {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
+      border: 0;
       gap: 8px;
       height: 38px;
       padding: 0 16px;
@@ -1616,6 +1647,40 @@
       transform: translateY(-1px);
     }
 
+    .install-source:not([hidden]) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      padding: 20px 30px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .install-source-info {
+      flex: 1 1 290px;
+      min-width: 0;
+      font-size: 0.9rem;
+    }
+
+    #source-url {
+      display: block;
+      color: var(--text-secondary);
+      font: 0.8rem/1.6 var(--font-mono);
+      overflow-wrap: anywhere;
+      user-select: all;
+      -webkit-user-select: all;
+    }
+
+    #source-url:hover { text-decoration: underline; }
+    #source-status { color: var(--text-primary); }
+    #add-source[hidden] { display: none; }
+
+    #add-source:not([hidden]) + #copy-source {
+      background: var(--surface-hover);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+      color: var(--text-primary);
+    }
+
     @keyframes tab-panel-enter {
       from {
         opacity: 0;
@@ -1627,9 +1692,30 @@
       }
     }
 
-    [role="tabpanel"]:not([hidden]) {
-      animation: tab-panel-enter 0.32s var(--ease-spring);
+    .install-progress {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      padding: 18px 30px 0;
+      font-size: 0.84rem;
+      color: #c6c6ca;
     }
+
+    #step-count { font-variant-numeric: tabular-nums; color: white; }
+    .install-progress progress {
+      appearance: none;
+      width: 100%;
+      grid-column: 1 / -1;
+      height: 4px;
+      border: 0;
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+      background: #ffffff17;
+      accent-color: #77e1ad;
+    }
+    .install-progress progress::-webkit-progress-bar { background: transparent; }
+    .install-progress progress::-webkit-progress-value { background: #77e1ad; }
+    .install-progress progress::-moz-progress-bar { background: #77e1ad; }
 
     .apple-steps-grid {
       display: grid;
@@ -1646,23 +1732,49 @@
       border-right: 0;
     }
 
-    .apple-step:hover {
-      background: rgba(255, 255, 255, 0.02);
+    .step-label {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      gap: 10px;
+      cursor: pointer;
     }
 
     .apple-step-num {
       display: inline-grid;
       place-items: center;
-      width: 26px;
-      height: 26px;
+      flex: 0 0 28px;
+      height: 28px;
       border-radius: 50%;
       background: rgba(255, 255, 255, 0.09);
       color: #f5f5f7;
       font-family: var(--font-mono);
       font-size: 0.76rem;
       font-weight: 600;
-      margin-bottom: 14px;
     }
+
+    .step-check:focus-visible + .apple-step-num {
+      outline: 2px solid var(--accent-blue);
+      outline-offset: 3px;
+    }
+    .step-check:checked + .apple-step-num {
+      color: transparent;
+      background: #77e1ad;
+      position: relative;
+    }
+    .step-check:checked + .apple-step-num::after {
+      content: "";
+      position: absolute;
+      width: 11px;
+      height: 6px;
+      border-bottom: 2px solid #0a2215;
+      border-left: 2px solid #0a2215;
+      transform: translateY(-1px) rotate(-45deg);
+    }
+    .apple-step:has(:checked) { background: #77e1ad09; }
+    #install-source #copy-source.copied { color: #9af1c5; background: #11281d; }
+    #copy-source { min-width: min(100%, 210px); }
 
     .apple-step h3 {
       font-family: var(--font-display);
@@ -1726,15 +1838,29 @@
       .apple-install-card {
         border-radius: 22px;
       }
-      .apple-install-bar {
+      .apple-install-bar, .install-source:not([hidden]) {
         padding: 18px 20px;
       }
+      .apple-segmented {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-rows: 1fr;
+        border-radius: 24px;
+        width: 100%;
+      }
+      .apple-segmented::before {
+        width: calc((100% - 10px) / 2);
+        height: calc((100% - 10px) / 2);
+        transform: translate(calc(var(--tab-col, 0) * (100% + 2px)), calc(var(--tab-row, 0) * (100% + 2px)));
+      }
+      .install-progress { padding: 16px 20px 0; }
       .apple-segmented [role="tab"] {
         min-height: 44px;
-        padding: 10px 16px;
+        padding: 10px 4px;
       }
       .apple-install-cta {
         min-height: 44px;
+        width: 100%;
       }
       .apple-steps-grid {
         grid-template-columns: minmax(0, 1fr);
@@ -1887,6 +2013,130 @@
       }
     }
 
+    /* Keep the maintainer's project links separate from the Android credit. */
+    .maintainer {
+      isolation: isolate;
+      position: relative;
+    }
+
+    .maintainer::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      pointer-events: none;
+      background: radial-gradient(280px circle at var(--light-x, 20%) var(--light-y, 15%), #ffc17b20, transparent);
+      opacity: 0;
+    }
+
+    .maintainer:focus-within::before { opacity: 1; }
+    .apple-credit-list a {
+      font-weight: 600;
+      color: #f5f5f7;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-color: #ffffff45;
+    }
+    .apple-credit-list a:is(:hover, :focus-visible, :active) {
+      color: #ffd8ad;
+      text-decoration-color: currentColor;
+    }
+    .maintainer .apple-credit-link { align-self: flex-start; min-height: 44px; }
+
+    @media (hover: hover) and (pointer: fine) {
+      .maintainer:hover::before { opacity: 1; }
+      .apple-tile:hover { background-color: #19191c; }
+      .feature-toggle:hover .feature-plus { box-shadow: 0 0 0 4px #ffffff0b; }
+      .step-label:hover .apple-step-num { box-shadow: 0 0 0 3px #ffffff19; }
+    }
+
+    @keyframes eq-pulse {
+      35% { transform: scaleY(0.38); }
+      70% { transform: scaleY(1.12); }
+    }
+    @keyframes draw-mix {
+      from { stroke-dashoffset: 244; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes step-check {
+      45% { transform: scale(1.14); }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      /* Entrance delays do not apply to subsequent pointer and keyboard feedback. */
+      :is(.apple-tile, .maintainer).reveal {
+        transition:
+          opacity 360ms ease calc(var(--stagger, 0) * 35ms),
+          transform 390ms var(--ease-spring) calc(var(--stagger, 0) * 35ms),
+          translate 250ms var(--ease-spring), background-color 200ms, box-shadow 240ms;
+      }
+      :is(.apple-tile, .maintainer):focus-within { translate: 0 -3px; }
+      .feature-plus, .maintainer .apple-credit-link span {
+        transition: transform 300ms var(--ease-spring), background-color 180ms, color 180ms, box-shadow 180ms;
+      }
+      .feature-preview > * {
+        transition: opacity 200ms ease-out, transform 300ms var(--ease-spring), visibility 0s;
+      }
+      .feature-tip[aria-hidden="true"],
+      .feature-preview:has(.feature-tip[aria-hidden="false"]) .apple-stage {
+        transform: translateY(5px) scale(0.98);
+        transition: opacity 130ms ease-in, transform 160ms ease-in, visibility 0s 160ms;
+      }
+      .vinyl-record { transition: transform 650ms var(--ease-spring); }
+      .sl-now span, .stage-spec-item { transition: color 280ms, transform 280ms var(--ease-spring); }
+      .maintainer::before { transition: opacity 220ms; }
+      .apple-credit-list a { transition: color 180ms, text-decoration-color 180ms; }
+      .maintainer .apple-credit-link:is(:hover, :focus-visible) span { transform: translateX(5px); }
+
+      .apple-segmented::before { transition: transform 280ms var(--ease-spring); }
+      .apple-segmented [role="tab"] { transition: color 140ms ease; }
+      #install [role="tabpanel"]:not([hidden]) .apple-step {
+        animation: tab-panel-enter 260ms var(--ease-spring) backwards;
+      }
+      #install .apple-steps-grid .apple-step:nth-child(2) { animation-delay: 40ms; }
+      #install .apple-steps-grid .apple-step:nth-child(3) { animation-delay: 80ms; }
+      #install .apple-steps-grid .apple-step:nth-child(4) { animation-delay: 120ms; }
+      .install-progress progress::-webkit-progress-value { transition: width 300ms var(--ease-spring); }
+      .apple-step-num { transition: background-color 180ms, box-shadow 180ms; }
+      .step-check:checked + .apple-step-num, #copy-source.copied svg { animation: step-check 260ms ease-out; }
+      .apple-install-cta:active { transform: scale(0.97); transition-duration: 80ms; }
+    }
+
+    @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+      :is(.apple-tile, .maintainer):hover { translate: 0 -3px; }
+      .apple-tile:hover .stage-eq-bars span,
+      .apple-tile:hover .stage-connector path:last-child {
+        transform-origin: center;
+        animation: eq-pulse 490ms ease-in-out;
+      }
+      .apple-tile:hover .stage-eq-bars span:nth-child(3n) { animation-delay: 70ms; }
+      .apple-tile:hover .stage-eq-bars span:nth-child(3n + 1) { animation-delay: 130ms; }
+      .apple-tile:hover .stage-automix path {
+        stroke-dasharray: 244;
+        animation: draw-mix 480ms ease-out;
+      }
+      .apple-tile:hover .vinyl-record { transform: rotate(100deg); }
+      .apple-tile:hover .sl-now span { color: white; }
+      .apple-tile:hover .stage-spec-item { transform: translateY(-3px); }
+      .stage-spec-item:nth-child(3) { transition-delay: 40ms; }
+      .stage-spec-item:nth-child(5) { transition-delay: 80ms; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #install *, .maintainer, .maintainer .apple-credit-link { transition: none; }
+      .maintainer:hover, .maintainer .apple-credit-link:hover, .apple-install-cta:hover { transform: none; }
+    }
+
+    @media (forced-colors: active) {
+      .step-check:checked + .apple-step-num::after { border-color: CanvasText; }
+      .feature-plus::before, .feature-plus::after { background: ButtonText; }
+      .apple-segmented [aria-selected="true"], .step-check:checked + .apple-step-num {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+      }
+    }
+
     /* Footer */
     .footer {
       border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -1937,27 +2187,29 @@
   <header class="nav">
     <div class="nav-inner">
       <a href="#top" class="nav-brand" aria-label="BitChord Home">
-        <img src="assets/bitchord-wordmark.png" alt="BitChord" width="1024" height="317" decoding="async" class="nav-wordmark" />
+        <img src="assets/bitchord-wordmark.png" alt="BitChord" width="1024" height="317" class="nav-wordmark" />
       </a>
-
-      <div class="nav-right">
-        <nav class="nav-links" aria-label="Primary">
-          <a href="#highlights" class="nav-secondary">Replay</a>
-          <a href="#features">Features</a>
-          <a href="#install">Install</a>
-          <a href="#credits" class="nav-secondary">Developers</a>
-          <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener" class="nav-secondary">Discord</a>
-        </nav>
-
-        <div class="nav-actions">
-          <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="nav-cta">iOS Releases</a>
-        </div>
-      </div>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#highlights" class="nav-secondary">Replay</a>
+        <a href="#features">Features</a>
+        <a href="#install">Install</a>
+        <a href="#credits" class="nav-secondary">Developers</a>
+        <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener" class="nav-secondary">Discord</a>
+      </nav>
+      <a href="https://github.com/K007-K/BitChord" class="nav-source" target="_blank" rel="noopener">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+        </svg>
+        GitHub
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 12l8-8M4 4h8v8"/>
+        </svg>
+      </a>
     </div>
   </header>
 
   <main>
-    <!-- Hero (#top): Left details from original page + Right cut-off 2D synced-lyrics iPhone inside the warm mesh box -->
+    <!-- BitChord introduction and interactive lyrics -->
     <section class="hero-top-section" aria-label="BitChord">
       <div class="hero-ref-card">
         <div aria-hidden="true" class="hero-mesh-wrap">
@@ -1976,23 +2228,23 @@
             </div>
 
             <h1>
-              <img src="assets/bitchord-wordmark.png" alt="BitChord for iOS" width="1024" height="317" decoding="async" class="hero-brand-wordmark" />
+              <img src="assets/bitchord-wordmark.png" alt="" width="1024" height="317" decoding="async" class="hero-brand-wordmark" />
               <span class="sr-only">BitChord — Open-Source YouTube Music Client for iOS</span>
             </h1>
 
             <p class="hero-tagline">Your music. Your way.</p>
             <p class="hero-subtitle">
-              A native YouTube Music experience for iOS featuring Hi-Res Lossless FLAC streaming via addons in our official Discord, Listen Together parties, intelligent AutoMix, synced lyrics, iOS Widgets, and Google Drive backup.
+              A native YouTube Music player for iPhone and iPad. Follow every word with synced lyrics, share a queue with friends, and stream lossless audio with add-ons.
             </p>
 
             <div class="hero-ref-actions">
-              <a id="hero-download-btn" href="https://github.com/K007-K/BitChord/releases/download/v1.3.5/BitChord-v1.3.5.ipa" target="_blank" rel="noopener" class="btn-ref-white">
+              <a id="hero-download-btn" href="https://github.com/K007-K/BitChord/releases/download/v1.3.6/BitChord-v1.3.6.ipa" target="_blank" rel="noopener" class="btn-ref-white">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
                 </svg>
-                <span id="hero-download-label">Download iOS Release</span>
+                <span id="hero-download-label">Download IPA</span>
               </a>
-              <a href="#install" class="btn-ref-glass">Install via AltStore / ESign</a>
+              <a href="#install" class="btn-ref-glass">Install guide</a>
               <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener" class="btn-ref-glass">Join Discord</a>
               <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener" class="btn-ref-glass btn-github-star" aria-label="Star BitChord on GitHub">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="star-icon">
@@ -2003,7 +2255,7 @@
             </div>
 
             <p class="hero-ref-meta-1" id="hero-release-meta">
-              <strong>v1.3.5</strong> &middot; unsigned IPA &middot; In-app updater included
+              <strong>v1.3.6</strong> &middot; Sideload IPA &middot; In-app updater included
             </p>
             <p class="hero-ref-meta-2">
               Maintained by <span style="white-space:nowrap"><strong>Karthik (K007&#8209;K)</strong></span> &middot; <span style="white-space:nowrap">Original by <strong>kushagrasinghx</strong></span>
@@ -2030,7 +2282,7 @@
                       </div>
                     </div>
                     <div class="iphone-track-btns">
-                      <button type="button" class="iphone-circle-btn liked" id="hero-heart-btn" aria-label="Favorite song">
+                      <button type="button" class="iphone-circle-btn liked" id="hero-heart-btn" aria-label="Favorite song" aria-pressed="true">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                           <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
                         </svg>
@@ -2277,159 +2529,231 @@
       <div class="apple-features-head reveal">
         <h2 id="features-title" class="apple-features-title">Audio, reimagined for iPhone.</h2>
         <p class="apple-features-sub">
-          Lossless streaming, smart transitions, synced lyrics, and listening rooms — built natively in Swift.
+          Tune the sound, follow the lyrics, and share a queue across iPhone and Android.
         </p>
       </div>
 
       <div class="apple-bento">
-        <article class="apple-tile tile-span-7 reveal" style="--stagger: 0;">
+        <article id="feature-lossless" class="apple-tile tile-span-7 reveal" style="--stagger: 0;">
           <div>
-            <h3>Hi-Res Lossless &amp; Spatial Audio</h3>
+            <h3>
+              <button type="button" class="feature-toggle" aria-expanded="false" aria-controls="tip-lossless">
+                Hi-Res Lossless &amp; Spatial Audio<span class="feature-plus" aria-hidden="true"></span>
+              </button>
+            </h3>
             <p>
-              Stream uncompressed FLAC and Dolby Atmos using add-ons from <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener" class="apple-inline-link">our official Discord</a>, tuned with separate Wi-Fi and cellular quality, crossfade, and a built-in parametric EQ.
+              Stream lossless FLAC or Dolby Atmos mixes with add-ons from <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener" class="apple-inline-link">our Discord</a>. Set separate quality limits for Wi-Fi and mobile data.
             </p>
           </div>
-          <div class="apple-stage" aria-hidden="true">
-            <div class="stage-eq-bars">
-              <span style="height:35%"></span>
-              <span style="height:64%"></span>
-              <span style="height:48%"></span>
-              <span style="height:88%"></span>
-              <span style="height:72%"></span>
-              <span style="height:100%"></span>
-              <span style="height:56%"></span>
-              <span style="height:82%"></span>
-              <span style="height:44%"></span>
-              <span style="height:68%"></span>
-              <span style="height:92%"></span>
-              <span style="height:54%"></span>
-              <span style="height:76%"></span>
-              <span style="height:40%"></span>
-              <span style="height:60%"></span>
+          <div class="feature-preview">
+            <div class="apple-stage stage-lossless" aria-hidden="true">
+              <div class="stage-eq-bars">
+                <span style="height:35%"></span>
+                <span style="height:64%"></span>
+                <span style="height:48%"></span>
+                <span style="height:88%"></span>
+                <span style="height:72%"></span>
+                <span style="height:100%"></span>
+                <span style="height:56%"></span>
+                <span style="height:82%"></span>
+                <span style="height:44%"></span>
+                <span style="height:68%"></span>
+                <span style="height:92%"></span>
+                <span style="height:54%"></span>
+                <span style="height:76%"></span>
+                <span style="height:40%"></span>
+                <span style="height:60%"></span>
+              </div>
+              <div class="stage-lossless-badge">
+                <strong>FLAC &middot; ALAC &middot; Dolby Atmos</strong>
+                <span>7-band parametric equalizer</span>
+              </div>
             </div>
-            <div class="stage-lossless-badge">
-              <strong>Lossless &middot; FLAC <span style="white-space:nowrap;">24-bit / 48 kHz+</span></strong>
-              <span>Dolby Atmos &middot; Parametric EQ &middot; Discord Add-ons</span>
+            <div class="feature-tip" id="tip-lossless" aria-hidden="true">
+              <strong>Check the audio source</strong>
+              <p>Open Stats for Nerds in Now Playing to see the codec, bit depth, and sample rate for the current track.</p>
             </div>
           </div>
         </article>
 
-        <article class="apple-tile tile-span-5 reveal" style="--stagger: 1;">
+        <article id="feature-together" class="apple-tile tile-span-5 reveal" style="--stagger: 1;">
           <div>
-            <h3>Listen Together</h3>
+            <h3>
+              <button type="button" class="feature-toggle" aria-expanded="false" aria-controls="tip-together">
+                Listen Together<span class="feature-plus" aria-hidden="true"></span>
+              </button>
+            </h3>
             <p>
-              Start a live listening room and invite friends on iPhone or Android using a shareable link, code, or QR.
+              Invite friends with a link, room code, or QR code. Everyone hears the same track in sync.
             </p>
           </div>
-          <div class="apple-stage stage-sync" aria-hidden="true">
-            <div class="stage-device-pair">
-              <span class="stage-live-dot"></span>
-              <span>iPhone</span>
-              <span class="stage-connector"></span>
-              <span>Android</span>
+          <div class="feature-preview">
+            <div class="apple-stage stage-sync" aria-hidden="true">
+              <div class="stage-device-pair">
+                <span>iPhone</span>
+                <svg class="stage-connector" viewBox="0 0 124 32" fill="none" stroke="currentColor" stroke-linecap="round">
+                  <path d="M2 16h33m54 0h33" opacity=".5" stroke-dasharray="2 4"/>
+                  <path d="M38 14v4m6-8v12m6-16v20m6-14v8m6-18v28m6-21v14m6-17v20m6-15v10m6-7v4" stroke-width="3"/>
+                </svg>
+                <span>Android</span>
+              </div>
+              <span class="stage-caption"><span class="stage-live-dot"></span>Shared queue &middot; In sync</span>
             </div>
-            <span class="stage-caption">Shared queue &middot; Live clock</span>
-          </div>
-        </article>
-
-        <article class="apple-tile tile-span-4 reveal" style="--stagger: 2;">
-          <div>
-            <h3>AutoMix</h3>
-            <p>
-              Beat-matched DJ transitions align tempo seamlessly so tracks never end abruptly.
-            </p>
-          </div>
-          <div class="apple-stage stage-automix" aria-hidden="true">
-            <svg viewBox="0 0 240 40" fill="none">
-              <path d="M4 28 C48 28, 86 10, 128 20 C168 29, 200 12, 236 12" stroke="rgba(255,255,255,0.3)" stroke-width="1.8" stroke-linecap="round"/>
-              <path d="M4 14 C46 14, 82 32, 126 20 C166 9, 198 28, 236 28" stroke="#f5f5f7" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-            <div class="stage-automix-meta">
-              <span>Track A fade</span>
-              <span>Beat synced</span>
+            <div class="feature-tip" id="tip-together" aria-hidden="true">
+              <strong>Invite a friend</strong>
+              <p>Share the room link with friends far away, or let someone nearby scan the QR code to join.</p>
             </div>
           </div>
         </article>
 
-        <article class="apple-tile tile-span-4 reveal" style="--stagger: 3;">
+        <article id="feature-automix" class="apple-tile tile-span-4 reveal" style="--stagger: 2;">
           <div>
-            <h3>Synced Lyrics</h3>
+            <h3>
+              <button type="button" class="feature-toggle" aria-expanded="false" aria-controls="tip-automix">
+                AutoMix<span class="feature-plus" aria-hidden="true"></span>
+              </button>
+            </h3>
             <p>
-              Follow word-by-word lyrics across seven sources with inline translation, timing offset, and shareable cards.
+              AutoMix matches the beat as one track fades out and the next fades in.
             </p>
           </div>
-          <div class="apple-stage stage-lyrics" aria-hidden="true">
-            <span class="sl-dim">Hold the note a little longer</span>
-            <span class="sl-now">And watch the words glow</span>
-            <span class="sl-tr">Inline translation &middot; Export lyric card</span>
-          </div>
-        </article>
-
-        <article class="apple-tile tile-span-4 reveal" style="--stagger: 4;">
-          <div>
-            <h3>Widgets &amp; CarPlay</h3>
-            <p>
-              Control playback from four Home Screen widget sizes in three styles, Lock Screen, Dynamic Island, CarPlay, and Siri.
-            </p>
-          </div>
-          <div class="apple-stage stage-widgets" aria-hidden="true">
-            <div class="mini-island-pill">
-              <span class="stage-live-dot"></span>
-              <span>Dynamic Island &middot; Live Activity</span>
+          <div class="feature-preview">
+            <div class="apple-stage stage-automix" aria-hidden="true">
+              <svg viewBox="0 0 240 40" fill="none">
+                <path d="M4 4C104 4 136 36 236 36" stroke="#c9adff" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M4 36C104 36 136 4 236 4" stroke="#8ccfed" stroke-width="2.5" stroke-linecap="round"/>
+                <circle cx="120" cy="20" r="4" fill="white"/>
+              </svg>
+              <div class="stage-automix-meta">
+                <span>Fading out</span>
+                <span>Fading in</span>
+              </div>
             </div>
-            <div class="mini-widget-bar">
-              <span>Artwork &middot; Glass &middot; Minimal</span>
-              <span>CarPlay &middot; Siri</span>
+            <div class="feature-tip" id="tip-automix" aria-hidden="true">
+              <strong>Set the fade</strong>
+              <p>For a fixed transition, adjust crossfade from 0 to 12 seconds in playback settings.</p>
             </div>
           </div>
         </article>
 
-        <article class="apple-tile tile-span-6 reveal" style="--stagger: 5;">
+        <article id="feature-lyrics" class="apple-tile tile-span-4 reveal" style="--stagger: 3;">
           <div>
-            <h3>Offline &amp; Local Library</h3>
+            <h3>
+              <button type="button" class="feature-toggle" aria-expanded="false" aria-controls="tip-lyrics">
+                Synced Lyrics<span class="feature-plus" aria-hidden="true"></span>
+              </button>
+            </h3>
             <p>
-              Download songs offline with cover art and lyrics embedded, import audio from Files, or stream from SMB and WebDAV network shares.
+              Follow lyrics word by word, see translations inline, and share a favorite line as a card.
             </p>
           </div>
-          <div class="apple-stage stage-specs" aria-hidden="true">
-            <div class="stage-spec-item">
-              <strong>Offline Downloads</strong>
-              <span>Embedded lyrics &amp; art</span>
+          <div class="feature-preview">
+            <div class="apple-stage stage-lyrics" aria-hidden="true">
+              <span class="sl-dim">Hold the note</span>
+              <span class="sl-now">A little <span>longer</span></span>
+              <span class="sl-dim">And watch the words glow</span>
             </div>
-            <span class="stage-spec-divider"></span>
-            <div class="stage-spec-item">
-              <strong>Files Import</strong>
-              <span>FLAC, ALAC, MP3, M4A</span>
-            </div>
-            <span class="stage-spec-divider"></span>
-            <div class="stage-spec-item">
-              <strong>Network Shares</strong>
-              <span>SMB &amp; WebDAV</span>
+            <div class="feature-tip" id="tip-lyrics" aria-hidden="true">
+              <strong>Fine-tune the timing</strong>
+              <p>If the words appear early or late, adjust the lyrics offset to line them up with the vocals.</p>
             </div>
           </div>
         </article>
 
-        <article class="apple-tile tile-span-6 reveal" style="--stagger: 6;">
+        <article id="feature-widgets" class="apple-tile tile-span-4 reveal" style="--stagger: 4;">
           <div>
-            <h3>Google Drive Backup &amp; Updates</h3>
+            <h3>
+              <button type="button" class="feature-toggle" aria-expanded="false" aria-controls="tip-widgets">
+                Widgets &amp; CarPlay<span class="feature-plus" aria-hidden="true"></span>
+              </button>
+            </h3>
             <p>
-              Back up your playlists, library, and preferences privately to Google Drive, and install new IPA releases right inside Settings.
+              Choose Artwork, Glass, Vinyl, or Minimal widgets. Control playback from the Lock Screen, CarPlay, or Siri.
             </p>
           </div>
-          <div class="apple-stage stage-specs" aria-hidden="true">
-            <div class="stage-spec-item">
-              <strong>Google Drive</strong>
-              <span>Private AppData restore</span>
+          <div class="feature-preview">
+            <div class="apple-stage stage-widgets" aria-hidden="true">
+              <span class="vinyl-record"></span>
+              <div class="widget-track">
+                <strong>Raga of Madness</strong>
+                <svg width="88" height="16" viewBox="0 0 88 16" fill="currentColor">
+                  <path d="M2 2h2v12H2zm14 0v12L5 8zM40 1h3v14h-3zm6 0h3v14h-3zM72 2l11 6-11 6zm12 0h2v12h-2z"/>
+                </svg>
+              </div>
             </div>
-            <span class="stage-spec-divider"></span>
-            <div class="stage-spec-item">
-              <strong>In-App Updater</strong>
-              <span>Settings &rarr; Updates</span>
+            <div class="feature-tip" id="tip-widgets" aria-hidden="true">
+              <strong>Try another style</strong>
+              <p>Choose Vinyl for a record sleeve or Glass for controls tinted by the album artwork.</p>
             </div>
-            <span class="stage-spec-divider"></span>
-            <div class="stage-spec-item">
-              <strong>No Mac Needed</strong>
-              <span>Direct eSign handoff</span>
+          </div>
+        </article>
+
+        <article id="feature-library" class="apple-tile tile-span-6 reveal" style="--stagger: 5;">
+          <div>
+            <h3>
+              <button type="button" class="feature-toggle" aria-expanded="false" aria-controls="tip-library">
+                Offline &amp; Local Library<span class="feature-plus" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <p>
+              Keep liked songs and playlists downloaded automatically. Import music from Files or stream from an SMB or WebDAV server.
+            </p>
+          </div>
+          <div class="feature-preview">
+            <div class="apple-stage stage-specs">
+              <div class="stage-spec-item">
+                <strong>Downloads</strong>
+                <span>Embedded lyrics &amp; art</span>
+              </div>
+              <span class="stage-spec-divider"></span>
+              <div class="stage-spec-item">
+                <strong>Files</strong>
+                <span>FLAC, ALAC, MP3, M4A</span>
+              </div>
+              <span class="stage-spec-divider"></span>
+              <div class="stage-spec-item">
+                <strong>Network</strong>
+                <span>SMB &amp; WebDAV</span>
+              </div>
+            </div>
+            <div class="feature-tip" id="tip-library" aria-hidden="true">
+              <strong>Listen offline</strong>
+              <p>Turn on Keep Liked Songs Downloaded to save new favorites automatically, along with available artwork and lyrics.</p>
+            </div>
+          </div>
+        </article>
+
+        <article id="feature-backup" class="apple-tile tile-span-6 reveal" style="--stagger: 6;">
+          <div>
+            <h3>
+              <button type="button" class="feature-toggle" aria-expanded="false" aria-controls="tip-backup">
+                Google Drive Backup &amp; Updates<span class="feature-plus" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <p>
+              Restore your library, listening history, Replay stats, and settings from Google Drive or a local backup.
+            </p>
+          </div>
+          <div class="feature-preview">
+            <div class="apple-stage stage-specs">
+              <div class="stage-spec-item">
+                <strong>Google Drive</strong>
+                <span>Private backup</span>
+              </div>
+              <span class="stage-spec-divider"></span>
+              <div class="stage-spec-item">
+                <strong>Check for updates</strong>
+                <span>Settings &rarr; Updates</span>
+              </div>
+              <span class="stage-spec-divider"></span>
+              <div class="stage-spec-item">
+                <strong>Latest IPA</strong>
+                <span>In-app download</span>
+              </div>
+            </div>
+            <div class="feature-tip" id="tip-backup" aria-hidden="true">
+              <strong>Check for a new release</strong>
+              <p>Open Settings → Updates → Check for Updates to download the latest IPA directly in BitChord.</p>
             </div>
           </div>
         </article>
@@ -2445,16 +2769,17 @@
       <div class="apple-install-head reveal">
         <h2 id="install-title" class="apple-features-title">Install BitChord iOS in minutes.</h2>
         <p class="apple-features-sub">
-          Grab the unsigned IPA and install it on your iPhone using AltStore, ESign, or SideStore.
+          Choose a signing app to install BitChord on your iPhone or iPad.
         </p>
       </div>
 
       <div class="apple-install-card reveal">
         <div class="apple-install-bar">
           <div class="apple-segmented" role="tablist" aria-label="iOS installation methods">
-            <button type="button" role="tab" id="tab-altstore" aria-selected="true">AltStore</button>
-            <button type="button" role="tab" id="tab-esign" aria-selected="false">ESign</button>
-            <button type="button" role="tab" id="tab-sidestore" aria-selected="false">SideStore</button>
+            <button type="button" role="tab" id="tab-altstore" aria-controls="install-altstore" data-scheme="altstore" aria-selected="true">AltStore</button>
+            <button type="button" role="tab" id="tab-sidestore" aria-controls="install-sidestore" data-scheme="sidestore" aria-selected="false">SideStore</button>
+            <button type="button" role="tab" id="tab-flarestore" aria-controls="install-flarestore" aria-selected="false">FlareStore</button>
+            <button type="button" role="tab" id="tab-esign" aria-controls="install-esign" aria-selected="false">ESign</button>
           </div>
 
           <a id="install-download-btn" href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="apple-install-cta">
@@ -2465,84 +2790,209 @@
           </a>
         </div>
 
-        <div role="tabpanel" aria-labelledby="tab-altstore" tabindex="0">
+        <div class="install-source" id="install-source">
+          <div class="install-source-info">
+            <strong>BitChord repository</strong>
+            <a id="source-url" href="apps.json">apps.json</a>
+            <span id="source-status" role="status"></span>
+          </div>
+          <a class="apple-install-cta" id="add-source" hidden></a>
+          <button type="button" class="apple-install-cta" id="copy-source">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/>
+            </svg>
+            <span>Copy Repository URL</span>
+          </button>
+        </div>
+
+        <div class="install-progress">
+          <span>Check off each step as you go</span>
+          <span role="status" id="step-count">0 of 4</span>
+          <progress aria-label="Installation steps completed" max="4" value="0"></progress>
+        </div>
+
+        <div id="install-altstore" role="tabpanel" aria-labelledby="tab-altstore" tabindex="0">
           <div class="apple-steps-grid">
             <div class="apple-step">
-              <span class="apple-step-num">1</span>
-              <h3>Set up AltStore</h3>
-              <p>Install AltServer on your Mac or PC, connect your iPhone over USB, and add <strong>AltStore</strong>.</p>
+              <h3>
+                <label class="step-label">
+                  <input type="checkbox" class="sr-only step-check" autocomplete="off">
+                  <span class="apple-step-num" aria-hidden="true">1</span>
+                  <span>Set up AltStore Classic</span>
+                </label>
+              </h3>
+              <p>Use AltServer on your Mac or PC to install <strong>AltStore Classic</strong> on your device.</p>
             </div>
             <div class="apple-step">
-              <span class="apple-step-num">2</span>
-              <h3>Download the IPA</h3>
-              <p>Grab the latest <code>BitChord.ipa</code> from <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="apple-inline-link">GitHub Releases</a> in Safari.</p>
+              <h3>
+                <label class="step-label">
+                  <input type="checkbox" class="sr-only step-check" autocomplete="off">
+                  <span class="apple-step-num" aria-hidden="true">2</span>
+                  <span>Add the source</span>
+                </label>
+              </h3>
+              <p>Tap <strong>Add to AltStore</strong> above and confirm. You can also paste the repository URL under <strong>Sources</strong>.</p>
             </div>
             <div class="apple-step">
-              <span class="apple-step-num">3</span>
-              <h3>Import the file</h3>
-              <p>Open <strong>AltStore &rarr; My Apps</strong>, tap <strong>+</strong>, and select your downloaded IPA file.</p>
+              <h3>
+                <label class="step-label">
+                  <input type="checkbox" class="sr-only step-check" autocomplete="off">
+                  <span class="apple-step-num" aria-hidden="true">3</span>
+                  <span>Install BitChord</span>
+                </label>
+              </h3>
+              <p>Open the BitChord source, select <strong>BitChord</strong> and tap <strong>Free</strong> to install it.</p>
             </div>
             <div class="apple-step">
-              <span class="apple-step-num">4</span>
-              <h3>Keep refreshed</h3>
-              <p>Wait for signing to finish. Preserves live Home Screen widgets; refresh every 7 days on Wi-Fi.</p>
+              <h3>
+                <label class="step-label">
+                  <input type="checkbox" class="sr-only step-check" autocomplete="off">
+                  <span class="apple-step-num" aria-hidden="true">4</span>
+                  <span>Keep it refreshed</span>
+                </label>
+              </h3>
+              <p>Use <strong>My Apps</strong> to check for updates and refresh BitChord before its signature expires.</p>
             </div>
           </div>
         </div>
 
-        <div role="tabpanel" aria-labelledby="tab-esign" hidden>
+        <div id="install-esign" role="tabpanel" aria-labelledby="tab-esign" hidden>
           <div class="apple-steps-grid">
             <div class="apple-step">
-              <span class="apple-step-num">1</span>
-              <h3>Prepare ESign</h3>
+              <h3>
+                <label class="step-label">
+                  <input type="checkbox" class="sr-only step-check" autocomplete="off">
+                  <span class="apple-step-num" aria-hidden="true">1</span>
+                  <span>Prepare ESign</span>
+                </label>
+              </h3>
               <p>Install <strong>ESign</strong> on your iPhone and import your signing certificate files.</p>
             </div>
             <div class="apple-step">
-              <span class="apple-step-num">2</span>
-              <h3>Download the IPA</h3>
+              <h3>
+                <label class="step-label">
+                  <input type="checkbox" class="sr-only step-check" autocomplete="off">
+                  <span class="apple-step-num" aria-hidden="true">2</span>
+                  <span>Download the IPA</span>
+                </label>
+              </h3>
               <p>Save <code>BitChord.ipa</code> from <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="apple-inline-link">GitHub Releases</a> directly to Files.</p>
             </div>
             <div class="apple-step">
-              <span class="apple-step-num">3</span>
-              <h3>Sign in app</h3>
+              <h3>
+                <label class="step-label">
+                  <input type="checkbox" class="sr-only step-check" autocomplete="off">
+                  <span class="apple-step-num" aria-hidden="true">3</span>
+                  <span>Sign in app</span>
+                </label>
+              </h3>
               <p>Import the IPA into ESign, choose it under Apps, tap <strong>Signature</strong>, and sign with your certificate.</p>
             </div>
             <div class="apple-step">
-              <span class="apple-step-num">4</span>
-              <h3>Update without a Mac</h3>
+              <h3>
+                <label class="step-label">
+                  <input type="checkbox" class="sr-only step-check" autocomplete="off">
+                  <span class="apple-step-num" aria-hidden="true">4</span>
+                  <span>Update without a Mac</span>
+                </label>
+              </h3>
               <p>Tap <strong>Install</strong> on-device. Future builds update right from Settings &rarr; Updates.</p>
             </div>
           </div>
         </div>
 
-        <div role="tabpanel" aria-labelledby="tab-sidestore" hidden>
+        <div id="install-sidestore" role="tabpanel" aria-labelledby="tab-sidestore" hidden>
           <div class="apple-steps-grid">
             <div class="apple-step">
-              <span class="apple-step-num">1</span>
-              <h3>Install SideStore</h3>
+              <h3>
+                <label class="step-label">
+                  <input type="checkbox" class="sr-only step-check" autocomplete="off">
+                  <span class="apple-step-num" aria-hidden="true">1</span>
+                  <span>Install SideStore</span>
+                </label>
+              </h3>
               <p>Finish the one-time SideStore setup with your pairing file and VPN active on iPhone.</p>
             </div>
             <div class="apple-step">
-              <span class="apple-step-num">2</span>
-              <h3>Download the IPA</h3>
-              <p>Download <code>BitChord.ipa</code> from <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="apple-inline-link">GitHub Releases</a> in Safari.</p>
+              <h3>
+                <label class="step-label">
+                  <input type="checkbox" class="sr-only step-check" autocomplete="off">
+                  <span class="apple-step-num" aria-hidden="true">2</span>
+                  <span>Add the source</span>
+                </label>
+              </h3>
+              <p>Tap <strong>Add to SideStore</strong> above and confirm, or paste the repository URL in <strong>Sources</strong>.</p>
             </div>
             <div class="apple-step">
-              <span class="apple-step-num">3</span>
-              <h3>Sideload wirelessly</h3>
-              <p>Switch on your SideStore VPN, open <strong>My Apps &rarr; +</strong>, and select <code>BitChord.ipa</code>.</p>
+              <h3>
+                <label class="step-label">
+                  <input type="checkbox" class="sr-only step-check" autocomplete="off">
+                  <span class="apple-step-num" aria-hidden="true">3</span>
+                  <span>Install BitChord</span>
+                </label>
+              </h3>
+              <p>With your SideStore VPN active, find <strong>BitChord</strong> in the new source and start the installation.</p>
             </div>
             <div class="apple-step">
-              <span class="apple-step-num">4</span>
-              <h3>Refresh on-device</h3>
-              <p>Preserves live widgets and refreshes over Wi-Fi anytime without connecting to a computer.</p>
+              <h3>
+                <label class="step-label">
+                  <input type="checkbox" class="sr-only step-check" autocomplete="off">
+                  <span class="apple-step-num" aria-hidden="true">4</span>
+                  <span>Refresh on-device</span>
+                </label>
+              </h3>
+              <p>Open <strong>My Apps</strong> to check for updates and refresh your signature on Wi-Fi.</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="install-flarestore" role="tabpanel" aria-labelledby="tab-flarestore" hidden>
+          <div class="apple-steps-grid">
+            <div class="apple-step">
+              <h3>
+                <label class="step-label">
+                  <input type="checkbox" class="sr-only step-check" autocomplete="off">
+                  <span class="apple-step-num" aria-hidden="true">1</span>
+                  <span>Set up FlareStore</span>
+                </label>
+              </h3>
+              <p>Open <strong>Settings &rarr; Certificates</strong> in FlareStore and make sure your signing certificate is available.</p>
+            </div>
+            <div class="apple-step">
+              <h3>
+                <label class="step-label">
+                  <input type="checkbox" class="sr-only step-check" autocomplete="off">
+                  <span class="apple-step-num" aria-hidden="true">2</span>
+                  <span>Add the repository</span>
+                </label>
+              </h3>
+              <p>Tap <strong>Copy Repository URL</strong> above. In FlareStore, add a repository and paste the URL.</p>
+            </div>
+            <div class="apple-step">
+              <h3>
+                <label class="step-label">
+                  <input type="checkbox" class="sr-only step-check" autocomplete="off">
+                  <span class="apple-step-num" aria-hidden="true">3</span>
+                  <span>Download BitChord</span>
+                </label>
+              </h3>
+              <p>Open the new repository, find <strong>BitChord</strong> and download the IPA to your library.</p>
+            </div>
+            <div class="apple-step">
+              <h3>
+                <label class="step-label">
+                  <input type="checkbox" class="sr-only step-check" autocomplete="off">
+                  <span class="apple-step-num" aria-hidden="true">4</span>
+                  <span>Sign and install</span>
+                </label>
+              </h3>
+              <p>In <strong>Library</strong>, select BitChord, tap <strong>Sign</strong>, then tap <strong>Install</strong> and confirm.</p>
             </div>
           </div>
         </div>
 
         <div class="apple-install-foot">
-          <span><strong>First launch:</strong> Open <strong>Settings &rarr; General &rarr; VPN &amp; Device Management</strong> and tap <strong>Trust</strong> on your certificate.</span>
-          <span>Live widgets require AltStore or SideStore.</span>
+          <span>If prompted to trust your signing certificate, open <strong>Settings &rarr; General &rarr; VPN &amp; Device Management</strong> on your device.</span>
         </div>
       </div>
     </section>
@@ -2557,18 +3007,18 @@
       </div>
 
       <div class="apple-credits-grid">
-        <article class="apple-credit-card reveal" style="--stagger: 0;">
+        <article class="apple-credit-card maintainer reveal" style="--stagger: 0;">
           <div>
             <p class="apple-credit-role">Maintainer &middot; iOS Edition</p>
             <h3>Karthik (K007-K)</h3>
           </div>
           <ul class="apple-credit-list">
-            <li>Synced <strong>Listen Together</strong> rooms across iOS and the latest Android builds</li>
-            <li>Built the in-app <strong>Settings release updater</strong> for Mac-free IPA updates</li>
-            <li>Integrated <strong>Google Drive Backup</strong>, <strong>iOS Widgets</strong>, and <strong>Live Activities</strong></li>
-            <li>Maintains iOS releases, integrations, and this BitChord website</li>
+            <li>Synced <a href="#feature-together">Listen Together</a> rooms across iOS and the latest Android builds</li>
+            <li>Built the in-app <a href="#feature-backup">Settings release updater</a> for Mac-free IPA updates</li>
+            <li>Integrated <a href="#feature-backup">Google Drive Backup</a>, <a href="#feature-widgets">iOS Widgets</a>, and <strong>Live Activities</strong></li>
+            <li>Maintains <a href="#install">iOS releases</a>, integrations, and this BitChord website</li>
           </ul>
-          <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener" class="apple-credit-link">View K007-K/BitChord &rarr;</a>
+          <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener" class="apple-credit-link">View K007-K/BitChord <span aria-hidden="true">&rarr;</span></a>
         </article>
 
         <article class="apple-credit-card reveal" style="--stagger: 1;">
@@ -2606,32 +3056,125 @@
     window.addEventListener('scroll', syncNavScroll, { passive: true });
     syncNavScroll();
 
-    // 2. Accessible Tabbed Interface helper (Install Guide)
+    // Feature previews and maintainer links
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    document.querySelectorAll('.feature-toggle').forEach((button) => {
+      const tip = document.getElementById(button.getAttribute('aria-controls'));
+      function setExpanded(expanded) {
+        button.setAttribute('aria-expanded', String(expanded));
+        tip.setAttribute('aria-hidden', String(!expanded));
+        if (expanded) button.setAttribute('aria-describedby', tip.id);
+        else button.removeAttribute('aria-describedby');
+      }
+      button.addEventListener('click', () => setExpanded(button.getAttribute('aria-expanded') !== 'true'));
+      button.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') setExpanded(false);
+      });
+    });
+
+    const maintainer = document.querySelector('.maintainer');
+    maintainer.addEventListener('pointermove', (event) => {
+      if (event.pointerType !== 'mouse' || reduceMotion.matches) return;
+      const bounds = maintainer.getBoundingClientRect();
+      maintainer.style.setProperty('--light-x', `${event.clientX - bounds.left}px`);
+      maintainer.style.setProperty('--light-y', `${event.clientY - bounds.top}px`);
+    });
+
+    // Installation methods keep independent checklists for this page visit.
     const installTablist = document.querySelector('#install [role="tablist"]');
     const installTabs = Array.from(installTablist.querySelectorAll('[role="tab"]'));
-    const installPanels = Array.from(document.querySelectorAll('#install [role="tabpanel"]'));
+    const sourceRow = document.getElementById('install-source');
+    const sourceLink = document.getElementById('source-url');
+    const sourceStatus = document.getElementById('source-status');
+    const addSource = document.getElementById('add-source');
+    const sourceURL = new URL(sourceLink.getAttribute('href'), document.querySelector('link[rel="canonical"]').href);
+    sourceLink.textContent = sourceURL.href;
+    sourceLink.href = sourceURL.href;
 
+    const copyButton = document.getElementById('copy-source');
+    const copyLabel = copyButton.querySelector('span');
+    const copyDefault = copyLabel.textContent;
+    let copyTimer;
+    function resetCopyFeedback() {
+      clearTimeout(copyTimer);
+      copyButton.classList.remove('copied');
+      copyLabel.textContent = copyDefault;
+      sourceStatus.textContent = '';
+      sourceStatus.classList.remove('sr-only');
+    }
+
+    copyButton.addEventListener('click', async () => {
+      resetCopyFeedback();
+      try {
+        await navigator.clipboard.writeText(sourceURL.href);
+        copyButton.classList.add('copied');
+        copyLabel.textContent = 'Copied ✓';
+        sourceStatus.classList.add('sr-only');
+        sourceStatus.textContent = 'Repository URL copied.';
+        copyTimer = setTimeout(resetCopyFeedback, 2200);
+      } catch (error) {
+        console.error('Could not copy the repository URL', error);
+        sourceStatus.textContent = 'Press and hold the link above to copy it, or right-click and copy the link.';
+      }
+    });
+
+    const installCard = installTablist.closest('.apple-install-card');
+    const stepProgress = installCard.querySelector('progress');
+    const stepCount = document.getElementById('step-count');
+    function updateChecklist() {
+      const panel = installCard.querySelector('[role="tabpanel"]:not([hidden])');
+      const total = panel.querySelectorAll('.step-check').length;
+      const completed = panel.querySelectorAll('.step-check:checked').length;
+      stepProgress.max = total;
+      stepProgress.value = completed;
+      stepCount.textContent = `${completed} of ${total}`;
+    }
+    installCard.addEventListener('change', updateChecklist);
+
+    let heightAnimation;
     function selectInstallTab(nextTab) {
-      installTabs.forEach((tab, idx) => {
+      const changed = nextTab.getAttribute('aria-selected') !== 'true';
+      const height = installCard.offsetHeight;
+      heightAnimation?.cancel();
+      const index = installTabs.indexOf(nextTab);
+      installTablist.style.setProperty('--tab-index', index);
+      installTablist.style.setProperty('--tab-col', index % 2);
+      installTablist.style.setProperty('--tab-row', Math.floor(index / 2));
+      installTabs.forEach((tab) => {
         const selected = tab === nextTab;
         tab.setAttribute('aria-selected', String(selected));
         tab.tabIndex = selected ? 0 : -1;
-        installPanels[idx].hidden = !selected;
-        if (selected) {
-          installPanels[idx].setAttribute('tabindex', '0');
-        } else {
-          installPanels[idx].removeAttribute('tabindex');
-        }
+        const panel = document.getElementById(tab.getAttribute('aria-controls'));
+        panel.hidden = !selected;
+        panel.tabIndex = selected ? 0 : -1;
       });
+      resetCopyFeedback();
+      sourceRow.hidden = nextTab.id === 'tab-esign';
+      const scheme = nextTab.dataset.scheme;
+      addSource.hidden = !scheme;
+      if (scheme) {
+        const link = new URL(`${scheme}://source`);
+        link.searchParams.set('url', sourceURL.href);
+        addSource.href = link.href;
+        addSource.textContent = `Add to ${nextTab.textContent}`;
+      }
+      updateChecklist();
+      if (changed && !reduceMotion.matches && height !== installCard.offsetHeight) {
+        heightAnimation = installCard.animate(
+          [{ height: `${height}px` }, { height: `${installCard.offsetHeight}px` }],
+          { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+      }
     }
 
+    selectInstallTab(installTablist.querySelector('[aria-selected="true"]'));
     installTabs.forEach((tab, idx) => {
-      tab.tabIndex = idx === 0 ? 0 : -1;
       tab.addEventListener('click', () => selectInstallTab(tab));
       tab.addEventListener('keydown', (e) => {
         let nextIdx = null;
         if (e.key === 'ArrowRight') nextIdx = (idx + 1) % installTabs.length;
         else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + installTabs.length) % installTabs.length;
+        else if (['ArrowUp', 'ArrowDown'].includes(e.key) && matchMedia('(max-width: 680px)').matches) nextIdx = (idx + 2) % installTabs.length;
         else if (e.key === 'Home') nextIdx = 0;
         else if (e.key === 'End') nextIdx = installTabs.length - 1;
         if (nextIdx !== null) {
@@ -2707,10 +3250,11 @@
     (() => {
       const lyricsTrack = document.getElementById('lyrics-track');
       const heroPhone = document.getElementById('hero-phone-toggle');
-      const stateLabel = document.getElementById('lyrics-state-label');
       const heartBtn = document.getElementById('hero-heart-btn');
       if (!lyricsTrack || !heroPhone) return;
 
+      const viewport = lyricsTrack.parentElement;
+      const clip = heroPhone.closest('.hero-phone-clip');
       const lines = Array.from(lyricsTrack.querySelectorAll('.lyric-line'));
       let currentIdx = 1;
       let paused = false;
@@ -2724,7 +3268,12 @@
         });
         const target = lines[currentIdx];
         if (!target) return;
-        const offset = Math.max(0, target.offsetTop - 52);
+        // Keep the last line above the crop without scrolling the rest of the phone blank.
+        const rect = viewport.getBoundingClientRect();
+        const scale = rect.height / viewport.offsetHeight;
+        const visibleHeight = Math.min(rect.bottom, clip.getBoundingClientRect().bottom) - rect.top;
+        const maxOffset = lyricsTrack.offsetHeight + lyricsTrack.offsetTop + 16 - visibleHeight / scale;
+        const offset = Math.max(0, Math.min(target.offsetTop - 52, maxOffset));
         lyricsTrack.style.transform = `translate3d(0, -${offset}px, 0)`;
       }
 
@@ -2739,12 +3288,11 @@
       heroPhone.addEventListener('click', (e) => {
         if (e.target.closest('button, a, .lyric-line')) return;
         paused = !paused;
-        if (stateLabel) stateLabel.textContent = paused ? 'PAUSED' : 'PLAYING';
       });
 
       heartBtn?.addEventListener('click', (e) => {
         e.stopPropagation();
-        heartBtn.classList.toggle('liked');
+        heartBtn.setAttribute('aria-pressed', heartBtn.classList.toggle('liked'));
       });
 
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -2757,6 +3305,8 @@
       }
 
       renderLyrics();
+      window.addEventListener('resize', renderLyrics, { passive: true });
+      document.fonts.ready.then(renderLyrics);
 
       // Hydrate latest K007-K/BitChord IPA release label
       (async () => {
@@ -2764,20 +3314,24 @@
           const relRes = await fetch('https://api.github.com/repos/K007-K/BitChord/releases/latest');
           if (!relRes.ok) return;
           const rel = await relRes.json();
-          const tag = rel.tag_name || 'v1.3.5';
+          const tag = rel.tag_name || 'v1.3.6';
           const ipa = (rel.assets || []).find((a) => a.name && a.name.toLowerCase().endsWith('.ipa'));
           const dlUrl = ipa ? ipa.browser_download_url : rel.html_url;
-          const sizeMB = ipa && ipa.size ? `${(ipa.size / 1048576).toFixed(1)} MB unsigned IPA` : 'unsigned IPA';
+          const sizeMB = ipa && ipa.size ? `${(ipa.size / 1048576).toFixed(1)} MiB · Sideload IPA` : 'Sideload IPA';
           const btn = document.getElementById('hero-download-btn');
           const lbl = document.getElementById('hero-download-label');
           const meta = document.getElementById('hero-release-meta');
           const installBtn = document.getElementById('install-download-btn');
           const installLbl = document.getElementById('install-download-label');
           if (btn) btn.href = dlUrl;
-          if (lbl) lbl.textContent = `Download iOS (${tag})`;
-          if (meta) meta.innerHTML = `<strong>${tag}</strong> &middot; ${sizeMB} &middot; In-app updater included`;
+          if (lbl) lbl.textContent = ipa ? 'Download IPA' : 'View release';
+          if (meta) {
+            const version = document.createElement('strong');
+            version.textContent = tag;
+            meta.replaceChildren(version, ipa ? ` · ${sizeMB} · In-app updater included` : ' · Release notes');
+          }
           if (installBtn) installBtn.href = dlUrl;
-          if (installLbl) installLbl.textContent = `Download ${tag} IPA`;
+          if (installLbl) installLbl.textContent = ipa ? `Download ${tag} IPA` : `View ${tag} release`;
         } catch (err) {
           console.error('GitHub release hydration failed:', err);
         }

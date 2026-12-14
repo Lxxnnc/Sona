@@ -347,6 +347,23 @@ private struct LyricsList: View {
 
     private static let space = "lyrics.list"
 
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    // Leave the previous vocal visible during the run-up. Use a fixed inset for
+    // each layout so the deck's animation doesn't retarget the scroll every frame.
+    private var followTop: CGFloat {
+        guard model.isSynced else { return LyricsPanelMetrics.followTop }
+        if isPad && viewportHeight >= 640 { return 128 }
+        if !isPad && !chrome.controlsOpen { return LyricsPanelMetrics.followTop + 48 }
+        return LyricsPanelMetrics.followTop
+    }
+
+    // The lyric lead is in song time, while SwiftUI animations run in real time.
+    private var runUpMs: Int {
+        let lead = LyricFocus.scrollLeadMs(model.lines, positionMs: clock.positionMs)
+        return LyricMotion.durationMs(songMs: lead, rate: clock.playbackRate)
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
@@ -378,7 +395,7 @@ private struct LyricsList: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             // The followed line rests at this margin, whatever its height: see followAnchor.
-            .contentMargins(.top, LyricsPanelMetrics.followTop, for: .scrollContent)
+            .contentMargins(.top, followTop, for: .scrollContent)
             .coordinateSpace(name: Self.space)
             // Masked before bleeding out: a mask applied after the negative padding is sized to the
             // panel's own column, which shaved the bloom and every start-aligned line's first
@@ -432,12 +449,12 @@ private struct LyricsList: View {
         var controlsOpen: Bool
         var active: Bool
         var track: String
-        var height: CGFloat
+        var topInset: CGFloat
     }
 
     private var followKey: FollowKey {
         FollowKey(focus: model.focusLine, browsing: model.browsing, picking: picking, controlsOpen: chrome.controlsOpen,
-                  active: chrome.active, track: trackKey, height: viewportHeight > 0 ? 1 : 0)
+                  active: chrome.active, track: trackKey, topInset: viewportHeight > 0 ? followTop : 0)
     }
 
     private var activeOnScreen: Bool { visibleRows.contains(model.focusLine) }
@@ -464,13 +481,14 @@ private struct LyricsList: View {
         }
         // Moving now: a wait still under way is for a line this move already covers.
         if catchUpAt != nil { catchUpAt = nil }
-        let runUp = LyricFocus.scrollLeadMs(model.lines, positionMs: clock.positionMs)
+        let runUp = runUpMs
         let motion = LyricMotion.follow(
             placed: placedTrack == trackKey,
             systemReduceMotion: systemReduceMotion,
             rowOnScreen: visibleRows.contains(focus),
             leadMs: catchingUp
-                ? LyricMotion.catchUpMs(lineStartMs: model.lines[focus].timeMs, positionMs: clock.positionMs, runUpMs: runUp)
+                ? LyricMotion.catchUpMs(lineStartMs: model.lines[focus].timeMs, positionMs: clock.positionMs,
+                                        runUpMs: runUp, rate: clock.playbackRate)
                 : runUp
         )
         placedTrack = trackKey
@@ -507,13 +525,17 @@ private struct LyricsList: View {
         let idle = fan.elapsedMs == 0
         // Onto a break, the row opening under the page pushes the rows behind it back down: they
         // barely move, and there is nothing to trail.
-        guard idle, !model.lines[focus].isGap, let top = rowTops.tops[focus], abs(top - LyricsPanelMetrics.followTop) > 1 else {
+        guard idle, !model.lines[focus].isGap, let top = rowTops.tops[focus], abs(top - followTop) > 1 else {
             if !idle { endFan(run: fan.run) }
             return
         }
         let run = fan.run + 1
         let span = LyricHandover.spanMs(durationMs: durationMs)
-        fan = LyricFan(run: run, delta: top - LyricsPanelMetrics.followTop, durationMs: durationMs, elapsedMs: 0)
+        // A newly materialized lazy row starts at its final position. Keep the
+        // stagger inside the padding so its predecessor can't cross into its text.
+        let limit = LyricsPanelMetrics.glowRoom * 2
+        let travel = min(max(top - followTop, -limit), limit)
+        fan = LyricFan(run: run, delta: travel, durationMs: durationMs, elapsedMs: 0)
         withAnimation(.linear(duration: span / 1_000), completionCriteria: .logicallyComplete) {
             fan.elapsedMs = span
         } completion: {
@@ -548,10 +570,13 @@ private struct LyricsList: View {
 
     private var fadingEdges: some View {
         let discsVisible = chrome.active && chrome.controlsOpen && !picking && !model.lines.isEmpty
+        // Fade the previous line through the extra space above the fullscreen
+        // focus, including the clipped part of a wrapped line below the header.
+        let topHeight = isPad ? LyricsPanelMetrics.edgeFade : max(LyricsPanelMetrics.edgeFade, followTop)
         let bottomHeight = LyricsPanelMetrics.edgeFade + (discsVisible ? 52 : 0)
         return VStack(spacing: 0) {
             LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                .frame(height: LyricsPanelMetrics.edgeFade)
+                .frame(height: topHeight)
             Color.black
             LinearGradient(
                 stops: [
@@ -580,8 +605,15 @@ private struct LyricsList: View {
         } else {
             let offset = model.offset(of: index)
             let active = model.isActive(index)
-            let alpha = LyricRowStyle.alpha(synced: synced, active: active, browsing: model.browsing, distance: offset)
-            let blur = LyricRowStyle.blur(synced: synced, active: active, browsing: model.browsing, distance: offset, blurEnabled: blurEnabled)
+            // Bring the destination into focus as it travels. The audio clock still
+            // owns word reveals, overlapping vocals, gaps and VoiceOver selection.
+            let arriving = playing && !model.browsing && !picking && !active && !line.isGap
+                && model.leadLine == index && line.timeMs > clock.positionMs
+            let inFocus = active || arriving
+            let falloff = LyricRowStyle.alpha(synced: synced, active: inFocus, browsing: model.browsing, distance: offset)
+            let alpha = isPad ? max(falloff, 0.66) : falloff
+            let radius = LyricRowStyle.blur(synced: synced, active: inFocus, browsing: model.browsing, distance: offset, blurEnabled: blurEnabled)
+            let blur = isPad ? radius * 0.5 : radius
             if line.isGap {
                 LyricGapRow(
                     line: line,
@@ -603,6 +635,7 @@ private struct LyricsList: View {
                     line: line,
                     sub: subLines.flatMap { $0.indices.contains(index) ? $0[index] : nil },
                     active: active,
+                    arrival: arriving ? LyricMotion.glide(milliseconds: runUpMs, reduceMotion: systemReduceMotion) : nil,
                     sung: offset < 0,
                     synced: synced,
                     alignEnd: model.isDuet && line.alignment == .end,
@@ -786,6 +819,7 @@ private struct LyricRow: View {
     let line: LyricLine
     let sub: LyricLine?
     let active: Bool
+    let arrival: Animation?
     let sung: Bool
     let synced: Bool
     let alignEnd: Bool
@@ -845,7 +879,7 @@ private struct LyricRow: View {
             .frame(maxWidth: .infinity, alignment: alignEnd ? .trailing : .leading)
             .contentShape(RoundedRectangle(cornerRadius: 10))
         }
-        .buttonStyle(LyricRowButtonStyle(active: active, alignEnd: alignEnd, systemReduceMotion: systemReduceMotion))
+        .buttonStyle(LyricRowButtonStyle(active: active || arrival != nil, alignEnd: alignEnd, systemReduceMotion: systemReduceMotion))
         // The chosen lines are marked on the row itself rather than with a mark beside it: a lane
         // down the side would have to be reserved for every line whether or not anybody was picking,
         // and this panel is words from edge to edge. Everything else dims a little instead, so what
@@ -862,8 +896,8 @@ private struct LyricRow: View {
         .padding(.trailing, duet && !alignEnd ? LyricsPanelMetrics.duetLane : 0)
         .opacity(alpha)
         .blur(radius: blur)
-        .animation(LyricMotion.easing(milliseconds: 400, reduceMotion: systemReduceMotion), value: alpha)
-        .animation(LyricMotion.easing(milliseconds: 400, reduceMotion: systemReduceMotion), value: blur)
+        .animation(arrival ?? LyricMotion.easing(milliseconds: 400, reduceMotion: systemReduceMotion), value: alpha)
+        .animation(arrival ?? LyricMotion.easing(milliseconds: 400, reduceMotion: systemReduceMotion), value: blur)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityIdentifier("lyrics.line")
@@ -894,21 +928,20 @@ private struct LyricRow: View {
             .joined(separator: ", ")
     }
 
-    /// Word-synced voices sweep; the rest light whole the moment they start, and hold back until
-    /// then so a line-synced source agrees with a word-synced one about what "not yet" looks like.
+    /// Fade untimed words with the row's movement. A word-synced voice keeps
+    /// its layer-driven sweep, including the unlit tail ahead of the singer.
     private func voice(_ voice: LyricLine, typeface: LyricTypeface, room: CGFloat, glow: CGFloat, particles: Int = 0) -> some View {
         let sweeps = voice.isWordSynced
-        let dim = sweeps
-            ? LyricRowStyle.tailAlpha(sung: sung)
-            : LyricRowStyle.litAlpha(synced: synced, sung: sung, active: active)
+        let brightness = LyricRowStyle.litAlpha(synced: synced, sung: sung, active: active || arrival != nil)
         return ScaledLyricVoice(
             line: voice,
             style: LyricVoiceStyle(typeface: typeface, alignEnd: alignEnd, room: room, sweeps: sweeps, rises: rises, feather: active),
-            dimAlpha: dim,
+            dimAlpha: sweeps ? LyricRowStyle.tailAlpha(sung: sung) : 1,
             glowAlpha: glow,
             clock: clock,
             particleTrigger: particles
         )
+        .opacity(sweeps ? 1 : brightness)
     }
 }
 

@@ -201,7 +201,7 @@ private struct PlayerSongMenuOverlay: View {
     let onRequestDismiss: (_ immediately: Bool, _ completion: (() -> Void)?) -> Void
 
     private enum SubPanel: Equatable {
-        case main, sleepTimer, songInfo, audioQuality
+        case main, sleepTimer, playbackSpeed, songInfo, audioQuality
     }
 
     @Environment(AppModel.self) private var app
@@ -306,6 +306,11 @@ private struct PlayerSongMenuOverlay: View {
                 switch subPanel {
                 case .main:
                     menuContent
+                case .playbackSpeed:
+                    PlaybackSpeedPicker {
+                        withAnimation(.snappy(duration: 0.24)) { subPanel = .main }
+                    }
+                    .padding(.vertical, 8)
                 case .sleepTimer:
                     SleepTimerPicker(accent: .white, divider: Color.white.opacity(0.12)) {
                         withAnimation(.snappy(duration: 0.24)) { subPanel = .main }
@@ -470,11 +475,14 @@ private struct PlayerSongMenuOverlay: View {
 
         FrostedMenuGroupDivider()
         FrostedMenuRow(
-            symbol: AppSymbol.sleepTimer,
-            label: L10n.sleepTimer,
-            value: SongMenuActions.sleepTimerStatus(player: player),
-            identifier: "songActions.sleepTimer"
+            symbol: "speedometer",
+            label: L10n.playbackSpeed,
+            value: PlaybackSpeedPicker.label(for: player.settings.playbackSpeed),
+            identifier: "songActions.playbackSpeed"
         ) {
+            withAnimation(.snappy(duration: 0.24)) { subPanel = .playbackSpeed }
+        }
+        SleepTimerMenuRow {
             withAnimation(.snappy(duration: 0.24)) { subPanel = .sleepTimer }
         }
         FrostedMenuRow(symbol: "slider.horizontal.3", label: L10n.lyricsOffset, identifier: "songActions.lyricsOffset") {
@@ -627,6 +635,70 @@ struct FrostedMenuTileButtonStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(ink.opacity(configuration.isPressed ? 0.12 : 0))
             )
+    }
+}
+
+private struct PlaybackSpeedPicker: View {
+    let onBack: () -> Void
+
+    @Environment(PlayerController.self) private var player
+    private static let presets: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 2]
+
+    static func label(for speed: Float) -> String {
+        speed.formatted(.number.locale(LanguageBundle.locale).precision(.fractionLength(1...2))) + "×"
+    }
+
+    var body: some View {
+        let speed = player.settings.playbackSpeed
+        let currentLabel = Self.label(for: speed)
+        VStack(spacing: 0) {
+            SheetPanelHeader(title: L10n.playbackSpeed, subtitle: currentLabel, onBack: onBack)
+            FrostedMenuGroupDivider()
+
+            VStack(spacing: 12) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                    ForEach(Self.presets, id: \.self) { preset in
+                        let selected = speed == preset
+                        Button {
+                            Haptics.shared.play(.select)
+                            player.setSpeed(preset)
+                        } label: {
+                            Text(Self.label(for: preset))
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .foregroundStyle(selected ? Color.black : Color.white)
+                                .background(.white.opacity(selected ? 1 : 0.12), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+
+                Slider(value: Binding(
+                    get: { player.settings.playbackSpeed },
+                    set: { player.setSpeed(($0 * 100).rounded() / 100) }
+                ), in: AppSettings.playbackSpeedRange, step: 0.05) {
+                    Text(L10n.playbackSpeed)
+                }
+                .tint(.white)
+                .accessibilityValue(currentLabel)
+                .accessibilityIdentifier("playbackSpeed.slider")
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 8)
+
+            FrostedMenuRow(
+                symbol: "arrow.counterclockwise",
+                label: L10n.reset,
+                value: Self.label(for: 1),
+                enabled: speed != 1,
+                identifier: "playbackSpeed.reset"
+            ) {
+                player.setSpeed(1)
+            }
+        }
     }
 }
 

@@ -505,19 +505,33 @@ struct CompactWidgetView: View {
 
     static let band: CGFloat = 72
 
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
+    @Environment(\.widgetContentMargins) private var margins
+
     var body: some View {
         let face = WidgetFace(snapshot, at: entryDate)
-        StyledCompactContent(face: face, art: art, style: style)
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .styleBackground(
-                style,
-                art: art,
-                band: Self.band,
-                canvas: canvas,
-                idleWallpaper: snapshot == nil ? idleWallpaper : nil,
-                idleDimOpacity: idleDimOpacity
-            )
-            .widgetURL(SharedConstants.openPlayerURL)
+        Group {
+            if canvas == .widgetKit && !showsBackground {
+                // Full-bleed Home Screen artwork lives outside the container for some styles.
+                // Use only foreground content when WidgetKit removes the background.
+                StandByWidgetContent(face: face, art: art, style: style)
+                    .padding(.horizontal, max(8, margins.leading, margins.trailing))
+                    .padding(.vertical, max(8, margins.top, margins.bottom))
+                    .containerBackground(.clear, for: .widget)
+            } else {
+                StyledCompactContent(face: face, art: art, style: style)
+                    .styleBackground(
+                        style,
+                        art: art,
+                        band: Self.band,
+                        canvas: canvas,
+                        idleWallpaper: snapshot == nil ? idleWallpaper : nil,
+                        idleDimOpacity: idleDimOpacity
+                    )
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .widgetURL(SharedConstants.openPlayerURL)
     }
 }
 

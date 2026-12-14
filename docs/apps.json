@@ -1,0 +1,59 @@
+{
+  "subtitle": "BitChord releases for iPhone and iPad",
+  "name": "BitChord",
+  "identifier": "com.music.bitchord.source",
+  "sourceVersion": 2,
+  "sourceURL": "https://bitchord-ios.vercel.app/apps.json",
+  "website": "https://bitchord-ios.vercel.app/",
+  "iconURL": "https://bitchord-ios.vercel.app/assets/bitchord-icon-192.png",
+  "apps": [
+    {
+      "name": "BitChord",
+      "bundleIdentifier": "com.music.bitchord",
+      "developerName": "Karthik (K007-K)",
+      "subtitle": "Open-source YouTube Music client",
+      "localizedDescription": "Listen on iPhone and iPad with synced lyrics, offline downloads and Listen Together rooms. Import local tracks from Files or connect to your SMB and WebDAV music libraries.",
+      "iconURL": "https://bitchord-ios.vercel.app/assets/bitchord-icon-192.png",
+      "version": "1.3.6",
+      "versionDate": "2026-12-14T08:13:46Z",
+      "versionDescription": "Choose Opus or AAC, enable higher-quality YouTube Premium streams, and add SpicyLyrics with your own API key. This update also improves Spotify Canvas and animated covers, adds playback speed and sleep timer controls, and brings playlist editing, a redesigned Cached songs folder and new iPad layouts.",
+      "downloadURL": "https://github.com/K007-K/BitChord/releases/download/v1.3.6/BitChord-v1.3.6.ipa",
+      "size": 52010589,
+      "sha256": "24089f688a2fffb100d7674493968e9331d6c8d0a8083b7a7be414327c8cc6d3",
+      "minOSVersion": "17.0",
+      "versions": [
+        {
+          "version": "1.3.6",
+          "buildVersion": "19",
+          "date": "2026-12-14T08:13:46Z",
+          "localizedDescription": "Choose Opus or AAC, enable higher-quality YouTube Premium streams, and add SpicyLyrics with your own API key. This update also improves Spotify Canvas and animated covers, adds playback speed and sleep timer controls, and brings playlist editing, a redesigned Cached songs folder and new iPad layouts.",
+          "downloadURL": "https://github.com/K007-K/BitChord/releases/download/v1.3.6/BitChord-v1.3.6.ipa",
+          "size": 52010589,
+          "sha256": "24089f688a2fffb100d7674493968e9331d6c8d0a8083b7a7be414327c8cc6d3",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.3.5",
+          "buildVersion": "18",
+          "date": "2026-12-12T19:07:49Z",
+          "localizedDescription": "Improved Home Screen and Lock Screen widgets for third-party signing apps. Explicit badges now fit beside short song titles and appear in Live Activities and the Dynamic Island.",
+          "downloadURL": "https://github.com/K007-K/BitChord/releases/download/v1.3.5/BitChord-v1.3.5.ipa",
+          "size": 51276578,
+          "sha256": "ed3919a823f82c5f3aadfa6332c06fccb05b88a056c99f6e32569b2845c0585e",
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.security.application-groups"
+        ],
+        "privacy": {
+          "NSPhotoLibraryAddUsageDescription": "BitChord saves your Replay poster to Photos.",
+          "NSAppleMusicUsageDescription": "BitChord plays music from your library.",
+          "NSLocalNetworkUsageDescription": "BitChord connects to SMB and WebDAV servers and Listen Together parties on your local network."
+        }
+      }
+    }
+  ],
+  "news": []
+}

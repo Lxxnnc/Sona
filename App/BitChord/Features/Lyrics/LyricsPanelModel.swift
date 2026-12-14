@@ -116,7 +116,7 @@ enum LyricRowStyle {
 
 /// The curve and timings every handover runs on (Android's LYRIC_EASING, LYRIC_SETTLE_MS).
 enum LyricMotion {
-    /// Away quickly, in slowly and softly — one curve for dimming, blurring, scaling and the scroll.
+    /// Ease out the previous line and respond to presses.
     static func easing(milliseconds: Int) -> Animation {
         .timingCurve(0.41, 0, 0.12, 0.99, duration: Double(milliseconds) / 1_000)
     }
@@ -125,6 +125,15 @@ enum LyricMotion {
 
     /// What iOS's Reduce Motion puts in place of the travel: a short, gentle ease, never a snap.
     static let reduced = Animation.easeInOut(duration: Double(LyricFollow.shortEase.durationMs) / 1_000)
+
+    /// Distribute the travel across the whole transition, including the fade into focus.
+    static func glide(milliseconds: Int, reduceMotion: Bool = false) -> Animation {
+        reduceMotion ? reduced : .easeInOut(duration: Double(milliseconds) / 1_000)
+    }
+
+    static func durationMs(songMs: Int, rate: Float) -> Int {
+        Int((Double(songMs) / Double(max(rate, 0.1))).rounded())
+    }
 
     /// The panel's curve, or the short ease under Reduce Motion. The in-app "Reduce animation"
     /// toggle does not come here: on Android it gates only the glow and the sub-lyric reveal.
@@ -135,8 +144,9 @@ enum LyricMotion {
     /// A line followed late, after a move that was still running when it landed: the
     /// move takes the time left to the line's stamp, so the page catches up rather than trailing a
     /// whole run-up behind. Never shorter than the Reduce Motion ease, never longer than the run-up.
-    static func catchUpMs(lineStartMs: Int, positionMs: Int, runUpMs: Int) -> Int {
-        min(max(lineStartMs - positionMs, LyricFollow.shortEase.durationMs), runUpMs)
+    static func catchUpMs(lineStartMs: Int, positionMs: Int, runUpMs: Int, rate: Float = 1) -> Int {
+        let remaining = durationMs(songMs: lineStartMs - positionMs, rate: rate)
+        return min(max(remaining, LyricFollow.shortEase.durationMs), runUpMs)
     }
 
     /// How the page gets to the playing line.
@@ -161,7 +171,7 @@ enum LyricFollow: Equatable {
     var animation: Animation? {
         switch self {
         case .jump: nil
-        case .glide(let milliseconds): LyricMotion.easing(milliseconds: milliseconds)
+        case .glide(let milliseconds): LyricMotion.glide(milliseconds: milliseconds)
         case .staged: .smooth(duration: Double(durationMs) / 1_000)
         case .shortEase: LyricMotion.reduced
         }

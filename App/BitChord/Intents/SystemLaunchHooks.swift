@@ -127,9 +127,34 @@ struct SystemWidgetGallery: View {
         WidgetArt.makeSampleArt()
     }
 
+    private func compactComparison(snapshot: NowPlayingSnapshot?, art: WidgetArt?, style: WidgetStyle) -> some View {
+        HStack(spacing: 16) {
+            CompactWidgetView(snapshot: snapshot, art: art, style: style, canvas: .inline)
+                .frame(width: 158, height: 158)
+            StandByWidgetContent(face: WidgetFace(snapshot), art: art, style: style)
+                .padding(12)
+                .frame(width: 158, height: 158)
+                .background(.black)
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                if ProcessInfo.processInfo.arguments.contains("-standByPreview") {
+                    VStack(spacing: 12) {
+                        HStack(spacing: 16) {
+                            Text("Home Screen").frame(width: 158)
+                            Text("StandBy").frame(width: 158)
+                        }
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        ForEach(WidgetStyle.allCases, id: \.self) { style in
+                            compactComparison(snapshot: snapshot, art: art, style: style)
+                        }
+                        compactComparison(snapshot: nil, art: nil, style: .artwork)
+                    }
+                }
                 PillWidgetView(snapshot: snapshot, art: art, style: .artwork, canvas: .inline).frame(width: 332, height: 112)
                 LargeWidgetView(snapshot: snapshot, art: art, style: .vinyl, canvas: .inline).frame(width: 332, height: 332)
                 LargeWidgetView(snapshot: snapshot, art: art, style: .glass, canvas: .inline).frame(width: 332, height: 332)

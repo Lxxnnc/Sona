@@ -60,8 +60,8 @@ enum LyricsPanelMetrics {
     static let edgeFade: CGFloat = 28
 
     /// Where the line being sung is held while the page follows it: its top at the list's top
-    /// content margin (`topPadding` less the glow room), the same 30 pt for a one-line row and a
-    /// three-line one, as on Android. Centred across, deliberately: every row spans the list's
+    /// content margin, independent of line count. Tall iPad panels leave more room above it.
+    /// Centred across, deliberately: every row spans the list's
     /// width, so its middle is the viewport's and the scroll stays purely vertical (Android's
     /// animateScrollToItem has no other axis). Anchored at the row's leading edge instead, the
     /// scroll also tried to take the row's content padding off the side, and the whole page slid

@@ -1,15 +1,14 @@
-// Sheet for manually dragging Downloads or Local Music tracks into a saved custom order.
+// Lets each music folder save a custom track order by dragging rows.
 
 import BitChordCore
 import SwiftUI
 
 struct LocalMusicReorderSheet: View {
     let title: String
-    let isDownloads: Bool
     let songs: [Song]
     let symbol: String
+    let onReorder: ([String]) -> Void
 
-    @Environment(AppSettings.self) private var settings
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @State private var rows: [Song] = []
@@ -106,12 +105,7 @@ struct LocalMusicReorderSheet: View {
                     guard canMove else { return }
                     Haptics.shared.play(.select)
                     rows.move(fromOffsets: offsets, toOffset: destination)
-                    if isDownloads {
-                        settings.downloadedMusicSort = .custom
-                    } else {
-                        settings.localMusicSort = .custom
-                    }
-                    settings.setLocalMusicOrder(rows.map(\.videoId), isDownloads: isDownloads)
+                    onReorder(rows.map(\.videoId))
                 }
             }
             .listStyle(.plain)

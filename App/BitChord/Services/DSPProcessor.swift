@@ -3,6 +3,7 @@ import AVFoundation
 import BitChordCore
 import os
 import Playback
+import PlaybackPolicy
 import Sing
 
 // Plugs the AudioDSP chain into the engine's processing tap (Playback report: "DSP"), one chain
@@ -87,6 +88,19 @@ final class StreamFactsBook: @unchecked Sendable {
     }
 }
 
+extension AppSettings {
+    /// Read the live route inside the player's settings tracker so changing outputs updates both decks.
+    @MainActor
+    var effectiveLoudnessNormalization: Bool {
+        guard loudnessNormalization else { return false }
+        guard loudnessOffOnSpeaker else { return true }
+        // The phone route kind also includes the receiver. Only bypass a speaker-only route.
+        let outputs = AudioOutputStatus.shared.current.outputs
+        let speakerOnly = outputs.count == 1 && outputs.first?.portType == .builtInSpeaker
+        return !speakerOnly
+    }
+}
+
 extension AudioDSPSettings {
     /// The chain's settings from the listener's: EQ, stereo widening and loudness normalization.
     /// Skip silence is left to the engine's own live detector and look-ahead scan, so the chain's
@@ -104,7 +118,7 @@ extension AudioDSPSettings {
                 bandsDb: settings.equalizerBands
             ),
             spatialAudio: settings.spatialAudio,
-            loudnessNormalization: settings.loudnessNormalization,
+            loudnessNormalization: settings.effectiveLoudnessNormalization,
             skipSilence: false
         )
     }

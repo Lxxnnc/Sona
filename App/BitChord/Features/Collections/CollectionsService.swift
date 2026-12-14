@@ -5,6 +5,19 @@ import Foundation
 import InnerTube
 import Replay
 
+/// Only the signed-in history feed can supply per-row account actions.
+protocol HistoryEditing: Sendable {
+    func historyPage() async throws -> InnerTubeParser.HistoryPage
+    func removeFromHistory(token: String) async throws
+}
+
+protocol PlaylistEditing: Sendable {
+    func playlistMetadata(playlistId: String) async throws -> PlaylistMetadata
+    func updatePlaylist(playlistId: String, from original: PlaylistMetadata, to draft: PlaylistMetadata) async throws
+}
+
+extension YTMusicRepository: HistoryEditing, PlaylistEditing {}
+
 // What the Collections screens ask of the outside world: YouTube Music (YTMusicRepository), the
 // account's sign-in state and the download library. A protocol so the view models are tested
 // against a fake (CollectionsTestSupport) rather than the network.
@@ -24,6 +37,8 @@ protocol CollectionsService: AnyObject {
     func syncLikedMusic(from token: String) async
     func userPlaylists() async throws -> [UserPlaylist]
     func history() async throws -> [Song]
+    var historyEditor: (any HistoryEditing)? { get }
+    var playlistEditor: (any PlaylistEditing)? { get }
 
     func browseSongs(_ browseId: String) async throws -> YTMusicRepository.SongPage
     func moreSongs(_ token: String) async throws -> YTMusicRepository.SongPage
@@ -78,6 +93,9 @@ protocol CollectionsService: AnyObject {
 
 extension CollectionsService {
     func retryDownload(_ videoId: String) -> Bool { false }
+
+    var historyEditor: (any HistoryEditing)? { nil }
+    var playlistEditor: (any PlaylistEditing)? { nil }
 }
 
 /// The app's service: the shared repository, the account manager and the download library.
@@ -120,6 +138,8 @@ final class LiveCollectionsService: CollectionsService {
     func syncLikedMusic(from token: String) async { await repository.syncLikedMusic(from: token) }
     func userPlaylists() async throws -> [UserPlaylist] { try await repository.userPlaylists() }
     func history() async throws -> [Song] { try await repository.history() }
+    var historyEditor: (any HistoryEditing)? { repository }
+    var playlistEditor: (any PlaylistEditing)? { repository }
     func browseSongs(_ browseId: String) async throws -> YTMusicRepository.SongPage { try await repository.browseSongs(browseId: browseId) }
     func moreSongs(_ token: String) async throws -> YTMusicRepository.SongPage { try await repository.moreSongs(token: token) }
     func artistPage(_ browseId: String) async throws -> ArtistPage { try await repository.artistPage(browseId: browseId) }

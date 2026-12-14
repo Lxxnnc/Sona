@@ -32,6 +32,7 @@ public final class WebMToFMP4AudioSource: AudioRangeDataSource, @unchecked Senda
         coordinator.syncKnownDuration() ?? upstream.knownDuration
     }
 
+    public var cacheOrigin: StreamOrigin? { upstream.cacheOrigin }
     public var isCacheable: Bool { upstream.isCacheable }
 
     public var statedContentLength: Int64? {

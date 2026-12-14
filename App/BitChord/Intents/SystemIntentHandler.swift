@@ -6,7 +6,28 @@ import WidgetKit
 /// player. Registered by its Objective-C name so the Shared intents can find it without the widget
 /// (which compiles the same intents) needing to know the app's types.
 @objc(BitChordSystemIntentHandler)
-final class SystemIntentHandler: NSObject, SystemIntentHandling {
+final class SystemIntentHandler: NSObject, SystemIntentHandling, SystemControlHandling {
+    @MainActor
+    static func openSearch() throws {
+        var components = URLComponents()
+        components.scheme = SharedConstants.urlScheme
+        components.host = "search"
+        guard let url = components.url, let model = SystemAppAccess.model() else { throw CocoaError(.featureUnsupported) }
+        model.open(url)
+    }
+
+    @MainActor
+    static func setSleepTimer(enabled: Bool) throws {
+        guard let player = SystemAppAccess.model()?.player else { throw CocoaError(.featureUnsupported) }
+        if enabled {
+            // A delayed request must not reset a timer already chosen in the player.
+            if player.sleepTimer == nil { player.startSleepTimer(minutes: 30) }
+        } else {
+            player.cancelSleepTimer()
+        }
+        if #available(iOS 18.0, *) { PlayerControlState.publishTimer(of: player) }
+    }
+
     @MainActor
     static func perform(_ action: WidgetTransportAction) async {
         guard let model = SystemAppAccess.model() else { return }
@@ -26,6 +47,31 @@ final class SystemIntentHandler: NSObject, SystemIntentHandling {
     }
 }
 
+/// Control Center reads the requested playback state even while the stream is buffering.
+@available(iOS 18.0, *)
+@MainActor
+extension PlayerControlState {
+    static func publishPlayback(_ playing: Bool) {
+        guard let defaults = NowPlayingSnapshot.sharedDefaults, defaults.bool(forKey: playback.rawValue) != playing else { return }
+        defaults.set(playing, forKey: playback.rawValue)
+        ControlCenter.shared.reloadControls(ofKind: playback.rawValue)
+    }
+
+    static func publishTimer(of player: PlayerController) {
+        guard let defaults = NowPlayingSnapshot.sharedDefaults else { return }
+        // The engine's monotonic deadline is local to the app process. Only the
+        // control's display uses a wall-clock date. End-of-track has no deadline.
+        let end = player.sleepTimer.map { timer in
+            timer.afterTrack ? Date.distantFuture : Date(timeIntervalSinceNow: player.sleepTimerRemaining ?? 0)
+        }
+        let previous = defaults.object(forKey: sleepTimer.rawValue) as? Date
+        if let end, let previous, abs(end.timeIntervalSince(previous)) < 1 { return }
+        guard end != previous else { return }
+        defaults.set(end, forKey: sleepTimer.rawValue)
+        ControlCenter.shared.reloadControls(ofKind: sleepTimer.rawValue)
+    }
+}
+
 /// What a widget button does (MediaWidgetActions.execute).
 @MainActor
 enum WidgetTransport {
@@ -41,6 +87,7 @@ enum WidgetTransport {
         case .togglePlayPause:
             // Follows playWhenReady, like the glyph: a tap during a stream's resolve pauses it.
             player.togglePlayPause()
+            if #available(iOS 18.0, *), reloadWidgets { PlayerControlState.publishPlayback(player.playWhenReady) }
         case .next:
             // Skipping while paused leaves you paused, here as everywhere else.
             _ = player.next()
