@@ -349,13 +349,13 @@ final class LyricLineUIView: UIView, LyricClockListener {
                 let (from, to) = layout.span(char..<(char + 1), row: rowIndex)
                 guard to > from else { continue }
                 let dx = CGFloat(growth.shift) * em
-                let dy = -CGFloat(growth.rise) * wordRise * fall
+                let dy = -CGFloat(growth.rise) * wordRise * fall * CGFloat(LyricsLook.values.wave)
                 let center = CGPoint(x: (from + to) / 2 + origin.x, y: (row.top + row.bottom) / 2 + origin.y)
                 context.saveGState()
                 // Shadow offset and blur are in device space, unaffected by the CTM.
                 let device = context.userSpaceToDeviceSpaceTransform
                 let offset = CGSize(width: throw_, height: 0).applying(device)
-                context.setShadow(offset: CGSize(width: offset.width, height: 0), blur: glowRadius * 2 * abs(device.a), color: UIColor.white.withAlphaComponent(CGFloat(growth.bloom)).cgColor)
+                context.setShadow(offset: CGSize(width: offset.width, height: 0), blur: glowRadius * 2 * abs(device.a), color: UIColor.white.withAlphaComponent(min(1, CGFloat(growth.bloom) * CGFloat(LyricsLook.values.glow))).cgColor)
                 context.translateBy(x: dx - throw_, y: dy)
                 context.translateBy(x: center.x, y: center.y)
                 context.scaleBy(x: CGFloat(growth.scale), y: CGFloat(growth.scale))
@@ -408,7 +408,7 @@ final class LyricLineUIView: UIView, LyricClockListener {
                         guard to > from else { continue }
                         let center = CGPoint(x: (from + to) / 2 + origin.x, y: (row.top + row.bottom) / 2 + origin.y)
                         context.saveGState()
-                        context.translateBy(x: CGFloat(growth.shift) * em, y: -CGFloat(growth.rise) * wordRise * fall)
+                        context.translateBy(x: CGFloat(growth.shift) * em, y: -CGFloat(growth.rise) * wordRise * fall * CGFloat(LyricsLook.values.wave))
                         context.translateBy(x: center.x, y: center.y)
                         context.scaleBy(x: CGFloat(growth.scale), y: CGFloat(growth.scale))
                         context.translateBy(x: -center.x, y: -center.y)

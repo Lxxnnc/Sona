@@ -474,6 +474,11 @@ struct SettingsScreen: View {
                         subtitle: names.isEmpty ? L10n.noLyricsSourcesEnabled : names.joined(separator: ", ")) {
                 router.present(.lyricsSources)
             }
+        case .lyricsLook:
+            SettingsRow(symbol: "textformat.size", title: "Lyrics style",
+                        subtitle: "Text size, line spacing, blur, glow and wave") {
+                router.present(.lyricsLook)
+            }
         case .appFont:
             SettingsRow(symbol: "textformat", title: "Font",
                         subtitle: AppFont.savedChoice == .imported ? (AppFont.savedFamily ?? "My font") : AppFont.savedChoice.title) {

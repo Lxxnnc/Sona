@@ -613,7 +613,7 @@ private struct LyricsList: View {
             let falloff = LyricRowStyle.alpha(synced: synced, active: inFocus, browsing: model.browsing, distance: offset)
             let alpha = isPad ? max(falloff, 0.66) : falloff
             let radius = LyricRowStyle.blur(synced: synced, active: inFocus, browsing: model.browsing, distance: offset, blurEnabled: blurEnabled)
-            let blur = isPad ? radius * 0.5 : radius
+            let blur = (isPad ? radius * 0.5 : radius) * CGFloat(LyricsLook.values.blur)
             if line.isGap {
                 LyricGapRow(
                     line: line,
@@ -894,6 +894,8 @@ private struct LyricRow: View {
         // The lane the other voice sings in, kept clear.
         .padding(.leading, duet && alignEnd ? LyricsPanelMetrics.duetLane : 0)
         .padding(.trailing, duet && !alignEnd ? LyricsPanelMetrics.duetLane : 0)
+        // Lyrics style's line spacing: the room between two lines, 24 pt being the app's own.
+        .padding(.vertical, CGFloat(LyricsLook.values.spacing - 24) / 2)
         .opacity(alpha)
         .blur(radius: blur)
         .animation(arrival ?? LyricMotion.easing(milliseconds: 400, reduceMotion: systemReduceMotion), value: alpha)

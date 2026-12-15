@@ -163,6 +163,7 @@ enum AppSheet: Identifiable, Hashable {
     case sing
     case effects
     case appFont
+    case lyricsLook
     case translationLanguage
     case profileSwitcher
     case googleSignIn
@@ -184,6 +185,7 @@ enum AppSheet: Identifiable, Hashable {
         case .sing: return "sing"
         case .effects: return "effects"
         case .appFont: return "appFont"
+        case .lyricsLook: return "lyricsLook"
         case .translationLanguage: return "translationLanguage"
         case .profileSwitcher: return "profileSwitcher"
         case .googleSignIn: return "googleSignIn"

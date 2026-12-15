@@ -17,15 +17,15 @@ struct LyricTypeface: Hashable {
     var weight: UIFont.Weight
 
     /// The lead line of a synced page (Android: 34 sp ExtraBold on 41 sp).
-    static let synced = LyricTypeface(size: 34, lineHeight: 41, weight: .heavy)
+    static var synced: LyricTypeface { LyricTypeface(size: 34 * LyricsLook.sizeScale, lineHeight: 41 * LyricsLook.sizeScale, weight: .heavy) }
     /// Lyrics with no timing at all (Android: 30 sp ExtraBold on 38 sp).
-    static let plain = LyricTypeface(size: 30, lineHeight: 38, weight: .heavy)
+    static var plain: LyricTypeface { LyricTypeface(size: 30 * LyricsLook.sizeScale, lineHeight: 38 * LyricsLook.sizeScale, weight: .heavy) }
     /// The answering vocal hung under the lead (BACKING_FONT_SIZE / BACKING_LINE_HEIGHT).
-    static let backing = LyricTypeface(size: 23, lineHeight: 29, weight: .heavy)
+    static var backing: LyricTypeface { LyricTypeface(size: 23 * LyricsLook.sizeScale, lineHeight: 29 * LyricsLook.sizeScale, weight: .heavy) }
     /// A translation or romanization under the lead (SUB_LYRIC_FONT_SIZE, Bold).
-    static let sub = LyricTypeface(size: 20, lineHeight: 25, weight: .bold)
+    static var sub: LyricTypeface { LyricTypeface(size: 20 * LyricsLook.sizeScale, lineHeight: 25 * LyricsLook.sizeScale, weight: .bold) }
     /// A translation or romanization under the answering vocal.
-    static let subBacking = LyricTypeface(size: 16, lineHeight: 21, weight: .bold)
+    static var subBacking: LyricTypeface { LyricTypeface(size: 16 * LyricsLook.sizeScale, lineHeight: 21 * LyricsLook.sizeScale, weight: .bold) }
     /// The one-line strip over the scrubber (Android: titleMedium; here the strip's `.headline`).
     static let strip = LyricTypeface(size: 17, lineHeight: 22, weight: .semibold)
 
