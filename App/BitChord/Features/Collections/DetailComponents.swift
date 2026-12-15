@@ -240,12 +240,25 @@ struct DetailArtworkHeaderBackground: View {
                     }
                 }
                 .overlay {
+                    // A picked video fades out through the mask below instead, into whatever the
+                    // page has behind it, so there is no colour to mismatch and no line at the foot.
                     LinearGradient(stops: [
-                        .init(color: .clear, location: localVideo == nil ? 0.55 : 0.5),
-                        .init(color: palette.wash.withAlpha(localVideo == nil ? 0.88 : 1).color, location: 1),
+                        .init(color: .clear, location: 0.55),
+                        .init(color: palette.wash.withAlpha(0.88).color, location: 1),
                     ], startPoint: .top, endPoint: .bottom)
+                    .opacity(localVideo == nil ? 1 : 0)
                 }
                 .clipped()
+                .mask {
+                    if localVideo != nil {
+                        LinearGradient(stops: [
+                            .init(color: .black, location: 0.55),
+                            .init(color: .clear, location: 1),
+                        ], startPoint: .top, endPoint: .bottom)
+                    } else {
+                        Rectangle()
+                    }
+                }
             // With a picked video the band would be a blur of the still photo, a different picture
             // from the clip above it, so the gradient alone settles the clip onto the page.
             if !reduceBlur && localVideo == nil {
