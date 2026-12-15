@@ -147,6 +147,11 @@ final class AppModel {
         )
         // An add-on's DASH stream arrives as a converted playlist on this device (`bitchord-hls://`).
         manager.localPlaylist = { SourceManifestFiles.standard.playlistText(for: $0) }
+        manager.onSaved = { [weak self] song in
+            guard DownloadedCanvas.isEnabled, let self else { return }
+            let spotifyFirst = self.settings.prioritizeSpotifyCanvas
+            Task { await DownloadedCanvas.save(for: song, using: self.canvas, spotifyFirst: spotifyFirst) }
+        }
         manager.isForeground = { [weak self] in self?.isInForeground ?? false }
         manager.beginBackgroundTask = { name, expirationHandler in
             let tokenBox = LockedValue<UIBackgroundTaskIdentifier>(.invalid)

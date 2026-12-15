@@ -479,6 +479,8 @@ struct SettingsScreen: View {
                         subtitle: "Text size, line spacing, blur, glow and wave") {
                 router.present(.lyricsLook)
             }
+        case .downloadCovers:
+            DownloadCoversToggle()
         case .accentColor:
             SettingsRow(symbol: "paintpalette", title: "Accent colour",
                         subtitle: AppAccent.shared.hex == nil ? "Default" : "Custom") {

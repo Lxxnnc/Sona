@@ -130,6 +130,8 @@ public final class DownloadManager {
     @ObservationIgnored public var lyricsProvider: DownloadLyricsProvider?
     /// Told about a googlevideo refusal before the track is resolved again; see
     /// ``DownloadStreamRefusalHandler``.
+    /// Called when a song has finished saving (a download or an adopted file).
+    @ObservationIgnored public var onSaved: (@MainActor @Sendable (Song) -> Void)?
     @ObservationIgnored public var refusalHandler: DownloadStreamRefusalHandler?
     /// Host hooks for UIKit background-task assertions so resolving, chunk appending, and tagging
     /// complete cleanly when backgrounded or woken by `handleEventsForBackgroundURLSession`.
@@ -621,6 +623,7 @@ public final class DownloadManager {
             }
             session.done(song.videoId)
             active.removeValue(forKey: song.videoId)
+            onSaved?(song)
             TrackLog.d("Downloads", "saved \(record.fileName)")
         } catch {
             // A terminated process keeps its part file: the next launch resumes into it.
@@ -667,6 +670,7 @@ public final class DownloadManager {
         library.remember(asked: job.song, fetched: job.song, file: file, requestedQuality: requestedQuality)
         session.done(job.song.videoId)
         active.removeValue(forKey: job.song.videoId)
+        onSaved?(job.song)
     }
 
     /// Where this download's bytes come from and what to call the file.

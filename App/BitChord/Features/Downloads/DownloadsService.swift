@@ -219,7 +219,10 @@ final class LiveDownloadsService: DownloadsService {
         annotated.localPath = fileURL?.path(percentEncoded: false) ?? song.localPath
         return DownloadedAudioSpecs.fallback(for: annotated, fileURL: fileURL)
     }
-    func delete(_ videoIds: [String]) -> DownloadDeletion { library.delete(videoIds) }
+    func delete(_ videoIds: [String]) -> DownloadDeletion {
+        DownloadedCanvas.remove(videoIds: videoIds)
+        return library.delete(videoIds)
+    }
 
     func importFiles(at urls: [URL]) async -> LocalImportResult {
         await LocalMusicImporter(library: library).importItems(at: urls)

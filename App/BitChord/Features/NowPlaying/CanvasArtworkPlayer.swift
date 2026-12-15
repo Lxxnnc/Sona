@@ -23,11 +23,13 @@ protocol PlayerCanvasLookup: Sendable {
 
 extension CanvasRepository: PlayerCanvasLookup {
     func cachedCanvas(for song: Song, spotifyFirst: Bool) async -> CanvasArtwork? {
-        await cached(song, spotifyFirst: spotifyFirst)
+        if let saved = DownloadedCanvas.artwork(for: song) { return saved }
+        return await cached(song, spotifyFirst: spotifyFirst)
     }
 
     func lookUpCanvas(for song: Song, spotifyFirst: Bool) async -> CanvasArtwork? {
-        await canvasFor(song, spotifyFirst: spotifyFirst)
+        if let saved = DownloadedCanvas.artwork(for: song) { return saved }
+        return await canvasFor(song, spotifyFirst: spotifyFirst)
     }
 }
 
