@@ -479,6 +479,11 @@ struct SettingsScreen: View {
                         subtitle: "Text size, line spacing, blur, glow and wave") {
                 router.present(.lyricsLook)
             }
+        case .accentColor:
+            SettingsRow(symbol: "paintpalette", title: "Accent colour",
+                        subtitle: AppAccent.shared.hex == nil ? "Default" : "Custom") {
+                router.present(.accentColor)
+            }
         case .appFont:
             SettingsRow(symbol: "textformat", title: "Font",
                         subtitle: AppFont.savedChoice == .imported ? (AppFont.savedFamily ?? "My font") : AppFont.savedChoice.title) {

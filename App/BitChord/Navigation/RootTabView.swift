@@ -669,6 +669,9 @@ struct SheetDestination: View {
         case .lyricsLook:
             LyricsLookSheet()
                 .presentationDetents([.large])
+        case .accentColor:
+            AccentSheet()
+                .presentationDetents([.large])
         case .appFont:
             FontSheet()
                 .presentationDetents([.large])

@@ -10,9 +10,17 @@ struct BitChordApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .fontDesign(AppFont.design)
+            AccentRoot()
         }
+    }
+}
+
+/// The root with the accent colour applied. A view of its own so it redraws when the colour changes.
+private struct AccentRoot: View {
+    var body: some View {
+        RootView()
+            .fontDesign(AppFont.design)
+            .tint(AppAccent.shared.color)
     }
 }
 
