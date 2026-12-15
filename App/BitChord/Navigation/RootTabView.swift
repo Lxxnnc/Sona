@@ -666,6 +666,9 @@ struct SheetDestination: View {
         case .sing:
             SingSheet()
                 .presentationDetents([.medium])
+        case .effects:
+            EffectsSheet()
+                .presentationDetents([.large])
         case .lyricsOffset:
             LyricsOffsetSheet()
                 .presentationDetents([.medium])

@@ -215,6 +215,7 @@ final class AudioDSPProcessor: PlaybackAudioProcessor, @unchecked Sendable {
     func altersSignal(for item: PlayableItem, loudnessDb: Double?) -> Bool {
         let (settings, automix) = state.withLock { $0 }
         if let singControl, singControl.isEnabled { return true }
+        if EffectsControl.shared.isActive { return true }
         return Self.alters(settings: settings, automix: automix, loudnessDb: loudnessDb ?? facts.loudness(for: item))
     }
 

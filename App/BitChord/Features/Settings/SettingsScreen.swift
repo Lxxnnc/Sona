@@ -474,6 +474,11 @@ struct SettingsScreen: View {
                         subtitle: names.isEmpty ? L10n.noLyricsSourcesEnabled : names.joined(separator: ", ")) {
                 router.present(.lyricsSources)
             }
+        case .effects:
+            SettingsRow(symbol: "waveform.path", title: "Audio effects",
+                        subtitle: EffectsRuntime.shared.isOn ? "On" : "Bass boost, warmth, stereo width and reverb") {
+                router.present(.effects)
+            }
         case .sing:
             SettingsRow(symbol: "mic", title: "Sing",
                         subtitle: SingRuntime.shared.enabled ? "On" : "Karaoke: vocals and beat, with a download for the voice model") {

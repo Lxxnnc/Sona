@@ -354,6 +354,7 @@ final class AppModel {
         // cache fetches them once and keeps them.
         sources.segmented = SegmentedSources(session: BitChordHTTP.session) { SourceManifestFiles.standard.playlistText(for: $0) }
         sources.isUnmetered = { [network] in network.status.isOnline && network.status.isMetered != true }
+        _ = EffectsRuntime.shared
         let singControl = SingRuntime.shared.control
         engine.heardLag = { singControl.isDelaying ? SingControl.delaySeconds : 0 }
         SingRuntime.shared.onHeardChange = { [weak engine] in engine?.refreshNowPlaying() }

@@ -32,6 +32,8 @@ import os
 public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
     public let spatial: SpatialAudioProcessor
     public let equalizer: EqualizerProcessor
+    /// The listener's sound effects (bass, warmth, width, reverb), run after the equaliser.
+    public let effects = EffectsProcessor()
     public let transition: TransitionFilterProcessor
     public let silenceDetector: SilenceDetector
     public let loudness: LoudnessNormalizer
@@ -106,6 +108,7 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
         formatWord.store(FloatPair.pack(Float(sampleRate), Float(max(channelCount, 0))))
         spatial.configure(sampleRate: sampleRate, channelCount: channelCount)
         equalizer.configure(sampleRate: sampleRate, channelCount: channelCount)
+        effects.configure(sampleRate: sampleRate, channelCount: channelCount)
         transition.configure(sampleRate: sampleRate, channelCount: channelCount)
         silenceDetector.configure(sampleRate: sampleRate, channelCount: channelCount)
         loudness.configure(sampleRate: sampleRate, channelCount: channelCount)
@@ -136,6 +139,7 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
             if expected >= 0 && abs(position - expected) > Self.continuityToleranceFrames {
                 spatial.flush()
                 equalizer.flush()
+                effects.flush()
                 transition.flush()
             }
             format.pointee.nextSourceFrame = position + Int64(channels.frameCount)
@@ -144,6 +148,7 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
         }
         spatial.process(channels)
         equalizer.process(channels)
+        effects.process(channels)
         transition.process(channels)
         silenceDetector.process(channels, sourceFramePosition: sourceFramePosition)
         loudness.process(channels)
@@ -178,6 +183,7 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
     public func flush() {
         spatial.flush()
         equalizer.flush()
+        effects.flush()
         transition.flush()
         silenceDetector.flush()
         loudness.flush()
@@ -188,6 +194,7 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
         formatWord.store(0)
         spatial.reset()
         equalizer.reset()
+        effects.reset()
         transition.reset()
         silenceDetector.reset()
         loudness.reset()

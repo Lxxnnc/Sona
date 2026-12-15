@@ -53,7 +53,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     // Appearance
     case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, showTotalDuration, legacyMeshGradient,
          hideTopPicks, animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur,
-         syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage, sing
+         syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage, sing, effects
     // Storage
     case cachedSongs, showCacheFolder, localMusicFolder, appleMusicLibrary, songCacheLimit, clearSongCache, clearImageCache
     // Your data
@@ -207,6 +207,7 @@ enum SettingsCatalog {
             row(.sleepTimerFadeOut, L10n.sleepTimerFadeOut, L10n.sleepTimer, "sleep timer", "fade out", "fade-out"),
             row(.spatialAudio, L10n.spatialAudio, "surround", "3d"),
             row(.equalizer, L10n.equalizer, "eq", "bass", "treble"),
+            row(.effects, "Audio effects", "reverb", "bass boost", "warmth", "stereo", "width", "preset"),
         ]
 
         var appearance = [
