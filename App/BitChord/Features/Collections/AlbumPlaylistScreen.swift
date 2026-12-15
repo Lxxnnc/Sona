@@ -48,8 +48,13 @@ struct AlbumPlaylistScreen: View {
         let page = page
         ArtworkPaletteReader(artwork: page.thumbnailUrl) { palette in
             ZStack {
-                ReleaseBlurBackdrop(artwork: page.thumbnailUrl, palette: palette, reduceBlur: settings.reduceDynamicBlur)
-                    .ignoresSafeArea()
+                if settings.fullBleedArtwork && page.type == .album {
+                    // The whole page in the cover's colour, as an artist's page is.
+                    ArtworkWash(palette: palette)
+                } else {
+                    ReleaseBlurBackdrop(artwork: page.thumbnailUrl, palette: palette, reduceBlur: settings.reduceDynamicBlur)
+                        .ignoresSafeArea()
+                }
                 GeometryReader { proxy in
                     content(page: page, palette: palette, size: proxy.size, topInset: proxy.safeAreaInsets.top,
                             bottomInset: proxy.safeAreaInsets.bottom)
