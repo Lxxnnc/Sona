@@ -20,6 +20,7 @@ import Theming
 /// Swipe the artwork sideways to skip, down to close, up to open the queue.
 struct NowPlayingScreen: View {
     @Environment(PlayerController.self) private var player
+    @AppStorage("shaderPlayerID") private var shaderPlayerID = ""
     @Environment(AppRouter.self) private var router
     @Environment(AppModel.self) private var app
     @Environment(AppSettings.self) private var settings
@@ -505,6 +506,18 @@ private struct PortraitPlayer: View {
                         reduceMotion: reduceAnimation
                     )
                 }
+            }
+            if fillsWindow, main, !shaderPlayerID.isEmpty {
+                PlayerShaderBackdrop(
+                    shaderID: shaderPlayerID,
+                    artwork: model.artwork.image,
+                    trackID: song.videoId,
+                    isPlaying: player.isPlaying,
+                    position: player.engine.position,
+                    duration: player.duration,
+                    accent: AppAccent.shared.color
+                )
+                .allowsHitTesting(false)
             }
             // Wide portrait windows keep the same blur behind the centered sleeve, lyrics and queue.
             PlayerArtworkBlurBackdrop(url: url, palettes: app.palettes)

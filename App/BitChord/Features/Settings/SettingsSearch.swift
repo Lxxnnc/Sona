@@ -53,7 +53,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     // Appearance
     case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, showTotalDuration, legacyMeshGradient,
          hideTopPicks, animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur,
-         syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage, sing, effects, appFont, accentColor, downloadCovers, lyricsLook
+         syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage, sing, effects, appFont, accentColor, shaders, downloadCovers, lyricsLook
     // Storage
     case cachedSongs, showCacheFolder, localMusicFolder, appleMusicLibrary, songCacheLimit, clearSongCache, clearImageCache
     // Your data
@@ -212,6 +212,7 @@ enum SettingsCatalog {
 
         var appearance = [
             row(.theme, L10n.theme, "dark mode", "light mode"),
+            row(.shaders, "Shaders", "metal", "clover", "visual", "background", "player effect"),
             row(.accentColor, "Accent colour", "accent color", "tint", "colour", "color", "theme color"),
             row(.downloadCovers, "Download animated covers with songs", "offline", "canvas", "animated artwork", "download"),
             row(.appFont, "Font", "typeface", "text", "custom font", "import font"),

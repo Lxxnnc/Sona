@@ -86,3 +86,8 @@ No verbatim source from these projects was found in this repository. The Swift c
 
 - BotGuard client page: `BitChordKit/Sources/StreamResolution/PoToken/PoTokenPage.swift` holds the page BitChord for Android ships as `app/src/main/assets/po_token.html`. Neither copy states an origin or a licence. Licence not confirmed.
 - Test fixtures: the `Fixtures/` folders under `BitChordKit/Tests/` and `App/BitChordTests/` hold responses recorded from the services the app talks to, for offline tests. They include a compressed copy of YouTube's player script (`BitChordKit/Tests/StreamResolutionTests/Fixtures/player_ias_*.js.deflate`), lyrics provider responses that contain song lyrics (`BitChordKit/Tests/LyricsTests/Fixtures/`), two album cover images (`BitChordKit/Tests/ThemingTests/Fixtures/*.jpg`) and YouTube Music page and API responses. These remain the property of their owners and are not covered by this repository's licence.
+
+
+## Clover (shader renderer)
+
+`BitChordKit/Sources/ShaderPort` is ported from [Lxxnnc/Clover](https://github.com/Lxxnnc/Clover) (GPL-3.0), a shader port for Retrine and Vitrine. Used by Settings → Shaders. No shaders are bundled.

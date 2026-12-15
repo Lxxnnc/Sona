@@ -79,7 +79,7 @@ let package = Package(
     defaultLocalization: "en",
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
-        .library(name: "BitChordKit", targets: modules.map(\.name)),
+        .library(name: "BitChordKit", targets: modules.map(\.name) + ["ShaderPort"]),
     ],
     // NetworkLibrary streams SMB shares through AMSMB2 (LGPL-2.1, wraps libsmb2);
     // every other module stays dependency-free.
@@ -95,6 +95,8 @@ let package = Package(
         // Always optimized, as the Android CMake build does: at -O0 every std::complex
         // multiply is an out-of-line call and one track's analysis takes ten times longer.
         // Never -ffast-math: the analyzer is tuned against exact IEEE behaviour.
+        // Clover's Metal shader renderer (GPL-3.0, ported from Lxxnnc/Clover) behind ObjC headers.
+        .target(name: "ShaderPort", linkerSettings: [.linkedFramework("Metal"), .linkedFramework("QuartzCore"), .linkedFramework("UIKit"), .linkedFramework("CoreText"), .linkedFramework("Accelerate")]),
         .target(name: "AutomixAnalyzer", cxxSettings: [.unsafeFlags(["-O3"])]),
         // Shared test helpers (URLProtocol stubs, in-memory stores, fixture loading).
         // Only test targets depend on it; it never ships in the app.
