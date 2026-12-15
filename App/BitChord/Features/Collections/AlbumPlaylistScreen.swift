@@ -48,7 +48,7 @@ struct AlbumPlaylistScreen: View {
         let page = page
         ArtworkPaletteReader(artwork: page.thumbnailUrl) { palette in
             ZStack {
-                if settings.fullBleedArtwork && page.type == .album {
+                if settings.fullBleedArtwork {
                     // The whole page in the cover's colour, as an artist's page is.
                     ArtworkWash(palette: palette)
                 } else {
@@ -193,9 +193,9 @@ struct AlbumPlaylistScreen: View {
     }
 
     private func header(page: DetailPage, palette: ArtworkPalette, sleeveSize: CGFloat, artHeight: CGFloat, topInset: CGFloat, songs: [Song], playtime: String?) -> some View {
-        // An album's cover fills the top of the page and fades into it (the "Full-screen cover art"
-        // setting); a playlist's collage, or the setting off, keeps the framed sleeve.
-        let fullBleed = settings.fullBleedArtwork && page.type == .album
+        // An album or playlist cover fills the top of the page and fades into it (the "Full-screen cover art"
+        // setting); with the setting off the framed sleeve stays.
+        let fullBleed = settings.fullBleedArtwork
         let lines = DetailText.headerLines(subtitle: page.subtitle, type: page.type, trackCount: songs.count,
                                            playtime: playtime)
         // A browse card's subtitle sometimes omits the artist; the tracks know who it is.
