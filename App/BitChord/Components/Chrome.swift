@@ -165,18 +165,18 @@ struct UpdateToastView: View {
                         .fill(Color.primary.opacity(0.10))
                         .frame(width: 42, height: 42)
                     Image(systemName: "arrow.down.app.fill")
-                        .font(.system(size: 21, weight: .semibold))
+                        .font(AppFont.sized(21, weight: .semibold))
                         .foregroundStyle(.primary)
                 }
                 .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Update Available")
-                        .font(.subheadline.weight(.bold))
+                        .font(AppFont.text(.subheadline, weight: .bold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     Text("BitChord v\(version) is ready to install")
-                        .font(.footnote)
+                        .font(AppFont.text(.footnote))
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
@@ -186,7 +186,7 @@ struct UpdateToastView: View {
             HStack(spacing: 10) {
                 Button(action: onRemindLater) {
                     Text(L10n.remindMeLater)
-                        .font(.subheadline.weight(.medium))
+                        .font(AppFont.text(.subheadline, weight: .medium))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
@@ -201,7 +201,7 @@ struct UpdateToastView: View {
 
                 Button(action: onInstall) {
                     Text("Install")
-                        .font(.subheadline.weight(.semibold))
+                        .font(AppFont.text(.subheadline, weight: .semibold))
                         .foregroundStyle(Color(.systemBackground))
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, minHeight: 40)

@@ -52,7 +52,7 @@ struct GoogleSignInScreen: View {
                 dismiss()
             } label: {
                 Image(systemName: AppSymbol.close)
-                    .font(.body.weight(.semibold))
+                    .font(AppFont.text(.body, weight: .semibold))
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -66,7 +66,7 @@ struct GoogleSignInScreen: View {
                     .accessibilityAddTraits(.isHeader)
                 if session.pageReady {
                     Text(session.captureFailed ? L10n.profileUnavailable : L10n.switchProfileHint)
-                        .font(.caption)
+                        .font(AppFont.text(.caption))
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                         .accessibilityIdentifier("signIn.hint")
@@ -78,7 +78,7 @@ struct GoogleSignInScreen: View {
                 Button(session.confirming ? L10n.checking : L10n.useThisProfile) {
                     Task { await confirm() }
                 }
-                .font(.body.weight(.semibold))
+                .font(AppFont.text(.body, weight: .semibold))
                 .disabled(session.confirming)
                 .padding(.horizontal, 8)
                 .accessibilityIdentifier("signIn.useThisProfile")

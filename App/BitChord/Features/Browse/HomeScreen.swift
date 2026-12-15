@@ -434,7 +434,7 @@ struct BrowseMessage: View {
     var body: some View {
         VStack(spacing: 16) {
             Text(message)
-                .font(.body)
+                .font(AppFont.text(.body))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             if let actionTitle, let action {

@@ -147,7 +147,7 @@ struct SystemWidgetGallery: View {
                             Text("Home Screen").frame(width: 158)
                             Text("StandBy").frame(width: 158)
                         }
-                        .font(.headline)
+                        .font(AppFont.text(.headline))
                         .foregroundStyle(.white)
                         ForEach(WidgetStyle.allCases, id: \.self) { style in
                             compactComparison(snapshot: snapshot, art: art, style: style)

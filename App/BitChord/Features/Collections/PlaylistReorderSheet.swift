@@ -59,13 +59,13 @@ struct PlaylistReorderSheet: View {
                 .artworkFrame(44, cornerRadius: AppTheme.artCorner)
             VStack(alignment: .leading, spacing: 2) {
                 Text(resolvedTitle)
-                    .font(.title3.bold())
+                    .font(AppFont.text(.title3, weight: .bold))
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
                 if !subtitle.isEmpty {
                     HStack(spacing: 6) {
                         Text(subtitle)
-                            .font(.subheadline)
+                            .font(AppFont.text(.subheadline))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                         if store.isPageLoading(item.browseId) {
@@ -80,7 +80,7 @@ struct PlaylistReorderSheet: View {
                 Haptics.shared.play(.tap)
                 dismiss()
             }
-            .font(.body.weight(.semibold))
+            .font(AppFont.text(.body, weight: .semibold))
             .accessibilityIdentifier("playlistReorder.done")
         }
         .padding(.horizontal, 20)

@@ -41,7 +41,7 @@ struct SheetActionRowLabel: View {
     var body: some View {
         HStack(spacing: 18) {
             Image(systemName: symbol)
-                .font(.system(size: 19, weight: .regular))
+                .font(AppFont.sized(19, weight: .regular))
                 .foregroundStyle((tint ?? .primary).opacity(enabled ? 1 : 0.4))
                 .frame(width: 24)
                 .accessibilityHidden(true)
@@ -134,7 +134,7 @@ struct SheetPanelHeader: View {
             if let onBack {
                 Button(action: onBack) {
                     Image(systemName: "chevron.backward")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(AppFont.sized(18, weight: .semibold))
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }

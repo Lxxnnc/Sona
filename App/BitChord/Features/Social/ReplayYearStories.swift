@@ -156,7 +156,7 @@ struct ReplayYearStories: View {
                             sharing = slide
                         } label: {
                             Image(systemName: "square.and.arrow.up")
-                                .font(.system(size: 18, weight: .semibold))
+                                .font(AppFont.sized(18, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .frame(width: 44, height: 44)
                                 .background(Circle().fill(.white.opacity(0.18)))
@@ -410,7 +410,7 @@ private struct BuildingView: View {
             ReplayYearOrbitRings(start: 0, color: .white, clock: clock)
                 .frame(width: 160, height: 160)
             Text(ReplayYearStrings.building)
-                .font(.title3.weight(.heavy))
+                .font(AppFont.text(.title3, weight: .heavy))
                 .foregroundStyle(.white)
                 .scaleEffect(breathePhase)
         }
@@ -447,7 +447,7 @@ struct ReplayYearChrome: View {
                 Spacer()
                 Button(action: onMute) {
                     Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(AppFont.sized(16, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 34, height: 34)
                         .contentShape(Circle())
@@ -457,7 +457,7 @@ struct ReplayYearChrome: View {
 
                 Button(action: onClose) {
                     Image(systemName: AppSymbol.close)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(AppFont.sized(17, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 34, height: 34)
                         .contentShape(Circle())
@@ -489,12 +489,12 @@ struct ReplayYearChrome: View {
 
             HStack(spacing: 7) {
                 Text(verbatim: "Replay \(year % 100)")
-                    .font(.headline.weight(.bold))
+                    .font(AppFont.text(.headline, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 WaveMark(height: 17, tint: .white.opacity(0.9))
                 Text(verbatim: "BitChord")
-                    .font(.headline.weight(.bold))
+                    .font(AppFont.text(.headline, weight: .bold))
                     .foregroundStyle(.white.opacity(0.9))
                     .fixedSize()
             }

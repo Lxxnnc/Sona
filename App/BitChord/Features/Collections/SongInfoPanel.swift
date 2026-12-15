@@ -58,7 +58,7 @@ struct SongInfoPanel: View {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
                         Text("Loading credits & stats…")
-                            .font(.caption)
+                            .font(AppFont.text(.caption))
                             .foregroundStyle(labelColor)
                     }
                 }
@@ -124,7 +124,7 @@ struct SongInfoPanel: View {
     private func statPill(symbol: String, text: String) -> some View {
         HStack(spacing: 5) {
             Image(systemName: symbol)
-                .font(.caption2.weight(.semibold))
+                .font(AppFont.text(.caption2, weight: .semibold))
                 .foregroundStyle(accent)
             Text(text)
                 .font(.caption2.weight(.semibold).monospacedDigit())
@@ -195,7 +195,7 @@ struct SongInfoPanel: View {
         ) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(text)
-                    .font(.caption)
+                    .font(AppFont.text(.caption))
                     .foregroundStyle(valueColor.opacity(0.9))
                     .lineLimit(expandDescription ? nil : 5)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -208,7 +208,7 @@ struct SongInfoPanel: View {
                         }
                     } label: {
                         Text(expandDescription ? "Show less" : "Show more")
-                            .font(.caption.weight(.semibold))
+                            .font(AppFont.text(.caption, weight: .semibold))
                             .foregroundStyle(accent)
                     }
                     .buttonStyle(.plain)
@@ -226,14 +226,14 @@ struct SongInfoPanel: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(title.uppercased())
-                    .font(.caption2.weight(.bold))
+                    .font(AppFont.text(.caption2, weight: .bold))
                     .tracking(0.6)
                     .foregroundStyle(labelColor)
                 Spacer()
                 if let trailingActionTitle, let trailingAction {
                     Button(action: trailingAction) {
                         Text(trailingActionTitle)
-                            .font(.caption2.weight(.semibold))
+                            .font(AppFont.text(.caption2, weight: .semibold))
                             .foregroundStyle(accent)
                     }
                     .buttonStyle(.plain)
@@ -248,11 +248,11 @@ struct SongInfoPanel: View {
     private func detailRow(_ label: String, _ value: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Text(label)
-                .font(.caption)
+                .font(AppFont.text(.caption))
                 .foregroundStyle(labelColor)
             Spacer(minLength: 8)
             Text(value)
-                .font(.caption.weight(.semibold))
+                .font(AppFont.text(.caption, weight: .semibold))
                 .foregroundStyle(valueColor)
                 .multilineTextAlignment(.trailing)
         }
@@ -264,7 +264,7 @@ struct SongInfoPanel: View {
         } label: {
             HStack(alignment: .top, spacing: 12) {
                 Text(label)
-                    .font(.caption)
+                    .font(AppFont.text(.caption))
                     .foregroundStyle(labelColor)
                 Spacer(minLength: 8)
                 HStack(spacing: 4) {
@@ -272,7 +272,7 @@ struct SongInfoPanel: View {
                         .font(.caption.weight(.semibold).monospacedDigit())
                         .foregroundStyle(copiedField == id ? accent : valueColor)
                     Image(systemName: copiedField == id ? "checkmark" : "doc.on.doc")
-                        .font(.caption2.weight(.semibold))
+                        .font(AppFont.text(.caption2, weight: .semibold))
                         .foregroundStyle(copiedField == id ? accent : labelColor)
                 }
             }

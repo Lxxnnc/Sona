@@ -63,19 +63,19 @@ struct SyncedPlaylistsSheet: View {
     private var header: some View {
         HStack(spacing: 14) {
             Image(systemName: "arrow.triangle.2.circlepath")
-                .font(.title3)
+                .font(AppFont.text(.title3))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Synced playlists")
-                    .font(.title3.bold())
+                    .font(AppFont.text(.title3, weight: .bold))
                 Text("New songs added to checked playlists download automatically.")
-                    .font(.subheadline)
+                    .font(AppFont.text(.subheadline))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button("Done") { dismiss() }
-                .font(.body.weight(.semibold))
+                .font(AppFont.text(.body, weight: .semibold))
         }
         .padding(.horizontal, 22)
         .padding(.top, 22)
@@ -85,7 +85,7 @@ struct SyncedPlaylistsSheet: View {
     private var searchBar: some View {
         HStack(spacing: 8) {
             Image(systemName: AppSymbol.search)
-                .font(.system(size: 14, weight: .medium))
+                .font(AppFont.sized(14, weight: .medium))
                 .foregroundStyle(.secondary)
             TextField(L10n.search, text: $searchQuery)
                 .font(CollectionsType.body)
@@ -138,7 +138,7 @@ struct SyncedPlaylistsSheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22))
+                    .font(AppFont.sized(22))
                     .foregroundStyle(selected ? Color.accentColor : Color.secondary)
             }
             .padding(.horizontal, 22)

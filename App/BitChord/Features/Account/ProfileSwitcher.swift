@@ -183,14 +183,14 @@ struct AccountProfileSelector: View {
     private func selectorList(dark: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L10n.switchAccount)
-                .font(.system(size: 20, weight: .bold))
+                .font(AppFont.sized(20, weight: .bold))
                 .foregroundStyle(.primary)
                 .padding(.init(top: 18, leading: 20, bottom: 8, trailing: 20))
                 .accessibilityAddTraits(.isHeader)
 
             ForEach(accounts) { account in
                 Text(ProfileSelectorText.accountHeading(account))
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(AppFont.sized(14, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .padding(.init(top: 12, leading: 20, bottom: 4, trailing: 20))
@@ -298,11 +298,11 @@ private struct ProfileRow: View {
                 AccountAvatar(url: profile.avatar, size: 38)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(profile.name)
-                        .font(.system(size: 16, weight: .regular))
+                        .font(AppFont.sized(16, weight: .regular))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     Text(ProfileSelectorText.profileSubtitle(profile))
-                        .font(.system(size: 13, weight: .regular))
+                        .font(AppFont.sized(13, weight: .regular))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -310,13 +310,13 @@ private struct ProfileRow: View {
 
                 if selected && !managing {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(AppFont.sized(16, weight: .semibold))
                         .foregroundStyle(.primary)
                         .accessibilityHidden(true)
                 }
                 if managing {
                     Text(L10n.signOut)
-                        .font(.system(size: 15, weight: .regular))
+                        .font(AppFont.sized(15, weight: .regular))
                         .foregroundStyle(signOutColor)
                         .transition(.opacity)
                 }
@@ -344,13 +344,13 @@ private struct SelectorActionRow: View {
         Button(action: onClick) {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
-                    .font(.system(size: 19, weight: .medium))
+                    .font(AppFont.sized(19, weight: .medium))
                     .foregroundStyle(.primary)
                     .frame(width: 38, height: 24, alignment: .center)
                     .accessibilityHidden(true)
 
                 Text(label)
-                    .font(.system(size: 16, weight: .regular))
+                    .font(AppFont.sized(16, weight: .regular))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
             }

@@ -17,7 +17,7 @@ struct SpotifyCanvasSetupScreen: View {
         List {
             Section {
                 Text(L10n.spotifyCanvasSetupDescription)
-                    .font(.body)
+                    .font(AppFont.text(.body))
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 8, trailing: 4))
             }

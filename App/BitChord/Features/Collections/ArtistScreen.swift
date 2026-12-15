@@ -353,7 +353,7 @@ private struct StatChip: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .semibold))
+            Image(systemName: symbol).font(AppFont.sized(12, weight: .semibold))
             Text(text).font(CollectionsType.label).lineLimit(1).minimumScaleFactor(0.75)
         }
         .foregroundStyle(palette.onBackgroundVariantColor)

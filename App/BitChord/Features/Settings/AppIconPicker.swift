@@ -74,7 +74,7 @@ struct AppIconPickerRow: View {
                     .scaledToFit()
                     .frame(width: 68, height: 68)
                 Text(choice.label)
-                    .font(.caption)
+                    .font(AppFont.text(.caption))
                     .fontWeight(isSelected ? .bold : .regular)
                     .foregroundStyle(isSelected ? Color.accentColor : .secondary)
                     .multilineTextAlignment(.center)

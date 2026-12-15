@@ -45,7 +45,7 @@ struct ArtistAdjustSheet: View {
 
     private func slider(_ title: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.subheadline).foregroundStyle(.secondary)
+            Text(title).font(AppFont.text(.subheadline)).foregroundStyle(.secondary)
             Slider(value: value, in: range)
         }
     }

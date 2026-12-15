@@ -35,7 +35,7 @@ struct SuggestionRow: View {
     var body: some View {
         HStack(spacing: 16) {
             Image(systemName: AppSymbol.search)
-                .font(.system(size: 18))
+                .font(AppFont.sized(18))
                 .foregroundStyle(.secondary)
                 .frame(width: 22)
             Text(term)
@@ -46,7 +46,7 @@ struct SuggestionRow: View {
             Button(action: onFill) {
                 // The arrow points up and back toward the field, mirrored in right-to-left.
                 Image(systemName: "arrow.up.left")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(AppFont.sized(15, weight: .medium))
                     .foregroundStyle(.secondary)
                     .flipsForRightToLeftLayoutDirection(true)
                     .frame(width: 40, height: 40)
@@ -168,7 +168,7 @@ struct RecentSearchRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: onRemove) {
                 Image(systemName: AppSymbol.close)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(AppFont.sized(14, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .frame(width: 40, height: 40)
                     .contentShape(Circle())
@@ -205,7 +205,7 @@ struct RecentAddonQueryRow: View {
     var body: some View {
         HStack(spacing: 16) {
             Image(systemName: AppSymbol.history)
-                .font(.system(size: 18))
+                .font(AppFont.sized(18))
                 .foregroundStyle(.secondary)
                 .frame(width: 22)
             Text(term)
@@ -215,7 +215,7 @@ struct RecentAddonQueryRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: onRemove) {
                 Image(systemName: AppSymbol.close)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(AppFont.sized(14, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .frame(width: 40, height: 40)
                     .contentShape(Circle())
@@ -263,7 +263,7 @@ struct TopResultCard: View {
                 .accessibilityElement(children: .combine)
                 MenuAnchorButton(showsPreviewCard: false, action: onMenu) {
                     Image(systemName: AppSymbol.more)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(AppFont.sized(17, weight: .semibold))
                         .foregroundStyle(.primary)
                         .frame(width: 48, height: 48)
                         .contentShape(Circle())

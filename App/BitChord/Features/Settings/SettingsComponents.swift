@@ -41,7 +41,7 @@ struct SettingsBadge: View {
 
     var body: some View {
         Text(text.uppercased())
-            .font(.caption2.weight(.semibold))
+            .font(AppFont.text(.caption2, weight: .semibold))
             .foregroundStyle(Color.accentColor)
             .lineLimit(1)
             .fixedSize()
@@ -69,7 +69,7 @@ struct SettingsRowText: View {
         VStack(alignment: .leading, spacing: 2) {
             if large {
                 Text(title)
-                    .font(.body)
+                    .font(AppFont.text(.body))
                     .foregroundStyle(.primary)
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
@@ -77,7 +77,7 @@ struct SettingsRowText: View {
             } else {
                 HStack(spacing: 8) {
                     Text(title)
-                        .font(.body)
+                        .font(AppFont.text(.body))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     if let badge { SettingsBadge(text: badge) }
@@ -85,7 +85,7 @@ struct SettingsRowText: View {
             }
             if let subtitle {
                 Text(subtitle)
-                    .font(.subheadline)
+                    .font(AppFont.text(.subheadline))
                     .foregroundStyle(subtitleColor)
                     .lineLimit(large ? nil : 5)
                     .fixedSize(horizontal: false, vertical: true)
@@ -271,7 +271,7 @@ struct SettingsSliderRow: View {
 struct SettingsChevron: View {
     var body: some View {
         Image(systemName: "chevron.forward")
-            .font(.footnote.weight(.semibold))
+            .font(AppFont.text(.footnote, weight: .semibold))
             .foregroundStyle(.tertiary)
             .accessibilityHidden(true)
     }
@@ -335,14 +335,14 @@ struct SettingsChoiceSheet<Value: Hashable>: View {
             HStack(spacing: 14) {
                 if let symbol {
                     Image(systemName: symbol)
-                        .font(.title3)
+                        .font(AppFont.text(.title3))
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.title3.bold())
+                    Text(title).font(AppFont.text(.title3, weight: .bold))
                     if let subtitle {
                         Text(subtitle)
-                            .font(.subheadline)
+                            .font(AppFont.text(.subheadline))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -367,7 +367,7 @@ struct SettingsChoiceSheet<Value: Hashable>: View {
                                     Text(option.label).foregroundStyle(.primary)
                                     if let detail = option.detail {
                                         Text(detail)
-                                            .font(.subheadline)
+                                            .font(AppFont.text(.subheadline))
                                             .foregroundStyle(.secondary)
                                             .multilineTextAlignment(.leading)
                                     }
@@ -375,7 +375,7 @@ struct SettingsChoiceSheet<Value: Hashable>: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 if option.value == selected {
                                     Image(systemName: "checkmark")
-                                        .font(.body.weight(.semibold))
+                                        .font(AppFont.text(.body, weight: .semibold))
                                         .foregroundStyle(Color.accentColor)
                                         .accessibilityHidden(true)
                                 }
@@ -426,7 +426,7 @@ struct SettingsGroup<Content: View>: View {
             Group {
                 if let header {
                     Text(header.uppercased(with: LanguageBundle.locale))
-                        .font(.caption2.weight(.semibold))
+                        .font(AppFont.text(.caption2, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .textCase(nil)
                         .accessibilityAddTraits(.isHeader)
@@ -439,7 +439,7 @@ struct SettingsGroup<Content: View>: View {
         } footer: {
             if let footer {
                 Text(footer)
-                    .font(.subheadline)
+                    .font(AppFont.text(.subheadline))
                     .foregroundStyle(.secondary)
                     .textCase(nil)
                     .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))

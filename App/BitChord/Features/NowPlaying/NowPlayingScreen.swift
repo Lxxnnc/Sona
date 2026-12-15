@@ -629,7 +629,7 @@ private struct PortraitPlayer: View {
                                                 controlsLocked: false, rightToLeft: layoutDirection == .rightToLeft) == .next
             let enabled = towardsNext ? player.hasNext : player.hasPrevious
             Image(systemName: towardsNext ? "forward.fill" : "backward.fill")
-                .font(.footnote)
+                .font(AppFont.text(.footnote))
                 .foregroundStyle(.white)
                 .opacity(min(travel / PlayerSkipSwipe.threshold, 1) * (enabled ? 0.85 : 0.3))
                 .offset(y: NowPlayingLayout.artTitleGap / 2 + 8)

@@ -31,7 +31,7 @@ struct DiscordLoginScreen: View {
                     dismiss()
                 } label: {
                     Image(systemName: AppSymbol.close)
-                        .font(.body.weight(.semibold))
+                        .font(AppFont.text(.body, weight: .semibold))
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }

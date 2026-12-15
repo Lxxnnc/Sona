@@ -392,7 +392,7 @@ struct ArtworkImage: View {
                         .transition(.opacity)
                 } else {
                     Image(systemName: placeholderSymbol)
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(AppFont.sized(18, weight: .semibold))
                         .foregroundStyle(.tertiary)
                 }
             }

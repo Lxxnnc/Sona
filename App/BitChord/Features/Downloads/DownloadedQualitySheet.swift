@@ -55,7 +55,7 @@ struct DownloadedQualitySheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
                     Text("Audio Quality")
-                        .font(.title3.bold())
+                        .font(AppFont.text(.title3, weight: .bold))
                         .accessibilityAddTraits(.isHeader)
                     if isScanning {
                         ProgressView()
@@ -63,7 +63,7 @@ struct DownloadedQualitySheet: View {
                     }
                 }
                 Text(summarySubtitle)
-                    .font(.subheadline)
+                    .font(AppFont.text(.subheadline))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -73,7 +73,7 @@ struct DownloadedQualitySheet: View {
                 dismiss()
             } label: {
                 Text(L10n.done)
-                    .font(.subheadline.weight(.semibold))
+                    .font(AppFont.text(.subheadline, weight: .semibold))
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 7)
@@ -112,14 +112,14 @@ struct DownloadedQualitySheet: View {
         } label: {
             if active {
                 Text(label)
-                    .font(.caption.weight(.semibold))
+                    .font(AppFont.text(.caption, weight: .semibold))
                     .foregroundStyle(AppTheme.onAccent)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
                     .background(Color.accentColor, in: shape)
             } else {
                 Text(label)
-                    .font(.caption.weight(.semibold))
+                    .font(AppFont.text(.caption, weight: .semibold))
                     .foregroundStyle(Color.primary)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
@@ -136,10 +136,10 @@ struct DownloadedQualitySheet: View {
         if songs.isEmpty {
             VStack(spacing: 10) {
                 Image(systemName: "waveform")
-                    .font(.system(size: 32))
+                    .font(AppFont.sized(32))
                     .foregroundStyle(.secondary)
                 Text("No tracks to inspect")
-                    .font(.headline)
+                    .font(AppFont.text(.headline))
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -174,11 +174,11 @@ struct DownloadedQualitySheet: View {
                         .frame(width: 46, height: 46)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(song.title)
-                            .font(.callout.weight(.semibold))
+                            .font(AppFont.text(.callout, weight: .semibold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                         Text(song.artist.isEmpty ? L10n.unknownArtist : song.artist)
-                            .font(.caption)
+                            .font(AppFont.text(.caption))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                         Text(specs.summaryLine)
@@ -212,7 +212,7 @@ struct DownloadedQualitySheet: View {
                     onPlay(song)
                 } label: {
                     Label(L10n.play, systemImage: AppSymbol.play)
-                        .font(.caption.weight(.semibold))
+                        .font(AppFont.text(.caption, weight: .semibold))
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
                         .background(Color.accentColor, in: Capsule())
@@ -228,7 +228,7 @@ struct DownloadedQualitySheet: View {
                     }
                 } label: {
                     Label("Song Menu", systemImage: AppSymbol.more)
-                        .font(.caption.weight(.semibold))
+                        .font(AppFont.text(.caption, weight: .semibold))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
                         .background(Color(.tertiarySystemFill), in: Capsule())
@@ -353,7 +353,7 @@ struct AudioSpecsDetailRows: View {
     private func row(_ label: String, _ value: String) -> some View {
         HStack {
             Text(label)
-                .font(.caption)
+                .font(AppFont.text(.caption))
                 .foregroundStyle(labelColor)
             Spacer()
             Text(value)

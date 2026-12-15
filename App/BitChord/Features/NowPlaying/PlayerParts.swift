@@ -45,7 +45,7 @@ struct PlayerTopStrip: View {
             if let caption, captionVisible {
                 Button(action: onCaption) {
                     Text(caption)
-                        .font(.caption2.weight(.semibold))
+                        .font(AppFont.text(.caption2, weight: .semibold))
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.55), radius: 2, y: 1)
                         .lineLimit(1)
@@ -119,7 +119,7 @@ struct PlayerCredits: View {
                         .accessibilityIdentifier("nowPlaying.title")
                     if song.isExplicit == true {
                         Image(systemName: AppSymbol.explicit)
-                            .font(.caption)
+                            .font(AppFont.text(.caption))
                             .foregroundStyle(.white.opacity(0.8))
                             .fixedSize()
                             .accessibilityHidden(true)

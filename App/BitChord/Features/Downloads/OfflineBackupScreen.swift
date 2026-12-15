@@ -335,7 +335,7 @@ private struct CachedSongsPage: View {
             }
             if !songs.isEmpty {
                 Text(metadata)
-                    .font(.caption.weight(.medium))
+                    .font(AppFont.text(.caption, weight: .medium))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.top, 5)
@@ -425,7 +425,7 @@ private struct CachedSongsPage: View {
                         Text(L10n.cachedSongPartial).foregroundStyle(.orange)
                     }
                 }
-                .font(.caption)
+                .font(AppFont.text(.caption))
                 .padding(.leading, 4)
                 Spacer(minLength: 0)
                 CacheDownloadButton(songs: [row.song], folder: false)
@@ -445,7 +445,7 @@ private struct CachedSongsPage: View {
                     .padding(.horizontal, tab == .artists ? 8 : 0)
                 Text(section.id.title).font(CollectionsType.title).lineLimit(1).padding(.top, 8)
                 Text(storageSummary(count: section.rows.count, bytes: section.bytes))
-                    .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    .font(AppFont.text(.footnote)).foregroundStyle(.secondary).lineLimit(1)
             }
             .padding(4)
         }
@@ -479,7 +479,7 @@ private struct CachedSongsPage: View {
                     showNavTitle = $0
                 }
             Text(DownloadsText.offlineBackupSubtitle)
-                .font(.body)
+                .font(AppFont.text(.body))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .padding(.horizontal, 10)
@@ -499,16 +499,16 @@ private struct CachedSongsPage: View {
                     .frame(width: 50, height: 50)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(section.id.title).font(.callout.weight(.semibold)).lineLimit(1)
+                    Text(section.id.title).font(AppFont.text(.callout, weight: .semibold)).lineLimit(1)
                     if tab == .albums, let artist = section.rows.first?.song.artist, !artist.isEmpty {
-                        Text(artist).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        Text(artist).font(AppFont.text(.footnote)).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Text(storageSummary(count: section.rows.count, bytes: section.bytes))
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(AppFont.text(.footnote)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: AppSymbol.chevronRight)
-                    .font(.footnote.weight(.semibold))
+                    .font(AppFont.text(.footnote, weight: .semibold))
                     .foregroundStyle(.tertiary)
             }
             .padding(.horizontal, AppTheme.gutter)
@@ -604,7 +604,7 @@ private struct CachedSongRow: View {
                         .foregroundStyle(.secondary)
                         if !row.isComplete {
                             Text(L10n.cachedSongPartial)
-                                .font(.caption.weight(.semibold))
+                                .font(AppFont.text(.caption, weight: .semibold))
                                 .foregroundStyle(.orange)
                                 .layoutPriority(1)
                         }
@@ -628,7 +628,7 @@ private struct CachedSongRow: View {
             CacheDownloadButton(songs: [song], folder: false)
             MenuAnchorButton(showsPreviewCard: false, action: showMenu) {
                 Image(systemName: AppSymbol.more)
-                    .font(.system(size: 16, weight: .bold))
+                    .font(AppFont.sized(16, weight: .bold))
                     .rotationEffect(.degrees(90))
                     .foregroundStyle(.secondary)
                     .frame(width: 44, height: 44)

@@ -68,7 +68,7 @@ struct DriveBackupScreen: View {
                 .disabled(manager.isSyncing || downloadsBackup.isRunning)
             } else {
                 Text("Back up your listening stats (hidden app folder) and downloaded songs (My Drive › BitChord Backups) to your Google Drive.")
-                    .font(.subheadline)
+                    .font(AppFont.text(.subheadline))
                     .foregroundStyle(.secondary)
 
                 if let status = manager.statusText ?? (downloadsBackup.isRunning ? downloadsBackup.statusText : nil) {
@@ -88,14 +88,14 @@ struct DriveBackupScreen: View {
 
                 if !DriveAuthSession.isConfigured {
                     Text("Google Drive backup isn't available in this build.")
-                        .font(.footnote)
+                        .font(AppFont.text(.footnote))
                         .foregroundStyle(.secondary)
                 }
             }
 
             if let err = manager.lastError {
                 Text(err)
-                    .font(.footnote)
+                    .font(AppFont.text(.footnote))
                     .foregroundStyle(.red)
             }
         }
@@ -132,7 +132,7 @@ struct DriveBackupScreen: View {
         ) {
             if manager.devices.isEmpty {
                 Text("No synced devices yet. Tap Back Up & Sync Now to upload this device.")
-                    .font(.subheadline)
+                    .font(AppFont.text(.subheadline))
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(manager.devices) { device in
@@ -146,34 +146,34 @@ struct DriveBackupScreen: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(device.name)
-                    .font(.headline)
+                    .font(AppFont.text(.headline))
                 if device.deviceId == manager.deviceId {
                     Text("This Device")
-                        .font(.caption2.weight(.bold))
+                        .font(AppFont.text(.caption2, weight: .bold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
                         .background(Color.accentColor.opacity(0.18), in: Capsule())
                 }
                 Spacer()
                 Text(ByteCountFormatter.string(fromByteCount: device.sizeBytes, countStyle: .file))
-                    .font(.caption)
+                    .font(AppFont.text(.caption))
                     .foregroundStyle(.secondary)
             }
             Text("\(device.monthCount) months · Updated \(device.updatedAt.formatted(date: .abbreviated, time: .shortened))")
-                .font(.caption)
+                .font(AppFont.text(.caption))
                 .foregroundStyle(.secondary)
             if device.deviceId != manager.deviceId {
                 HStack(spacing: 16) {
                     Button("Restore as This Device") {
                         deviceToRestore = device
                     }
-                    .font(.caption.weight(.semibold))
+                    .font(AppFont.text(.caption, weight: .semibold))
                     .buttonStyle(.borderless)
                     .disabled(manager.isSyncing)
                     Button("Remove", role: .destructive) {
                         deviceToDelete = device
                     }
-                    .font(.caption)
+                    .font(AppFont.text(.caption))
                     .buttonStyle(.borderless)
                     .disabled(manager.isSyncing)
                 }
@@ -194,7 +194,7 @@ struct DriveBackupScreen: View {
 
             if !manager.hasDownloadsFileScope {
                 Text("Grant folder access to back up and restore downloaded audio files in your Google Drive.")
-                    .font(.footnote)
+                    .font(AppFont.text(.footnote))
                     .foregroundStyle(.secondary)
                 Button {
                     Task {
@@ -249,21 +249,21 @@ struct DriveBackupScreen: View {
                         }
                         HStack {
                             Text(downloadsBackup.statusText ?? "Working…")
-                                .font(.caption)
+                                .font(AppFont.text(.caption))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(2)
                             Spacer()
                             Button("Cancel", role: .cancel) {
                                 downloadsBackup.cancelActiveOperation()
                             }
-                            .font(.caption.weight(.semibold))
+                            .font(AppFont.text(.caption, weight: .semibold))
                             .disabled(downloadsBackup.isCancelling)
                         }
                     }
                     .padding(.vertical, 4)
                 } else if let status = downloadsBackup.statusText {
                     Text(status)
-                        .font(.caption)
+                        .font(AppFont.text(.caption))
                         .foregroundStyle(.secondary)
                 }
 
@@ -278,7 +278,7 @@ struct DriveBackupScreen: View {
                     .disabled(downloadsBackup.isRunning || manager.isSyncing)
                 } else if pending.totalLocalTracks == 0 {
                     Text("No downloaded songs on device")
-                        .font(.subheadline)
+                        .font(AppFont.text(.subheadline))
                         .foregroundStyle(.secondary)
                 }
 
@@ -304,7 +304,7 @@ struct DriveBackupScreen: View {
 
             if let err = downloadsBackup.lastError {
                 Text(err)
-                    .font(.footnote)
+                    .font(AppFont.text(.footnote))
                     .foregroundStyle(.red)
             }
         }

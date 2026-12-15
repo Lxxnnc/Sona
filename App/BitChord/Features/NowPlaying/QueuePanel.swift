@@ -149,7 +149,7 @@ struct QueuePanel: View {
         HStack(spacing: 8) {
             if selecting {
                 Text(selectedCount > 0 ? "\(selectedCount) selected" : "Select songs")
-                    .font(.title3.weight(.bold))
+                    .font(AppFont.text(.title3, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
@@ -172,7 +172,7 @@ struct QueuePanel: View {
                 .accessibilityIdentifier("queue.selectDone")
             } else {
                 Text(L10n.queue)
-                    .font(.title2.weight(.bold))
+                    .font(AppFont.text(.title2, weight: .bold))
                     .foregroundStyle(.white)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
@@ -329,7 +329,7 @@ private struct QueueRowView: View {
         HStack(spacing: 12) {
             if selecting {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
+                    .font(AppFont.text(.title3))
                     .foregroundStyle(selected ? .white : .white.opacity(0.4))
                     .frame(width: 24)
                     .accessibilityHidden(true)
@@ -341,19 +341,19 @@ private struct QueueRowView: View {
             VStack(alignment: .leading, spacing: 2) {
                 ExplicitSongTitle(song: row.song, font: .body.weight(.semibold), color: .white.opacity(isCurrent ? 1 : 0.92))
                 Text(row.song.artist)
-                    .font(.subheadline)
+                    .font(AppFont.text(.subheadline))
                     .foregroundStyle(.white.opacity(0.55))
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
             if isCurrent {
                 Image(systemName: "waveform")
-                    .font(.subheadline)
+                    .font(AppFont.text(.subheadline))
                     .foregroundStyle(.white)
                     .accessibilityLabel(L10n.nowPlaying)
             } else if !selecting && !locked && draggable {
                 Image(systemName: "line.3.horizontal")
-                    .font(.subheadline.weight(.semibold))
+                    .font(AppFont.text(.subheadline, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.38))
                     .frame(width: 24, height: 32)
                     .accessibilityHidden(true)
@@ -385,7 +385,7 @@ private struct QueueHeading<Trailing: View>: View {
     var body: some View {
         HStack {
             Text(title)
-                .font(.headline)
+                .font(AppFont.text(.headline))
                 .foregroundStyle(.white.opacity(0.75))
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
@@ -418,10 +418,10 @@ struct AutoplayHeading: View {
                 .frame(width: 18, height: 18)
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.autoplay)
-                    .font(.headline)
+                    .font(AppFont.text(.headline))
                     .foregroundStyle(.white)
                 Text(hasTracks ? L10n.autoplayQueueDescription : L10n.autoplayEmptyDescription)
-                    .font(.subheadline)
+                    .font(AppFont.text(.subheadline))
                     .foregroundStyle(.white.opacity(0.55))
             }
         }
@@ -463,7 +463,7 @@ private struct QueueSelectionBar: View {
         HStack(spacing: 10) {
             Button(action: onAddToPlaylist) {
                 Label(L10n.addToPlaylist, systemImage: AppSymbol.playlistAdd)
-                    .font(.subheadline.weight(.semibold))
+                    .font(AppFont.text(.subheadline, weight: .semibold))
                     .foregroundStyle(.white.opacity(hasSelection ? 1 : 0.35))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
@@ -475,7 +475,7 @@ private struct QueueSelectionBar: View {
 
             Button(action: onRemove) {
                 Label(L10n.remove, systemImage: "trash")
-                    .font(.subheadline.weight(.semibold))
+                    .font(AppFont.text(.subheadline, weight: .semibold))
                     .foregroundStyle(hasSelection ? Color.red.opacity(0.95) : .white.opacity(0.35))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
@@ -498,16 +498,16 @@ private struct QueueUndoBar: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "arrow.uturn.backward.circle.fill")
-                .font(.subheadline.weight(.semibold))
+                .font(AppFont.text(.subheadline, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.8))
                 .accessibilityHidden(true)
             Text(undo.message)
-                .font(.subheadline.weight(.medium))
+                .font(AppFont.text(.subheadline, weight: .medium))
                 .foregroundStyle(.white)
                 .lineLimit(1)
             Spacer(minLength: 8)
             Button("Undo", action: onUndo)
-                .font(.subheadline.weight(.bold))
+                .font(AppFont.text(.subheadline, weight: .bold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 5)
@@ -516,7 +516,7 @@ private struct QueueUndoBar: View {
                 .accessibilityIdentifier("queue.undo")
             Button(action: onDismiss) {
                 Image(systemName: AppSymbol.close)
-                    .font(.caption.weight(.bold))
+                    .font(AppFont.text(.caption, weight: .bold))
                     .foregroundStyle(.white.opacity(0.6))
                     .frame(width: 24, height: 24)
             }
@@ -610,7 +610,7 @@ private struct QueueSwipeRow<Content: View>: View {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .fill(tint.opacity(0.22))
                         Image(systemName: symbol)
-                            .font(.system(size: 19, weight: .semibold))
+                            .font(AppFont.sized(19, weight: .semibold))
                             .foregroundStyle(tint)
                             .scaleEffect(armed ? 1.12 : 1.0)
                             .padding(isLeadingSwipe ? .leading : .trailing, 18)

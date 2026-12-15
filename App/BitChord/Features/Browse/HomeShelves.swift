@@ -230,7 +230,7 @@ struct RecentShelf: View {
             settings.homeRecentsViewType = isList ? .grid : .list
         } label: {
             Image(systemName: isList ? AppSymbol.gridView : AppSymbol.listView)
-                .font(.system(size: 17, weight: .medium))
+                .font(AppFont.sized(17, weight: .medium))
                 .foregroundStyle(.secondary)
                 .frame(width: 32, height: 32)
                 .contentShape(Circle())
@@ -291,7 +291,7 @@ private struct RecentTrackRow: View {
                     onMenu(item)
                 } label: {
                     Image(systemName: AppSymbol.more)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(AppFont.sized(16, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .frame(width: 36, height: 36)
                         .contentShape(Circle())

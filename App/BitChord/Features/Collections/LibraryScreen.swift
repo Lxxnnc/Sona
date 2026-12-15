@@ -265,7 +265,7 @@ private struct LibraryOnDeviceList: View {
                         Group {
                             if let symbol = row.symbol {
                                 Image(systemName: symbol)
-                                    .font(.system(size: 17, weight: .semibold))
+                                    .font(AppFont.sized(17, weight: .semibold))
                             } else {
                                 CacheStorageMark().frame(width: 20, height: 16)
                             }
@@ -274,11 +274,11 @@ private struct LibraryOnDeviceList: View {
                         .frame(width: 26)
                         .accessibilityHidden(true)
                         Text(row.title)
-                            .font(.body.weight(.medium))
+                            .font(AppFont.text(.body, weight: .medium))
                             .foregroundStyle(.primary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(AppFont.sized(13, weight: .semibold))
                             .foregroundStyle(.tertiary)
                     }
                     .padding(.horizontal, CollectionsMetrics.gutter)

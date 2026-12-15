@@ -13,7 +13,7 @@ struct EffectsSheet: View {
                         HStack(spacing: 8) {
                             ForEach(EffectsRuntime.presets) { preset in
                                 Button(preset.name) { fx.apply(preset) }
-                                    .font(.subheadline.weight(.semibold))
+                                    .font(AppFont.text(.subheadline, weight: .semibold))
                                     .padding(.horizontal, 14).padding(.vertical, 8)
                                     .background(fx.isCurrent(preset) ? Color.white : Color.white.opacity(0.14), in: Capsule())
                                     .foregroundStyle(fx.isCurrent(preset) ? Color.black : Color.white)
@@ -34,7 +34,7 @@ struct EffectsSheet: View {
                 }
                 Section {
                     Text("Effects change the sound, so the audio pipeline shows it as altered. They apply to everything you play and last until you set them back to Off.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(AppFont.text(.footnote)).foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("Audio effects")
@@ -52,7 +52,7 @@ struct EffectsSheet: View {
                 Spacer()
                 Text(text).foregroundStyle(.secondary).monospacedDigit()
             }
-            .font(.subheadline)
+            .font(AppFont.text(.subheadline))
             Slider(value: value, in: range)
         }
     }

@@ -666,6 +666,9 @@ struct SheetDestination: View {
         case .sing:
             SingSheet()
                 .presentationDetents([.medium])
+        case .appFont:
+            FontSheet()
+                .presentationDetents([.large])
         case .effects:
             EffectsSheet()
                 .presentationDetents([.large])

@@ -383,7 +383,7 @@ struct DetailSecondaryPill: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: symbol)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(AppFont.sized(16, weight: .semibold))
                 Text(label).font(CollectionsType.title)
             }
             .foregroundStyle(.primary)
@@ -548,7 +548,7 @@ struct CollectionsSongRow: View {
                 onMore()
             } label: {
                 Image(systemName: AppSymbol.more)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(AppFont.sized(16, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .frame(width: 36, height: 44)
                     .contentShape(Rectangle())
@@ -627,7 +627,7 @@ struct CompactSongRow: View {
                 onMore()
             } label: {
                 Image(systemName: AppSymbol.more)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(AppFont.sized(16, weight: .semibold))
                     .foregroundStyle(palette.onBackgroundVariantColor)
                     .frame(width: 36, height: 36)
                     .contentShape(Circle())
@@ -694,7 +694,7 @@ struct SuggestedSongRow: View {
                 onAdd()
             } label: {
                 Image(systemName: AppSymbol.plus)
-                    .font(.system(size: 16, weight: .bold))
+                    .font(AppFont.sized(16, weight: .bold))
                     .foregroundStyle(palette.accentColor)
                     .frame(width: 36, height: 36)
                     .background(palette.accent.withAlpha(0.16).color, in: Circle())

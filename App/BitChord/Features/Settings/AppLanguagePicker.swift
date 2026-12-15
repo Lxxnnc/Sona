@@ -100,7 +100,7 @@ struct AppLanguagePicker: View {
                 } header: {
                     Text(L10n.appLanguageDescription)
                         .textCase(nil)
-                        .font(.footnote)
+                        .font(AppFont.text(.footnote))
                 }
             }
             .navigationTitle(L10n.appLanguage)

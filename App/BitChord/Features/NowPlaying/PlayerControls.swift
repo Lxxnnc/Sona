@@ -190,13 +190,13 @@ struct PlayerQualityBadgeView: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: badge.playerSymbol)
-                .font(.caption2.weight(.semibold))
+                .font(AppFont.text(.caption2, weight: .semibold))
                 .foregroundStyle(.white.opacity(badge.shimmers ? 0.7 : 0.45))
             if badge.shimmers {
                 PlayerShimmerText(text: badge.playerLabel, font: .caption.weight(.semibold))
             } else {
                 Text(badge.playerLabel)
-                    .font(.caption.weight(.medium))
+                    .font(AppFont.text(.caption, weight: .medium))
                     .foregroundStyle(.white.opacity(0.45))
             }
         }
@@ -350,7 +350,7 @@ struct PlayerVolumeRow: View {
             Image(systemName: "speaker.wave.3.fill")
                 .frame(width: 18)
         }
-        .font(.footnote)
+        .font(AppFont.text(.footnote))
         .foregroundStyle(.white.opacity(0.55))
         .accessibilityElement(children: .contain)
     }
@@ -548,7 +548,7 @@ struct PlayerCircleGlyph: View {
     var body: some View {
         let shape = Circle()
         Image(systemName: symbol)
-            .font(.system(size: 16, weight: .semibold))
+            .font(AppFont.sized(16, weight: .semibold))
             .contentTransition(.symbolEffect(.replace))
             .foregroundStyle(.white)
             .frame(width: 34, height: 34)
@@ -709,7 +709,7 @@ private struct BottomGlyph: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 21, weight: .medium))
+                .font(AppFont.sized(21, weight: .medium))
                 .foregroundStyle(.white.opacity(highlighted ? 1 : 0.78))
                 .frame(width: 44, height: 44)
                 .background {
@@ -787,10 +787,10 @@ private struct PillSegment: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: symbol)
-                    .font(.system(size: 19, weight: .medium))
+                    .font(AppFont.sized(19, weight: .medium))
                     .contentTransition(.symbolEffect(.replace))
                 if let trailing {
-                    Text(trailing).font(.footnote.weight(.bold))
+                    Text(trailing).font(AppFont.text(.footnote, weight: .bold))
                 }
             }
             .foregroundStyle(.white.opacity(highlighted ? 1 : 0.75))
@@ -844,7 +844,7 @@ struct PlayerOutputCaption: View {
                     PlayerShimmerText(text: outputName, font: .caption2.weight(.semibold))
                 } else {
                     Text(party.inParty ? party.jamName : outputName)
-                        .font(.caption2)
+                        .font(AppFont.text(.caption2))
                         .foregroundStyle(.white.opacity(0.55))
                 }
             }

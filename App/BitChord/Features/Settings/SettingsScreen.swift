@@ -392,7 +392,7 @@ struct SettingsScreen: View {
                 HStack(spacing: SettingsMetrics.iconGap) {
                     SettingsIcon(symbol: "circle.lefthalf.filled")
                     Text(L10n.theme)
-                        .font(.body)
+                        .font(AppFont.text(.body))
                         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 }
                 PillSegmentedControl(
@@ -473,6 +473,11 @@ struct SettingsScreen: View {
             SettingsRow(symbol: "globe", title: L10n.lyricsSources,
                         subtitle: names.isEmpty ? L10n.noLyricsSourcesEnabled : names.joined(separator: ", ")) {
                 router.present(.lyricsSources)
+            }
+        case .appFont:
+            SettingsRow(symbol: "textformat", title: "Font",
+                        subtitle: AppFont.savedChoice == .imported ? (AppFont.savedFamily ?? "My font") : AppFont.savedChoice.title) {
+                router.present(.appFont)
             }
         case .effects:
             SettingsRow(symbol: "waveform.path", title: "Audio effects",
@@ -894,7 +899,7 @@ enum SettingsDebugLaunch {
 private struct SettingsColophon: View {
     var body: some View {
         Text(Self.text)
-            .font(.caption2)
+            .font(AppFont.text(.caption2))
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)

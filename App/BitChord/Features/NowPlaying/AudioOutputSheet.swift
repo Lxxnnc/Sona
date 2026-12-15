@@ -22,7 +22,7 @@ struct AudioOutputSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L10n.audioOutput)
-                .font(.title3.weight(.bold))
+                .font(AppFont.text(.title3, weight: .bold))
                 .foregroundStyle(.white)
                 .padding(.leading, 4)
                 .padding(.bottom, 14)
@@ -88,7 +88,7 @@ private struct OutputRow: View {
     var body: some View {
         HStack(spacing: 13) {
             Image(systemName: PlayerOutputLabel.symbol(for: device.kind))
-                .font(.system(size: 18, weight: .medium))
+                .font(AppFont.sized(18, weight: .medium))
                 .foregroundStyle(.white.opacity(device.isActive ? 1 : 0.72))
                 .frame(width: 40, height: 40)
                 .background(Circle().fill(Color.white.opacity(device.isActive ? 0.16 : 0.08)))
@@ -99,14 +99,14 @@ private struct OutputRow: View {
                     .lineLimit(1)
                 if device.isActive {
                     Text(L10n.audioOutputPlaying)
-                        .font(.footnote)
+                        .font(AppFont.text(.footnote))
                         .foregroundStyle(.white.opacity(0.55))
                 }
             }
             Spacer(minLength: 0)
             if device.isActive {
                 Image(systemName: AppSymbol.check)
-                    .font(.body.weight(.semibold))
+                    .font(AppFont.text(.body, weight: .semibold))
                     .foregroundStyle(.white)
             }
         }
@@ -126,22 +126,22 @@ private struct AirPlayPickerRow: View {
     var body: some View {
         HStack(spacing: 13) {
             Image(systemName: "airplayaudio")
-                .font(.system(size: 18, weight: .medium))
+                .font(AppFont.sized(18, weight: .medium))
                 .foregroundStyle(.white.opacity(0.72))
                 .frame(width: 40, height: 40)
                 .background(Circle().fill(Color.white.opacity(0.08)))
             VStack(alignment: .leading, spacing: 2) {
                 Text("AirPlay")
-                    .font(.body)
+                    .font(AppFont.text(.body))
                     .foregroundStyle(.white.opacity(0.88))
                 Text("AirPods, AirPlay and Bluetooth speakers")
-                    .font(.footnote)
+                    .font(AppFont.text(.footnote))
                     .foregroundStyle(.white.opacity(0.55))
             }
             .lineLimit(1)
             Spacer(minLength: 0)
             Image(systemName: AppSymbol.chevronRight)
-                .font(.footnote.weight(.semibold))
+                .font(AppFont.text(.footnote, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.35))
                 .flipsForRightToLeftLayoutDirection(true)
         }
@@ -184,22 +184,22 @@ private struct PipelineRow: View {
         }) {
             HStack(spacing: 13) {
                 Image(systemName: "waveform")
-                    .font(.system(size: 17, weight: .medium))
+                    .font(AppFont.sized(17, weight: .medium))
                     .foregroundStyle(.white.opacity(0.72))
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(Color.white.opacity(0.08)))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.audioPipeline)
-                        .font(.body)
+                        .font(AppFont.text(.body))
                         .foregroundStyle(.white.opacity(0.88))
                     Text(summary)
-                        .font(.footnote)
+                        .font(AppFont.text(.footnote))
                         .foregroundStyle(.white.opacity(0.55))
                 }
                 .lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: AppSymbol.chevronRight)
-                    .font(.footnote.weight(.semibold))
+                    .font(AppFont.text(.footnote, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.35))
                     .flipsForRightToLeftLayoutDirection(true)
             }
@@ -220,7 +220,7 @@ private struct SystemVolumeRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: volumeLevel <= 0.005 ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                .font(.body)
+                .font(AppFont.text(.body))
                 .foregroundStyle(.white.opacity(0.65))
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 22)

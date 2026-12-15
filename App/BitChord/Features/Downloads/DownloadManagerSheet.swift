@@ -141,7 +141,7 @@ struct DownloadManagerList: View {
             VStack(alignment: .leading, spacing: 2) {
                 if showsTitleHeader {
                     Text(L10n.downloads)
-                        .font(.title3.bold())
+                        .font(AppFont.text(.title3, weight: .bold))
                         .accessibilityAddTraits(.isHeader)
                 }
                 Text(DownloadManagerSummary.text(for: state))
@@ -190,7 +190,7 @@ struct DownloadManagerList: View {
     ) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(AppFont.text(.subheadline, weight: .semibold))
                 .foregroundStyle(tint)
                 .padding(.vertical, 4)
                 .contentShape(Rectangle())
@@ -259,7 +259,7 @@ struct DownloadManagerRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 ExplicitSongTitle(song: item.song, font: .callout.weight(.semibold))
                 Text(credit)
-                    .font(.subheadline)
+                    .font(AppFont.text(.subheadline))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 progress
@@ -288,7 +288,7 @@ struct DownloadManagerRow: View {
     @ViewBuilder
     private var progress: some View {
         let status = Text(DownloadManagerSummary.status(of: item.progress, waitingForWiFi: waitingForWiFi))
-            .font(.caption.weight(.medium))
+            .font(AppFont.text(.caption, weight: .medium))
             .lineLimit(3)
             .fixedSize(horizontal: false, vertical: true)
         switch item.progress {
@@ -336,7 +336,7 @@ struct DownloadManagerRow: View {
             }
         } else {
             Image(systemName: "play.fill")
-                .font(.system(size: 12, weight: .semibold))
+                .font(AppFont.sized(12, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .frame(width: 28, height: 28)
                 .background(.fill.tertiary, in: Circle())
@@ -346,7 +346,7 @@ struct DownloadManagerRow: View {
     private func rowButton(symbol: String, label: String, identifier: String, perform: @escaping () -> Void) -> some View {
         Button(action: perform) {
             Image(systemName: symbol)
-                .font(.system(size: 14, weight: .semibold))
+                .font(AppFont.sized(14, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .frame(width: 30, height: 30)
                 .background(.fill.tertiary, in: Circle())

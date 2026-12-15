@@ -80,10 +80,10 @@ struct SingSlider: View {
         // A small lift as it opens and a settle as it closes.
         let pop = 1 + 0.12 * sin(p * .pi)
         return ZStack {
-            Image(systemName: "mic.fill").font(.system(size: 14, weight: .medium))
-            Image(systemName: "sparkle").font(.system(size: 6, weight: .bold)).offset(x: -8, y: -7)
+            Image(systemName: "mic.fill").font(AppFont.sized(14, weight: .medium))
+            Image(systemName: "sparkle").font(AppFont.sized(6, weight: .bold)).offset(x: -8, y: -7)
                 .opacity(1 - 0.5 * p)
-            Image(systemName: "sparkle").font(.system(size: 5, weight: .bold)).offset(x: 7, y: 8)
+            Image(systemName: "sparkle").font(AppFont.sized(5, weight: .bold)).offset(x: 7, y: 8)
                 .opacity(1 - 0.5 * p)
         }
         .scaleEffect(pop * (glowing ? 1.18 : 1))

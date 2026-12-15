@@ -11,6 +11,7 @@ struct BitChordApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .fontDesign(AppFont.design)
         }
     }
 }

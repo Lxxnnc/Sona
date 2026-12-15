@@ -211,7 +211,7 @@ private struct SheetTopBar<Title: View>: View {
         HStack(spacing: 4) {
             Button(action: onLeading) {
                 Image(systemName: leadingSymbol)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(AppFont.sized(17, weight: .semibold))
                     .foregroundStyle(Color.primary)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
@@ -225,7 +225,7 @@ private struct SheetTopBar<Title: View>: View {
 
             Button(action: onConfirm) {
                 Image(systemName: "checkmark")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(AppFont.sized(17, weight: .semibold))
                     .foregroundStyle(confirmEnabled ? Color.primary : Color.primary.opacity(0.28))
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
@@ -274,7 +274,7 @@ private struct PlaylistSearchField: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: AppSymbol.search)
-                .font(.system(size: 15, weight: .medium))
+                .font(AppFont.sized(15, weight: .medium))
                 .foregroundStyle(.secondary)
             TextField(L10n.findAPlaylist, text: $text)
                 .font(CollectionsType.body)
@@ -328,7 +328,7 @@ private struct PlaylistRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22, weight: .regular))
+                    .font(AppFont.sized(22, weight: .regular))
                     .foregroundStyle(selected ? Color.primary : Color.secondary)
             }
             .padding(.horizontal, 22)
@@ -593,7 +593,7 @@ private struct PrivacyPill: View {
             action()
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
+                Image(systemName: symbol).font(AppFont.sized(13, weight: .semibold))
                 Text(L10n.tr("playlist_privacy_\(option.rawValue.lowercased())")).font(CollectionsType.title)
             }
             .foregroundStyle(selected ? AppTheme.onAccent : Color.secondary)

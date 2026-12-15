@@ -924,7 +924,7 @@ struct SleepTimerPicker: View {
                 onBack()
             } label: {
                 Text(L10n.startSleepTimer)
-                    .font(.headline)
+                    .font(AppFont.text(.headline))
                     .frame(maxWidth: .infinity, minHeight: 46)
                     .foregroundStyle(Color(uiColor: .systemBackground))
                     .background(accent, in: Capsule())
@@ -978,7 +978,7 @@ struct SleepTimerPicker: View {
                 Spacer()
                 if selected {
                     Image(systemName: AppSymbol.check)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(AppFont.sized(17, weight: .semibold))
                         .foregroundStyle(accent)
                         .accessibilityLabel(L10n.running)
                 }

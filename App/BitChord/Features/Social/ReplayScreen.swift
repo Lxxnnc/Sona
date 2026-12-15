@@ -130,7 +130,7 @@ struct ReplayPage: View {
             // Android: `summary?.localizedLabel ?: period.localizedChip` — the chip's words until
             // the first read lands.
             Text(model.summary == nil ? ReplayText.chip(model.period) : periodLabel)
-                .font(.headline.weight(.regular))
+                .font(AppFont.text(.headline, weight: .regular))
                 .foregroundStyle(ink.opacity(0.6))
                 .accessibilityIdentifier("replay.periodLabel")
             ReplayPeriodPicker(selected: model.period, ink: ink, dark: dark) { period in
@@ -205,7 +205,7 @@ struct ReplayPage: View {
             chart(id: "genres", title: L10n.topGenres, rows: replayGenreRows(for: summary, limit: replayChartLength)) { _ in }
         } else if genresAvailable {
             Text(L10n.genresPending)
-                .font(.subheadline)
+                .font(AppFont.text(.subheadline))
                 .foregroundStyle(ink.opacity(0.6))
                 .padding(.horizontal, ReplayMetrics.gutter)
         }
@@ -221,7 +221,7 @@ struct ReplayPage: View {
     private func chart(id: String, title: String, rows: [ReplayRow], circular: Bool = false, onTap: @escaping (Int) -> Void) -> some View {
         if !rows.isEmpty {
             Text(title)
-                .font(.title.weight(.heavy))
+                .font(AppFont.text(.title, weight: .heavy))
                 .foregroundStyle(ink)
                 .padding(.horizontal, ReplayMetrics.gutter)
                 .padding(.top, 8)
@@ -303,7 +303,7 @@ struct ReplayPeriodPicker: View {
                     onSelect(period)
                 } label: {
                     Text(ReplayText.chip(period))
-                        .font(.footnote.weight(.bold))
+                        .font(AppFont.text(.footnote, weight: .bold))
                         .foregroundStyle(active ? (dark ? Color.black : Color.white) : ink.opacity(0.75))
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
@@ -331,13 +331,13 @@ struct ReplayActionRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(AppFont.sized(16, weight: .semibold))
                     .frame(width: 18)
                 Text(title)
-                    .font(.headline)
+                    .font(AppFont.text(.headline))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: AppSymbol.chevronRight)
-                    .font(.footnote.weight(.semibold))
+                    .font(AppFont.text(.footnote, weight: .semibold))
                     .foregroundStyle(ink.opacity(0.5))
                     .flipsForRightToLeftLayoutDirection(true)
             }
@@ -367,11 +367,11 @@ struct ReplayChartRow: View {
                 cover
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title)
-                        .font(.body.weight(.semibold))
+                        .font(AppFont.text(.body, weight: .semibold))
                         .foregroundStyle(ink)
                         .lineLimit(1)
                     Text([row.subtitle, ReplayText.listening(row.ms)].compactMap { $0 }.joined(separator: " · "))
-                        .font(.subheadline)
+                        .font(AppFont.text(.subheadline))
                         .foregroundStyle(ink.opacity(0.55))
                         .lineLimit(1)
                 }
@@ -412,7 +412,7 @@ private struct ReplayHabits: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L10n.listeningShape)
-                .font(.title.weight(.heavy))
+                .font(AppFont.text(.title, weight: .heavy))
                 .foregroundStyle(ink)
                 .padding(.top, 8)
                 .padding(.bottom, 14)
@@ -436,10 +436,10 @@ private struct ReplayHabits: View {
     private func tile(_ label: String, _ value: Int) -> some View {
         VStack(spacing: 2) {
             Text("\(value)")
-                .font(.title.weight(.heavy))
+                .font(AppFont.text(.title, weight: .heavy))
                 .foregroundStyle(ink)
             Text(label)
-                .font(.caption2)
+                .font(AppFont.text(.caption2))
                 .tracking(1)
                 .foregroundStyle(ink.opacity(0.55))
         }
@@ -451,7 +451,7 @@ private struct ReplayHabits: View {
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .font(.subheadline)
+            .font(AppFont.text(.subheadline))
             .foregroundStyle(ink.opacity(0.6))
     }
 }
@@ -464,14 +464,14 @@ private struct ReplayEmptyState: View {
     var body: some View {
         VStack(spacing: 0) {
             Image(systemName: AppSymbol.clock)
-                .font(.system(size: 44))
+                .font(AppFont.sized(44))
                 .foregroundStyle(ink.opacity(0.4))
             Text(L10n.notEnoughListening)
-                .font(.title3.weight(.semibold))
+                .font(AppFont.text(.title3, weight: .semibold))
                 .foregroundStyle(ink)
                 .padding(.top, 16)
             Text(period == .thisMonth ? L10n.notEnoughThisMonth : L10n.replayEmptyDescription)
-                .font(.subheadline)
+                .font(AppFont.text(.subheadline))
                 .foregroundStyle(ink.opacity(0.6))
                 .padding(.top, 8)
         }

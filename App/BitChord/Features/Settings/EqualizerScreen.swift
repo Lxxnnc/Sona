@@ -285,7 +285,7 @@ private struct BandSliders: View {
                 let value = index < bands.count ? bands[index] : 0
                 VStack(spacing: 8) {
                     Text(EqualizerMath.formatGain(value))
-                        .font(.caption2.weight(.semibold))
+                        .font(AppFont.text(.caption2, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(abs(value) < 0.05 ? Color.secondary : Color.accentColor)
                         .lineLimit(1)
@@ -296,7 +296,7 @@ private struct BandSliders: View {
                         bands = next
                     }
                     Text(EqualizerMath.formatFrequency(hz))
-                        .font(.caption2.weight(.semibold))
+                        .font(AppFont.text(.caption2, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }

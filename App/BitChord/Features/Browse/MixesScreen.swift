@@ -447,7 +447,7 @@ private struct StationTile: View {
                         WaveMark(height: logoHeight, tint: .white)
                         Spacer(minLength: 0)
                         Text(item.title)
-                            .font(.caption.weight(.semibold))
+                            .font(AppFont.text(.caption, weight: .semibold))
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
                             .lineLimit(1)

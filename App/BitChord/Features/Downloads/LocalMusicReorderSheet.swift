@@ -50,18 +50,18 @@ struct LocalMusicReorderSheet: View {
 
         return HStack(spacing: 14) {
             Image(systemName: symbol)
-                .font(.system(size: 18, weight: .semibold))
+                .font(AppFont.sized(18, weight: .semibold))
                 .foregroundStyle(colorScheme == .dark ? Color.white.opacity(0.85) : Color.primary.opacity(0.8))
                 .frame(width: 44, height: 44)
                 .liquidGlassSurface(in: RoundedRectangle(cornerRadius: AppTheme.artCorner, style: .continuous), interactive: false)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.title3.bold())
+                    .font(AppFont.text(.title3, weight: .bold))
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
                 Text(subtitle)
-                    .font(.subheadline)
+                    .font(AppFont.text(.subheadline))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -72,7 +72,7 @@ struct LocalMusicReorderSheet: View {
                 dismiss()
             } label: {
                 Text(L10n.done)
-                    .font(.subheadline.weight(.semibold))
+                    .font(AppFont.text(.subheadline, weight: .semibold))
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 7)
