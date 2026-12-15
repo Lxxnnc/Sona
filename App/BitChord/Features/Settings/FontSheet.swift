@@ -40,7 +40,7 @@ struct FontSheet: View {
             .navigationTitle("Font")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.font, .trueTypeFont, .opentypeFont]) { result in
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.font]) { result in
                 guard case .success(let url) = result else { return }
                 if let name = AppFont.importFont(from: url) {
                     family = name
