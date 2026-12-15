@@ -141,6 +141,10 @@ final class CollectionsDemoService: CollectionsService, PlaylistEditing {
         await live.albumCanvas(album, artist: artist, spotifyFirst: spotifyFirst)
     }
 
+    func songCanvas(_ song: Song, spotifyFirst: Bool) async -> CanvasArtwork? {
+        await live.songCanvas(song, spotifyFirst: spotifyFirst)
+    }
+
     func downloadState(_ videoId: String) -> DownloadState? { live.downloadState(videoId) }
     func isDownloaded(_ videoId: String) -> Bool { live.isDownloaded(videoId) }
     func cancelDownload(_ videoId: String) { live.cancelDownload(videoId) }

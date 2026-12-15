@@ -71,6 +71,9 @@ protocol CollectionsService: AnyObject {
     /// The looping clip a label publishes for a release, for an album page's header; nil — the usual
     /// answer — leaves the still sleeve (DetailScreen.kt's `CanvasRepository.canvasForAlbum`).
     func albumCanvas(_ album: String, artist: String, spotifyFirst: Bool) async -> CanvasArtwork?
+    /// The clip the player would show for one of the album's own songs: the fallback for an album
+    /// whose title and artist no provider matched, though a track of it has a clip.
+    func songCanvas(_ song: Song, spotifyFirst: Bool) async -> CanvasArtwork?
 
     // Downloads (the song menu's Download row, the release menu's "Download all").
     func downloadState(_ videoId: String) -> DownloadState?
@@ -217,6 +220,10 @@ final class LiveCollectionsService: CollectionsService {
         await canvas().canvasForAlbum(album, artist: artist, spotifyFirst: spotifyFirst)
     }
 
+    func songCanvas(_ song: Song, spotifyFirst: Bool) async -> CanvasArtwork? {
+        await canvas().canvasFor(song, spotifyFirst: spotifyFirst)
+    }
+
     func replayCards() async -> (cards: [ReplayHeroCard], memberSince: String?) {
         let stats = replayStats()
         let labels = ReplayHeroCardLabels(minutesListened: L10n.minutesListened, topSong: L10n.topSong,
@@ -228,4 +235,9 @@ final class LiveCollectionsService: CollectionsService {
             return (cards, stats.months().first?.memberSince)
         }.value
     }
+}
+
+extension CollectionsService {
+    /// Conformers that have no song lookup (a test double) find no clip this way.
+    func songCanvas(_ song: Song, spotifyFirst: Bool) async -> CanvasArtwork? { nil }
 }

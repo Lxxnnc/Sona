@@ -82,7 +82,8 @@ struct AlbumPlaylistScreen: View {
             await Task { await store.openPage(browseId, seed: seed, type: type) }.value
         }
         .task(id: CanvasQuery(type: page.type, title: page.title, credit: credit(of: page), enabled: canvasAllowed,
-                              spotifyFirst: settings.prioritizeSpotifyCanvas, spotifyDisabled: settings.disableSpotifyCanvas)) {
+                              spotifyFirst: settings.prioritizeSpotifyCanvas, spotifyDisabled: settings.disableSpotifyCanvas,
+                              tracksLoaded: page.songs.value?.isEmpty == false)) {
             await loadCanvas(page: page)
         }
         .accessibilityElement(children: .contain)
@@ -94,6 +95,7 @@ struct AlbumPlaylistScreen: View {
     @ViewBuilder
     private func content(page: DetailPage, palette: ArtworkPalette, size: CGSize, topInset: CGFloat, bottomInset: CGFloat) -> some View {
         let sleeveSize = framedSleeveSize(for: size)
+        let artHeight = detailArtHeight(size: size, isArtist: false)
         let tracks = trackList.value(for: DetailTrackList.Input(songs: page.songs.value ?? [], suggested: page.suggestedSongs,
                                                                 sort: settings.detailSongSort(for: browseId), query: query),
                                      DetailTrackList.init)
@@ -108,7 +110,7 @@ struct AlbumPlaylistScreen: View {
                 // and a lazy stack drops it once it is out of sight — which put the bar's title
                 // back to hidden just as the header's own title had gone under it.
                 VStack(spacing: 0) {
-                    header(page: page, palette: palette, sleeveSize: sleeveSize, topInset: topInset, songs: tracks.sorted, playtime: tracks.playtime)
+                    header(page: page, palette: palette, sleeveSize: sleeveSize, artHeight: artHeight, topInset: topInset, songs: tracks.sorted, playtime: tracks.playtime)
                         .id("header")
                         .zIndex(1)
                     if searching {
@@ -185,7 +187,10 @@ struct AlbumPlaylistScreen: View {
         return max(140, min(widthCap, min(heightCap, 380)))
     }
 
-    private func header(page: DetailPage, palette: ArtworkPalette, sleeveSize: CGFloat, topInset: CGFloat, songs: [Song], playtime: String?) -> some View {
+    private func header(page: DetailPage, palette: ArtworkPalette, sleeveSize: CGFloat, artHeight: CGFloat, topInset: CGFloat, songs: [Song], playtime: String?) -> some View {
+        // An album's cover fills the top of the page and fades into it (the "Full-screen cover art"
+        // setting); a playlist's collage, or the setting off, keeps the framed sleeve.
+        let fullBleed = settings.fullBleedArtwork && page.type == .album
         let lines = DetailText.headerLines(subtitle: page.subtitle, type: page.type, trackCount: songs.count,
                                            playtime: playtime)
         // A browse card's subtitle sometimes omits the artist; the tracks know who it is.
@@ -193,24 +198,29 @@ struct AlbumPlaylistScreen: View {
         let artist = songs.first
         let sleeveShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         return VStack(spacing: 0) {
-            Color.clear
-                .frame(width: sleeveSize, height: sleeveSize)
-                .overlay {
-                    ArtworkImage(page.thumbnailUrl, pixels: ArtworkSize.header, cornerRadius: 0)
-                        .scaledToFill()
-                        .frame(width: sleeveSize, height: sleeveSize)
-                }
-                .overlay {
-                    if let canvas {
-                        PlayerCanvasView(canvas: canvas, isPlaying: true)
-                            .accessibilityIdentifier("detail.canvas")
+            if fullBleed {
+                // The art and its clip are drawn behind, full width; this only holds the room.
+                Color.clear.frame(height: max(artHeight - 90, 140))
+            } else {
+                Color.clear
+                    .frame(width: sleeveSize, height: sleeveSize)
+                    .overlay {
+                        ArtworkImage(page.thumbnailUrl, pixels: ArtworkSize.header, cornerRadius: 0)
+                            .scaledToFill()
+                            .frame(width: sleeveSize, height: sleeveSize)
                     }
-                }
-                .background(palette.elevatedColor)
-                .clipShape(sleeveShape)
-                .overlay(sleeveShape.strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.65))
-                .shadow(color: .black.opacity(0.38), radius: 18, y: 10)
-                .padding(.top, topInset + 56)
+                    .overlay {
+                        if let canvas {
+                            PlayerCanvasView(canvas: canvas, isPlaying: true)
+                                .accessibilityIdentifier("detail.canvas")
+                        }
+                    }
+                    .background(palette.elevatedColor)
+                    .clipShape(sleeveShape)
+                    .overlay(sleeveShape.strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.65))
+                    .shadow(color: .black.opacity(0.38), radius: 18, y: 10)
+                    .padding(.top, topInset + 56)
+            }
 
             VStack(spacing: 0) {
                 Text(page.title)
@@ -242,13 +252,20 @@ struct AlbumPlaylistScreen: View {
             .padding(.bottom, 18)
         }
         .frame(maxWidth: .infinity)
+        .background(alignment: .top) {
+            if fullBleed {
+                DetailArtworkHeaderBackground(artwork: page.thumbnailUrl, palette: palette, artHeight: artHeight,
+                                              reduceBlur: settings.reduceDynamicBlur, canvas: canvas)
+            }
+        }
         // Hysteresis prevents rapid toggling at the scroll threshold (e.g. during search scroll).
         .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named("detail")).minY }) { minY in
             guard sleeveSize > 0 else { return }
             let scrolledOffset = -minY
-            if !bar.scrolled, scrolledOffset > sleeveSize + 28 {
+            let limit = fullBleed ? artHeight - 70 : sleeveSize
+            if !bar.scrolled, scrolledOffset > limit + 28 {
                 bar.scrolled = true
-            } else if bar.scrolled, scrolledOffset < sleeveSize + 10 {
+            } else if bar.scrolled, scrolledOffset < limit + 10 {
                 bar.scrolled = false
             }
         }
@@ -355,6 +372,8 @@ struct AlbumPlaylistScreen: View {
         let enabled: Bool
         let spotifyFirst: Bool
         let spotifyDisabled: Bool
+        /// Whether the tracks are in, for the lookup by song that follows a miss by album.
+        var tracksLoaded = false
     }
 
     /// The animated-canvas switch, with the player's Wi-Fi-only rule (Settings' "over cellular"
@@ -382,7 +401,16 @@ struct AlbumPlaylistScreen: View {
         let credit = credit(of: page)
         // Nothing to search by until the header or the tracks have said whose album this is.
         guard !page.title.isEmpty, !credit.isEmpty else { return }
-        let found = await store.service.albumCanvas(page.title, artist: credit, spotifyFirst: settings.prioritizeSpotifyCanvas)
+        var found = await store.service.albumCanvas(page.title, artist: credit, spotifyFirst: settings.prioritizeSpotifyCanvas)
+        // No provider matched the album by name, but the player finds clips by song: try the
+        // album's first tracks the same way.
+        if found == nil {
+            for song in (page.songs.value ?? []).prefix(3) {
+                guard !Task.isCancelled else { return }
+                found = await store.service.songCanvas(withAlbum(song, page: page), spotifyFirst: settings.prioritizeSpotifyCanvas)
+                if found != nil { break }
+            }
+        }
         guard !Task.isCancelled else { return }
         if let found { canvas = found }
     }
