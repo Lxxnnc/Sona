@@ -45,7 +45,7 @@ struct ArtistScreen: View {
 
     var body: some View {
         let page = page
-        ArtworkPaletteReader(artwork: page.thumbnailUrl) { palette in
+        ArtworkPaletteReader(artwork: custom.videoFrame(for: browseId) ?? page.thumbnailUrl) { palette in
             GeometryReader { proxy in
                 content(page: page, palette: palette, size: proxy.size)
             }
@@ -200,6 +200,11 @@ struct ArtistScreen: View {
                 .presentationDetents([.height(380), .large])
                 .presentationBackgroundInteraction(.enabled(upThrough: .height(380)))
         }
+        .task(id: custom.videoURL(for: browseId)) {
+            if custom.videoURL(for: browseId) != nil, custom.videoFrame(for: browseId) == nil {
+                await custom.makeFrame(for: browseId)
+            }
+        }
         .photosPicker(isPresented: $pickingVideo, selection: $videoItem, matching: .videos)
         .photosPicker(isPresented: $pickingLogo, selection: $logoItem, matching: .images)
         .onChange(of: videoItem) { _, item in
@@ -207,7 +212,7 @@ struct ArtistScreen: View {
             videoItem = nil
             Task {
                 if let movie = try? await item.loadTransferable(type: PickedMovie.self) {
-                    try? custom.setVideo(from: movie.url, for: browseId)
+                    try? await custom.setVideo(from: movie.url, for: browseId)
                     try? FileManager.default.removeItem(at: movie.url)
                 }
             }

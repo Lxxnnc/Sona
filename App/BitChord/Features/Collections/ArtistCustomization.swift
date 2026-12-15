@@ -56,11 +56,45 @@ final class ArtistCustomization {
     }
 
     /// Copies the picked clip in. Any container the phone records (MOV, MP4) plays from this file.
-    func setVideo(from source: URL, for artistID: String) throws {
+    func setVideo(from source: URL, for artistID: String) async throws {
         let destination = videoFile(artistID)
         try? FileManager.default.removeItem(at: destination)
         try FileManager.default.copyItem(at: source, to: destination)
+        removeFrames(for: artistID)
+        await makeFrame(for: artistID)
         revision += 1
+    }
+
+    /// A frame of the clip, so the page's colours can be taken from it instead of the photo.
+    /// Also fills in for a clip picked before frames were kept.
+    func makeFrame(for artistID: String) async {
+        let destination = videoFile(artistID)
+        guard FileManager.default.fileExists(atPath: destination.path) else { return }
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: destination))
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 600, height: 600)
+        let seconds = 0.5
+        if let (image, _) = try? await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 600)),
+           let jpeg = UIImage(cgImage: image).jpegData(compressionQuality: 0.8) {
+            // A new name each time, so the palette cache never hands back the last clip's colours.
+            let frame = folder.appendingPathComponent("\(stem(artistID))-frame-\(UUID().uuidString).jpg")
+            try? jpeg.write(to: frame, options: .atomic)
+            revision += 1
+        }
+    }
+
+    /// A still from the picked clip, as a file address the artwork palette can read.
+    func videoFrame(for artistID: String) -> String? {
+        _ = revision
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return files.first { $0.lastPathComponent.hasPrefix(stem(artistID) + "-frame-") }?.absoluteString
+    }
+
+    private func removeFrames(for artistID: String) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.lastPathComponent.hasPrefix(stem(artistID) + "-frame-") {
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 
     /// Stores the image as a PNG, which keeps its transparency.
@@ -72,6 +106,7 @@ final class ArtistCustomization {
 
     func removeVideo(for artistID: String) {
         try? FileManager.default.removeItem(at: videoFile(artistID))
+        removeFrames(for: artistID)
         revision += 1
     }
 
