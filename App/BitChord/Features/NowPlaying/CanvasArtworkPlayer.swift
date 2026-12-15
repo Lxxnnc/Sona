@@ -61,7 +61,7 @@ final class PlayerCanvasModel {
     ///
     /// - Parameter allowed: the switch and the Wi-Fi-only rule (``CanvasPolicy``) together.
     func load(for song: Song?, allowed: Bool, spotifyFirst: Bool, spotifyDisabled: Bool = false, lookup: PlayerCanvasLookup) async {
-        guard let song, allowed, song.localUri == nil else {
+        guard let song, allowed, !CurrentTrackCanvas.isImportedFile(song) else {
             setCanvas(nil)
             identity = nil
             return

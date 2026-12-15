@@ -185,7 +185,7 @@ final class CurrentTrackCanvas {
         // With the full-screen cover on, a track skipped here still gets its cover.
         let canvasSkip: String? = !allowed
             ? "skipped: canvas off or Wi-Fi-only on a metered network"
-            : (song.localUri != nil ? "skipped: a local file" : nil)
+            : (Self.isImportedFile(song) ? "skipped: an imported file" : nil)
         if let canvasSkip { diagnostic.decision = canvasSkip }
         let canvasWanted = canvasSkip == nil
         guard canvasWanted || stillCover else { return }
@@ -432,6 +432,12 @@ final class CurrentTrackCanvas {
         return tallSkip(
             isPhone: UIDevice.current.userInterfaceIdiom == .phone,
             offers3x4: MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys.contains(MPNowPlayingInfoProperty3x4AnimatedArtwork))
+    }
+
+    /// A file brought in from the device has no catalogue identity to look a clip up by. A song
+    /// downloaded from YouTube keeps its video id, so it gets its animated cover like a streamed one.
+    nonisolated static func isImportedFile(_ song: Song) -> Bool {
+        song.localUri != nil && !YouTubeVideoIdShape.isValid(song.videoId)
     }
 
     private static func allowed(for app: AppModel?) -> Bool {
