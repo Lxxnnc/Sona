@@ -37,3 +37,13 @@ struct PlayerShaderBackdrop: UIViewRepresentable {
         view.color2 = color
     }
 }
+
+/// Shaders that draw the cover into their own scene (record label, planet, sphere...) take the cover
+/// card's place; the rest (beams, rain, ocean) keep the card on top. Imported shaders keep it.
+enum ShaderCoverPolicy {
+    private static let keepsCard: Set<String> = ["builtin:beams", "builtin:rain", "builtin:aqua"]
+
+    static func hidesCard(shaderID: String) -> Bool {
+        shaderID.hasPrefix("builtin:") && !keepsCard.contains(shaderID)
+    }
+}
