@@ -20,7 +20,6 @@ import Theming
 /// Swipe the artwork sideways to skip, down to close, up to open the queue.
 struct NowPlayingScreen: View {
     @Environment(PlayerController.self) private var player
-    @AppStorage("shaderPlayerID") private var shaderPlayerID = ""
     @Environment(AppRouter.self) private var router
     @Environment(AppModel.self) private var app
     @Environment(AppSettings.self) private var settings
@@ -288,6 +287,7 @@ struct NowPlayingScreen: View {
 
 /// One tall column that is the player, the lyrics and the queue in turn.
 private struct PortraitPlayer: View {
+    @AppStorage("shaderPlayerID") private var shaderPlayerID = ""
     let song: Song
     let model: NowPlayingModel
     let size: CGSize
