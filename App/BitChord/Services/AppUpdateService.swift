@@ -98,6 +98,9 @@ final class AppUpdateService {
 
     /// Checks once per cold launch and raises an auto-dismissing toast when a newer GitHub release is live.
     func checkOnLaunch() async {
+        // Sona is a fork: the release feed below is the original app's, so its updates are not Sona's.
+        // No automatic check, no toast. Settings → Updater still checks when asked.
+        guard UserDefaults.standard.bool(forKey: "autoCheckForUpdates") else { return }
         guard !checkedThisLaunch else { return }
         checkedThisLaunch = true
         do {
