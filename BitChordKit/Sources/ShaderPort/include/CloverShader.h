@@ -26,6 +26,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong, nullable) UIColor *color2;
 @property (nonatomic, copy, nullable) NSString *trackID;
 @property (nonatomic) BOOL playing;
+/// Fraction of full resolution the shader draws at, 0.35 to 1. The system scales it up. Default 0.6.
+@property (nonatomic) CGFloat renderScale;
 @property (nonatomic) double position;
 @property (nonatomic) double duration;
 /// Asked each frame for @[bass, mid, treble, beat], each 0 to 1. Nil draws silence.

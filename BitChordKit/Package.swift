@@ -96,7 +96,7 @@ let package = Package(
         // multiply is an out-of-line call and one track's analysis takes ten times longer.
         // Never -ffast-math: the analyzer is tuned against exact IEEE behaviour.
         // Clover's Metal shader renderer (GPL-3.0, ported from Lxxnnc/Clover) behind ObjC headers.
-        .target(name: "ShaderPort", linkerSettings: [.linkedFramework("Metal"), .linkedFramework("QuartzCore"), .linkedFramework("UIKit"), .linkedFramework("CoreText"), .linkedFramework("Accelerate")]),
+        .target(name: "ShaderPort", linkerSettings: [.linkedFramework("Metal"), .linkedFramework("QuartzCore"), .linkedFramework("UIKit"), .linkedFramework("CoreText"), .linkedFramework("Accelerate"), .linkedFramework("CoreMotion")]),
         .target(name: "AutomixAnalyzer", cxxSettings: [.unsafeFlags(["-O3"])]),
         // Shared test helpers (URLProtocol stubs, in-memory stores, fixture loading).
         // Only test targets depend on it; it never ships in the app.

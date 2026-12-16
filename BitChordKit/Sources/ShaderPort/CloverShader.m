@@ -5,6 +5,7 @@
 #import "SGPortRenderer.h"
 #import "SGShim.h"
 #import <QuartzCore/CAMetalLayer.h>
+#import <CoreMotion/CoreMotion.h>
 
 @implementation CloverShaders
 
@@ -85,6 +86,9 @@
     SGShaderPortFeed *_feed;
     float _bass, _mid, _treble, _beat;
     BOOL _feedDirty;
+    CMMotionManager *_motion;
+    float _tiltX, _tiltY;
+    NSArray<NSNumber *> *_lastSize;
 }
 
 + (Class)layerClass { return CAMetalLayer.class; }
@@ -101,11 +105,26 @@
         metal.opaque = NO;
         _feed = [SGShaderPortFeed new];
         _feedDirty = YES;
+        _renderScale = 0.6;
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(appStateChanged) name:UIApplicationDidBecomeActiveNotification object:nil];
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(appStateChanged) name:UIApplicationWillResignActiveNotification object:nil];
     }
     return self;
 }
 
-- (void)dealloc { [_link invalidate]; }
+- (void)dealloc {
+    [_link invalidate];
+    [_motion stopDeviceMotionUpdates];
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
+- (void)appStateChanged { [self updateLink]; }
+
+- (void)setPlaying:(BOOL)playing {
+    if (_playing == playing) return;
+    _playing = playing;
+    _link.preferredFramesPerSecond = playing ? 60 : 30;
+}
 
 - (void)setShaderIdentifier:(NSString *)identifier {
     if ([_shaderIdentifier isEqual:identifier]) return;
@@ -128,16 +147,33 @@
 }
 
 - (void)updateLink {
-    BOOL run = _renderer && self.window && !self.hidden;
+    BOOL run = _renderer && self.window && !self.hidden && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
     if (run && !_link) {
         _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick:)];
-        _link.preferredFramesPerSecond = 60;
+        _link.preferredFramesPerSecond = _playing ? 60 : 30;
+        [self startMotion];
         [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
         _start = 0; _last = 0;
     } else if (!run && _link) {
         [_link invalidate];
         _link = nil;
+        [_motion stopDeviceMotionUpdates];
     }
+}
+
+- (void)startMotion {
+    if (!_motion) _motion = [CMMotionManager new];
+    if (!_motion.deviceMotionAvailable || _motion.deviceMotionActive) return;
+    _motion.deviceMotionUpdateInterval = 1.0 / 30.0;
+    __weak CloverShaderView *weak = self;
+    [_motion startDeviceMotionUpdatesToQueue:NSOperationQueue.mainQueue withHandler:^(CMDeviceMotion *motion, NSError *error) {
+        CloverShaderView *view = weak;
+        if (!view || !motion) return;
+        float x = (float)motion.gravity.x * 2.0f;
+        float y = (float)(motion.gravity.z) * 2.0f;
+        view->_tiltX += (MAX(-1.f, MIN(1.f, x)) - view->_tiltX) * 0.18f;
+        view->_tiltY += (MAX(-1.f, MIN(1.f, y)) - view->_tiltY) * 0.18f;
+    }];
 }
 
 - (void)didMoveToWindow { [super didMoveToWindow]; [self updateLink]; }
@@ -153,9 +189,10 @@
 - (void)tick:(CADisplayLink *)link {
     CAMetalLayer *metal = (CAMetalLayer *)self.layer;
     CGFloat scale = self.window.screen.scale ?: UIScreen.mainScreen.scale;
-    CGSize pixels = CGSizeMake(MAX(1, floor(self.bounds.size.width * scale)), MAX(1, floor(self.bounds.size.height * scale)));
+    CGFloat rs = MAX(0.35, MIN(1.0, self.renderScale));
+    CGSize pixels = CGSizeMake(MAX(1, floor(self.bounds.size.width * scale * rs)), MAX(1, floor(self.bounds.size.height * scale * rs)));
     if (pixels.width < 2 || pixels.height < 2 || !_renderer) return;
-    if (!CGSizeEqualToSize(metal.drawableSize, pixels)) { metal.drawableSize = pixels; metal.contentsScale = scale; }
+    if (!CGSizeEqualToSize(metal.drawableSize, pixels)) { metal.drawableSize = pixels; }
     if (_feedDirty) { [_renderer takeFeed:_feed]; _feedDirty = NO; }
     CFTimeInterval now = link.timestamp;
     if (!_start) _start = now;
@@ -174,7 +211,7 @@
     if (!drawable) return;
     BOOL reduce = UIAccessibilityIsReduceMotionEnabled();
     SGPortFrame frame = {
-        .size = self.bounds.size, .scale = scale, .time = reduce ? 0 : (float)(now - _start), .delta = reduce ? 0 : delta,
+        .size = self.bounds.size, .scale = scale * rs, .tiltX = reduce ? 0 : _tiltX, .tiltY = reduce ? 0 : _tiltY, .time = reduce ? 0 : (float)(now - _start), .delta = reduce ? 0 : delta,
         .position = (float)_position, .duration = (float)_duration, .rate = 1,
         .playing = _playing, .reduceMotion = reduce, .focusLine = -1,
         .bass = _bass, .mid = _mid, .treble = _treble, .beat = _beat,
