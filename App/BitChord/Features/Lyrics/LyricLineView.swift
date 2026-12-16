@@ -327,10 +327,33 @@ final class LyricLineUIView: UIView, LyricClockListener {
         context.restoreGState()
     }
 
+    /// A steady glow around the whole line, in the line's colours (Settings → Lyrics style → Glow aura).
+    /// Drawn the same way as the bloom: a shadow cast from a copy far off to the side.
+    private func drawHalo(_ layout: LyricTextLayout, in context: CGContext) {
+        let halo = CGFloat(LyricsLook.values.halo ?? 0)
+        guard halo > 0.01 else { return }
+        UIGraphicsPushContext(context)
+        defer { UIGraphicsPopContext() }
+        let throw_: CGFloat = 10_000
+        for char in 0..<layout.length {
+            guard layout.row(ofCharacter: char) != nil else { continue }
+            context.saveGState()
+            let device = context.userSpaceToDeviceSpaceTransform
+            let offset = CGSize(width: throw_, height: 0).applying(device)
+            context.setShadow(offset: CGSize(width: offset.width, height: 0), blur: 9 * (0.5 + halo) * abs(device.a),
+                              color: LyricsLook.color(at: char, of: layout.length).withAlphaComponent(min(1, 0.55 + 0.3 * halo)).cgColor)
+            context.translateBy(x: -throw_, y: 0)
+            layout.draw(layout.glyphs(for: char..<(char + 1)), at: origin)
+            context.restoreGState()
+        }
+    }
+
     /// The bloom behind held notes: each swelling letter's own light, masked to its brightness.
     /// Drawn as a shadow cast from a copy far off to the side, so only the halo lands here.
     private func drawGlow(in context: CGContext) {
-        guard style.rises, let layout = currentLayout else { return }
+        guard let layout = currentLayout else { return }
+        drawHalo(layout, in: context)
+        guard style.rises else { return }
         let position = positionMs
         guard line.isGrowing(position) else { return }
         // The layout draws into UIKit's current context; a layer's drawer has none until pushed
@@ -355,7 +378,7 @@ final class LyricLineUIView: UIView, LyricClockListener {
                 // Shadow offset and blur are in device space, unaffected by the CTM.
                 let device = context.userSpaceToDeviceSpaceTransform
                 let offset = CGSize(width: throw_, height: 0).applying(device)
-                context.setShadow(offset: CGSize(width: offset.width, height: 0), blur: glowRadius * 2 * abs(device.a), color: UIColor.white.withAlphaComponent(min(1, CGFloat(growth.bloom) * CGFloat(LyricsLook.values.glow))).cgColor)
+                context.setShadow(offset: CGSize(width: offset.width, height: 0), blur: glowRadius * 2 * (0.6 + 0.4 * CGFloat(LyricsLook.values.glow)) * abs(device.a), color: LyricsLook.color(at: char, of: layout.length).withAlphaComponent(min(1, CGFloat(growth.bloom) * CGFloat(LyricsLook.values.glow))).cgColor)
                 context.translateBy(x: dx - throw_, y: dy)
                 context.translateBy(x: center.x, y: center.y)
                 context.scaleBy(x: CGFloat(growth.scale), y: CGFloat(growth.scale))

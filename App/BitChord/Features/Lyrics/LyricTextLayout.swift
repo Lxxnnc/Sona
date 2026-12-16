@@ -103,6 +103,11 @@ final class LyricTextLayout {
             .paragraphStyle: paragraph,
             .baselineOffset: baselineShift,
         ])
+        if !LyricsLook.isWhite, length > 0 {
+            for i in 0..<length {
+                storage.addAttribute(.foregroundColor, value: LyricsLook.color(at: i, of: length), range: NSRange(location: i, length: 1))
+            }
+        }
         layoutManager = NSLayoutManager()
         layoutManager.usesFontLeading = false
         container = NSTextContainer(size: CGSize(width: max(width, 1), height: .greatestFiniteMagnitude))
