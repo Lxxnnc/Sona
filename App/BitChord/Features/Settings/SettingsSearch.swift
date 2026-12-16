@@ -215,7 +215,6 @@ enum SettingsCatalog {
             row(.shaders, "Shaders", "metal", "clover", "visual", "background", "player effect"),
             row(.accentColor, "Accent colour", "accent color", "tint", "colour", "color", "theme color"),
             row(.downloadCovers, "Download animated covers with songs", "offline", "canvas", "animated artwork", "download"),
-            row(.lockMessages, "Messages lock screen", "lock screen", "lyrics", "chat", "imessage", "bubbles"),
             row(.appFont, "Font", "typeface", "text", "custom font", "import font"),
             row(.reduceAnimation, L10n.reduceAnimation, "motion"),
             row(.reduceDynamicBlur, L10n.reduceDynamicBlur, "blur", "performance"),
@@ -231,6 +230,7 @@ enum SettingsCatalog {
             // Carries the keywords of the rows that only appear once it is on, so searching
             // "spotify" with animated covers off turns up the switch that brings that row back.
             row(.animatedCoverArt, L10n.animatedCoverArt, "canvas", "video", "spotify", L10n.disableSpotifyCanvas),
+            row(.lockMessages, "Messages lock screen", "lock screen", "lyrics", "chat", "imessage", "bubbles"),
         ]
         if v.animatedCanvas {
             appearance += [

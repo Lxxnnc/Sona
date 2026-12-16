@@ -114,7 +114,7 @@ struct LockMessagesToggle: View {
     @AppStorage(LockMessages.key) private var on = false
     var body: some View {
         SettingsToggleRow(symbol: "message.fill", title: "Messages lock screen",
-                          subtitle: "Draws the lyrics as a text conversation on the lock screen, one bubble per line.",
+                          subtitle: "Draws the lyrics as a text conversation on the lock screen. Replaces the lock screen cover and animated cover while on.",
                           isOn: $on)
     }
 }
