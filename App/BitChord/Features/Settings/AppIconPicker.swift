@@ -18,6 +18,9 @@ enum AppIconChoice: String, CaseIterable, Identifiable {
     case glassDark = "AppIconGlassDark"
     case glassClear = "AppIconGlassClear"
     case glassClearDark = "AppIconGlassClearDark"
+    case ocean = "AppIconOcean"
+    case sunset = "AppIconSunset"
+    case violet = "AppIconViolet"
 
     var id: Self { self }
 
@@ -35,6 +38,9 @@ enum AppIconChoice: String, CaseIterable, Identifiable {
         case .glassDark: L10n.appIconLiquidGlassDark
         case .glassClear: L10n.appIconLiquidGlassClear
         case .glassClearDark: L10n.appIconLiquidGlassClearDark
+        case .ocean: "Ocean"
+        case .sunset: "Sunset"
+        case .violet: "Violet"
         }
     }
 
