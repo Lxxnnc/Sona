@@ -2,6 +2,7 @@
 // Plain Foundation; no Metal here, so the settings page can list files the engine never compiled.
 #import "SGShaderPort.h"
 #import "SGShim.h"
+#import "SGSampleShaders.h"
 
 @implementation SGPortShaderParam
 @end
@@ -287,8 +288,17 @@ static void scan(void) {
         return [a.name localizedStandardCompare:b.name];
     }];
     SGLog(@"shader port: %lu imported in %@", (unsigned long)library.count, dir);
-    sg_library = [@[prism(SGShaderPortSpotPlayer), prism(SGShaderPortSpotTabBar),
-                    prism(SGShaderPortSpotLyrics), prism(SGShaderPortSpotLockScreen)] arrayByAddingObjectsFromArray:library];
+    NSMutableArray<SGPortShader *> *builtin = [NSMutableArray arrayWithArray:@[prism(SGShaderPortSpotPlayer), prism(SGShaderPortSpotTabBar),
+                    prism(SGShaderPortSpotLyrics), prism(SGShaderPortSpotLockScreen)]];
+    for (size_t i = 0; i < sizeof(kSampleShaders) / sizeof(kSampleShaders[0]); i++) {
+        SGPortShader *sample = [SGPortShader new];
+        sample.identifier = @(kSampleShaders[i][0]);
+        sample.name = @(kSampleShaders[i][1]);
+        sample.source = @(kSampleShaders[i][2]);
+        sample.spot = SGShaderPortSpotPlayer;
+        [builtin addObject:sample];
+    }
+    sg_library = [builtin arrayByAddingObjectsFromArray:library];
 }
 
 void SGShaderPortReloadLibrary(void) {
