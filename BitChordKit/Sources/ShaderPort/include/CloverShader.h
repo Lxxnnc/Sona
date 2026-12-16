@@ -28,6 +28,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) BOOL playing;
 @property (nonatomic) double position;
 @property (nonatomic) double duration;
+/// Asked each frame for @[bass, mid, treble, beat], each 0 to 1. Nil draws silence.
+@property (nonatomic, copy, nullable) NSArray<NSNumber *> *(^levelProvider)(void);
 /// Bass, mid and treble, 0 to 1, when the app has them.
 - (void)setBass:(float)bass mid:(float)mid treble:(float)treble;
 @end

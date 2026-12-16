@@ -216,6 +216,7 @@ final class AudioDSPProcessor: PlaybackAudioProcessor, @unchecked Sendable {
         let (settings, automix) = state.withLock { $0 }
         if let singControl, singControl.isEnabled { return true }
         if EffectsControl.shared.isActive { return true }
+        if !(UserDefaults.standard.string(forKey: "shaderPlayerID") ?? "").isEmpty { return true }
         return Self.alters(settings: settings, automix: automix, loudnessDb: loudnessDb ?? facts.loudness(for: item))
     }
 

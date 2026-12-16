@@ -1,3 +1,4 @@
+import AudioDSP
 import ShaderPort
 import SwiftUI
 import UIKit
@@ -15,6 +16,10 @@ struct PlayerShaderBackdrop: UIViewRepresentable {
     func makeUIView(context: Context) -> CloverShaderView {
         let view = CloverShaderView(frame: .zero)
         view.shaderIdentifier = shaderID
+        view.levelProvider = {
+            let reading = AudioLevels.shared.read()
+            return [reading.bass, reading.mid, reading.treble, reading.beat].map { NSNumber(value: $0) }
+        }
         return view
     }
 

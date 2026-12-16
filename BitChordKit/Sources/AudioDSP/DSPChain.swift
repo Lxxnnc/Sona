@@ -34,6 +34,8 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
     public let equalizer: EqualizerProcessor
     /// The listener's sound effects (bass, warmth, width, reverb), run after the equaliser.
     public let effects = EffectsProcessor()
+    /// Measures bass, mid, treble and the beat for visuals; reads only, never changes samples.
+    public let levels = LevelMeter()
     public let transition: TransitionFilterProcessor
     public let silenceDetector: SilenceDetector
     public let loudness: LoudnessNormalizer
@@ -109,6 +111,7 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
         spatial.configure(sampleRate: sampleRate, channelCount: channelCount)
         equalizer.configure(sampleRate: sampleRate, channelCount: channelCount)
         effects.configure(sampleRate: sampleRate, channelCount: channelCount)
+        levels.configure(sampleRate: sampleRate)
         transition.configure(sampleRate: sampleRate, channelCount: channelCount)
         silenceDetector.configure(sampleRate: sampleRate, channelCount: channelCount)
         loudness.configure(sampleRate: sampleRate, channelCount: channelCount)
@@ -152,6 +155,7 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
         transition.process(channels)
         silenceDetector.process(channels, sourceFramePosition: sourceFramePosition)
         loudness.process(channels)
+        levels.process(channels)
     }
 
     /// Runs the chain over Float32 samples in an `AudioBufferList` — what an
@@ -184,6 +188,7 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
         spatial.flush()
         equalizer.flush()
         effects.flush()
+        levels.flush()
         transition.flush()
         silenceDetector.flush()
         loudness.flush()

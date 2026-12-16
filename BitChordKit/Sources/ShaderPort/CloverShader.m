@@ -83,7 +83,7 @@
     CFTimeInterval _start, _last;
     NSString *_loaded;
     SGShaderPortFeed *_feed;
-    float _bass, _mid, _treble;
+    float _bass, _mid, _treble, _beat;
     BOOL _feedDirty;
 }
 
@@ -161,6 +161,15 @@
     if (!_start) _start = now;
     float delta = _last ? (float)(now - _last) : 0;
     _last = now;
+    if (self.levelProvider && _playing) {
+        NSArray<NSNumber *> *levels = self.levelProvider();
+        if (levels.count >= 4) {
+            _bass = levels[0].floatValue; _mid = levels[1].floatValue;
+            _treble = levels[2].floatValue; _beat = levels[3].floatValue;
+        }
+    } else if (!_playing) {
+        _bass = _mid = _treble = _beat = 0;
+    }
     id<CAMetalDrawable> drawable = [metal nextDrawable];
     if (!drawable) return;
     BOOL reduce = UIAccessibilityIsReduceMotionEnabled();
@@ -168,7 +177,7 @@
         .size = self.bounds.size, .scale = scale, .time = reduce ? 0 : (float)(now - _start), .delta = reduce ? 0 : delta,
         .position = (float)_position, .duration = (float)_duration, .rate = 1,
         .playing = _playing, .reduceMotion = reduce, .focusLine = -1,
-        .bass = _bass, .mid = _mid, .treble = _treble,
+        .bass = _bass, .mid = _mid, .treble = _treble, .beat = _beat,
         .trackSeed = (_trackID.hash & 0xffffff) / 16777216.f,
     };
     id<MTLCommandBuffer> command = [_renderer draw:frame into:drawable.texture opaque:NO];
