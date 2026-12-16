@@ -121,6 +121,7 @@ final class AppModel {
     /// whether or not Now Playing is open. Follows the player from ``start()`` like
     /// ``currentLyrics`` does.
     @ObservationIgnored private(set) lazy var currentCanvas = CurrentTrackCanvas(app: self)
+    @ObservationIgnored private(set) lazy var lockMessages = LockMessages()
 
     /// Lyrics for a download's tags.
     @ObservationIgnored private lazy var downloadLyrics: DownloadLyricsProvider = { [lyrics, settings] song in
@@ -561,6 +562,7 @@ final class AppModel {
         // And the lock screen's animated cover is resolved on the same trigger, for the
         // `MPMediaItemAnimatedArtwork` the engine publishes.
         currentCanvas.follow(app: self)
+        lockMessages.follow(app: self)
         // The covers a skip lands on are warmed while this track plays.
         trackers.append(ChangeTracker.track({ [player] in
             PlayerArtworkWarmer.neighbours(in: player.queueState).map(\.videoId)

@@ -16,7 +16,7 @@ extension AudioPlayerEngine {
             return
         }
         artwork.load(item.artworkURL) { [weak self] _ in self?.publishNowPlaying() }
-        let art = artwork.loadedURL == item.artworkURL ? artwork.artwork : nil
+        let art = storedArtworkOverride ?? (artwork.loadedURL == item.artworkURL ? artwork.artwork : nil)
         let info = NowPlayingInfoBuilder.info(.init(
             item: item,
             position: max(position - heardLag(), 0),
@@ -31,7 +31,7 @@ extension AudioPlayerEngine {
             // preview behind an id that never changes. The load's own re-publish below lands it
             // the moment the still is there. A track with no cover, or whose cover failed to load,
             // has no still left to wait for.
-            animatedArtworks: (art != nil || item.artworkURL == nil || artwork.failedURL == item.artworkURL)
+            animatedArtworks: storedArtworkOverride != nil ? [] : (art != nil || item.artworkURL == nil || artwork.failedURL == item.artworkURL)
                 ? storedAnimatedArtworks.filter { $0.itemID == nil || $0.itemID == item.id } : []
         ))
         publisher.publish(info)

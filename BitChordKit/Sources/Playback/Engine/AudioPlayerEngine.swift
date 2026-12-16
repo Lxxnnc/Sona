@@ -1,5 +1,6 @@
 import AVFoundation
 import BitChordCore
+import MediaPlayer
 import Observation
 
 /// The playback engine: AVFoundation in place of the Android service's ExoPlayer pair.
@@ -108,6 +109,8 @@ public final class AudioPlayerEngine {
     var storedCrossfade: TimeInterval = 0
     var storedSkipSilence = false
     var storedSubtitle: String?
+    /// A cover the app draws itself (the Messages lock screen); it replaces the downloaded one and the animated clip.
+    var storedArtworkOverride: MPMediaItemArtwork?
     var storedTransitionsSuspended = false
     /// The resolved animated covers for the current item; the app sets them, item changes clear them.
     var storedAnimatedArtworks: [NowPlayingAnimatedArtwork] = []
@@ -166,6 +169,14 @@ public final class AudioPlayerEngine {
 
     /// Publishes the lock screen again, for a change the engine can't see itself.
     public func refreshNowPlaying() { publishNowPlaying() }
+
+    public var nowPlayingArtworkOverride: MPMediaItemArtwork? {
+        get { storedArtworkOverride }
+        set {
+            storedArtworkOverride = newValue
+            publishNowPlaying()
+        }
+    }
 
     public var nowPlayingSubtitle: String? {
         get { storedSubtitle }
