@@ -194,3 +194,73 @@ final class LoopingVideoUIView: UIView {
         mounted = nil
     }
 }
+
+// MARK: - Backup
+
+/// The artist videos, logos and their adjustments as one folder, so they survive deleting the app.
+struct ArtistBackupDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.folder] }
+    var wrapper: FileWrapper
+
+    init(wrapper: FileWrapper) { self.wrapper = wrapper }
+    init(configuration: ReadConfiguration) throws { wrapper = configuration.file }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { wrapper }
+}
+
+extension ArtistCustomization {
+    private var mediaFolder: URL {
+        let base = (try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true))
+            ?? FileManager.default.temporaryDirectory
+        return base.appendingPathComponent("ArtistMedia", isDirectory: true)
+    }
+
+    /// How many artists have a video or a logo.
+    var backupCount: Int {
+        let files = (try? FileManager.default.contentsOfDirectory(at: mediaFolder, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "mp4" || $0.lastPathComponent.hasSuffix("-logo.png") }.count
+    }
+
+    func makeBackup() throws -> FileWrapper {
+        var children: [String: FileWrapper] = [:]
+        let files = (try? FileManager.default.contentsOfDirectory(at: mediaFolder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.pathExtension == "mp4" || file.lastPathComponent.hasSuffix("-logo.png") {
+            children[file.lastPathComponent] = try FileWrapper(url: file, options: .immediate)
+        }
+        var layouts: [String: Data] = [:]
+        for (key, value) in UserDefaults.standard.dictionaryRepresentation() where key.hasPrefix("artistLayout.") {
+            if let data = value as? Data { layouts[key] = data }
+        }
+        children["layouts.json"] = FileWrapper(regularFileWithContents: try JSONEncoder().encode(layouts))
+        return FileWrapper(directoryWithFileWrappers: children)
+    }
+
+    /// Copies everything in a backup folder back in. Returns how many videos and logos came back.
+    @discardableResult
+    func restore(from folder: URL) async throws -> Int {
+        let scoped = folder.startAccessingSecurityScopedResource()
+        defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
+        try? FileManager.default.createDirectory(at: mediaFolder, withIntermediateDirectories: true)
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        var restored = 0
+        var videos: [String] = []
+        for file in files {
+            let name = file.lastPathComponent
+            if name == "layouts.json" {
+                if let data = try? Data(contentsOf: file),
+                   let layouts = try? JSONDecoder().decode([String: Data].self, from: data) {
+                    for (key, value) in layouts { UserDefaults.standard.set(value, forKey: key) }
+                }
+                continue
+            }
+            guard file.pathExtension == "mp4" || name.hasSuffix("-logo.png") else { continue }
+            let destination = mediaFolder.appendingPathComponent(name)
+            try? FileManager.default.removeItem(at: destination)
+            try FileManager.default.copyItem(at: file, to: destination)
+            restored += 1
+            if file.pathExtension == "mp4" { videos.append(String(name.dropLast(4))) }
+        }
+        for stem in videos { await makeFrame(for: stem) }
+        revision += 1
+        return restored
+    }
+}

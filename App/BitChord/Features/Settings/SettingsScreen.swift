@@ -483,6 +483,8 @@ struct SettingsScreen: View {
             DownloadCoversToggle()
         case .lockMessages:
             LockMessagesToggle()
+        case .artistBackup:
+            ArtistBackupRow()
         case .shaders:
             SettingsRow(symbol: "sparkles", title: "Shaders",
                         subtitle: UserDefaults.standard.string(forKey: "shaderPlayerID").map { $0.isEmpty ? "Off" : "On" } ?? "Off") {

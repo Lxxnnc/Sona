@@ -53,7 +53,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     // Appearance
     case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, showTotalDuration, legacyMeshGradient,
          hideTopPicks, animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur,
-         syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage, sing, effects, appFont, accentColor, shaders, downloadCovers, lockMessages, lyricsLook
+         syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage, sing, effects, appFont, accentColor, shaders, downloadCovers, lockMessages, artistBackup, lyricsLook
     // Storage
     case cachedSongs, showCacheFolder, localMusicFolder, appleMusicLibrary, songCacheLimit, clearSongCache, clearImageCache
     // Your data
@@ -231,6 +231,7 @@ enum SettingsCatalog {
             // "spotify" with animated covers off turns up the switch that brings that row back.
             row(.animatedCoverArt, L10n.animatedCoverArt, "canvas", "video", "spotify", L10n.disableSpotifyCanvas),
             row(.lockMessages, "Messages lock screen", "lock screen", "lyrics", "chat", "imessage", "bubbles"),
+            row(.artistBackup, "Artist videos and logos backup", "backup", "restore", "export", "import", "artist"),
         ]
         if v.animatedCanvas {
             appearance += [
