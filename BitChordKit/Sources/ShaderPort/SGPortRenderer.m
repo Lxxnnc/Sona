@@ -355,17 +355,17 @@ static id<MTLRenderCommandEncoder> beginPass(id<MTLCommandBuffer> command, id<MT
     if (!line.length) return;
     UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
     format.scale = 1;
-    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(512, 512) format:format];
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(1024, 1024) format:format];
     UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
         NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
         style.alignment = NSTextAlignmentCenter;
-        NSDictionary *attributes = @{NSFontAttributeName: [UIFont boldSystemFontOfSize:32],
+        NSDictionary *attributes = @{NSFontAttributeName: [UIFont boldSystemFontOfSize:78],
             NSForegroundColorAttributeName: UIColor.whiteColor, NSParagraphStyleAttributeName: style};
-        CGRect box = [line boundingRectWithSize:CGSizeMake(480, 480) options:NSStringDrawingUsesLineFragmentOrigin
+        CGRect box = [line boundingRectWithSize:CGSizeMake(960, 960) options:NSStringDrawingUsesLineFragmentOrigin
                                     attributes:attributes context:nil];
-        [line drawInRect:CGRectMake(16, floor((512 - box.size.height) / 2), 480, ceil(box.size.height)) withAttributes:attributes];
+        [line drawInRect:CGRectMake(32, floor((1024 - box.size.height) / 2), 960, ceil(box.size.height)) withAttributes:attributes];
     }];
-    _lyrics = [self texture:image.CGImage width:512 height:512];
+    _lyrics = [self texture:image.CGImage width:1024 height:1024];
 }
 
 - (void)takeLyricRows:(NSArray<NSArray<SGPortWord *> *> *)rows timing:(float)timing {

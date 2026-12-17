@@ -20,6 +20,17 @@
     return out;
 }
 
++ (NSArray<NSDictionary<NSString *, NSString *> *> *)lyricShaders {
+    NSMutableArray *out = [NSMutableArray array];
+    for (SGPortShader *shader in SGShaderPortLibrary()) {
+        if (![shader.identifier hasPrefix:@"lyric:"]) continue;
+        NSMutableDictionary *entry = [@{@"id": shader.identifier ?: @"", @"name": shader.name ?: @""} mutableCopy];
+        if (shader.problem) entry[@"problem"] = shader.problem;
+        [out addObject:entry];
+    }
+    return out;
+}
+
 + (NSString *)importFileAtURL:(NSURL *)url problem:(NSString **)problem {
     BOOL scoped = [url startAccessingSecurityScopedResource];
     @try {
@@ -137,7 +148,7 @@
     _loaded = nil;
     SGPortShader *found = nil;
     for (SGPortShader *shader in SGShaderPortLibrary())
-        if (shader.spot == SGShaderPortSpotPlayer && !shader.problem && [shader.identifier isEqual:_shaderIdentifier]) { found = shader; break; }
+        if ((shader.spot == SGShaderPortSpotPlayer || [shader.identifier hasPrefix:@"lyric:"]) && !shader.problem && [shader.identifier isEqual:_shaderIdentifier]) { found = shader; break; }
     if (found) {
         _renderer = [[SGPortRenderer alloc] initWithShader:found];
         if (_renderer.problem) _renderer = nil;
@@ -207,6 +218,7 @@
     } else if (!_playing) {
         _bass = _mid = _treble = _beat = 0;
     }
+    if (self.lyricProvider) [_renderer takeLyrics:self.lyricProvider() ?: @""];
     id<CAMetalDrawable> drawable = [metal nextDrawable];
     if (!drawable) return;
     BOOL reduce = UIAccessibilityIsReduceMotionEnabled();

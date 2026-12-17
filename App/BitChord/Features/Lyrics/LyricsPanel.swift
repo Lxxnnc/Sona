@@ -208,12 +208,16 @@ struct LyricsPanelContent: View {
     @Environment(LyricsShareController.self) private var share: LyricsShareController?
     @Environment(PlayerController.self) private var player: PlayerController?
     @State private var model = LyricsPanelModel()
+    @AppStorage("shaderLyricsID") private var shaderLyricsID = ""
 
     var body: some View {
         let picking = share?.picking ?? false
         ZStack(alignment: .bottom) {
             if lines.isEmpty {
                 emptyState
+            } else if !shaderLyricsID.isEmpty, PlayerLyricLine.isSynced(lines) {
+                LyricShaderPage(shaderID: shaderLyricsID, lines: lines, clock: clock, isPlaying: isPlaying && chrome.active)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 LyricsList(
                     model: model,

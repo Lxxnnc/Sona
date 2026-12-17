@@ -11,6 +11,8 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSArray<NSDictionary<NSString *, NSString *> *> *)playerShaders;
 /// Checks a .metal file or Workshop JSON package with the renderer, then keeps it. Returns the
 /// shader's name, or nil with `problem` set.
+/// The built-in lyric shaders, same entries.
++ (NSArray<NSDictionary<NSString *, NSString *> *> *)lyricShaders;
 + (nullable NSString *)importFileAtURL:(NSURL *)url problem:(NSString *_Nullable *_Nonnull)problem;
 + (void)removeShaderWithIdentifier:(NSString *)identifier;
 @end
@@ -33,6 +35,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// Asked each frame for @[bass, mid, treble, beat], each 0 to 1. Nil draws silence.
 @property (nonatomic, copy, nullable) NSArray<NSNumber *> *(^levelProvider)(void);
 /// Bass, mid and treble, 0 to 1, when the app has them.
+/// Asked each frame for the sung line, for lyric shaders. Nil or empty draws no text.
+@property (nonatomic, copy, nullable) NSString *(^lyricProvider)(void);
 - (void)setBass:(float)bass mid:(float)mid treble:(float)treble;
 @end
 

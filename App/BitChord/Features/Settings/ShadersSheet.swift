@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 /// backdrop. Ported from Clover (Lxxnnc/Clover). No shaders are included; bring your own.
 struct ShadersSheet: View {
     @AppStorage("shaderPlayerID") private var picked = ""
+    @AppStorage("shaderLyricsID") private var pickedLyrics = ""
+    private let lyricShaders = CloverShaders.lyricShaders()
     @State private var shaders: [[String: String]] = CloverShaders.playerShaders()
     @State private var importing = false
     @State private var message: String?
@@ -22,6 +24,16 @@ struct ShadersSheet: View {
                     Button("Import a shader…") { importing = true }
                 } footer: {
                     Text("Pick a Workshop JSON package or a .metal shader from Files. It draws over the player's background and reacts to the artwork's colours. Shaders are not included.")
+                }
+                Section {
+                    lyricRow(id: "", name: "Off", problem: nil)
+                    ForEach(lyricShaders, id: \.self) { shader in
+                        lyricRow(id: shader["id"] ?? "", name: (shader["name"] ?? "Shader").replacingOccurrences(of: " (lyrics)", with: ""), problem: shader["problem"])
+                    }
+                } header: {
+                    Text("Lyrics shaders")
+                } footer: {
+                    Text("Draws the lyrics page as one big line at a time, with an effect on the words. It needs lyrics with timings. Open the lyrics page after picking one.")
                 }
                 if let message {
                     Text(message).font(.footnote).foregroundStyle(.secondary)
@@ -46,6 +58,19 @@ struct ShadersSheet: View {
 
     private static var types: [UTType] {
         [.json, UTType(filenameExtension: "metal") ?? .plainText, .data]
+    }
+
+    private func lyricRow(id: String, name: String, problem: String?) -> some View {
+        Button { if problem == nil { pickedLyrics = id } } label: {
+            HStack {
+                VStack(alignment: .leading) {
+                    Text(name).foregroundStyle(problem == nil ? Color.primary : Color.secondary)
+                    if let problem { Text(problem).font(.caption).foregroundStyle(.red) }
+                }
+                Spacer()
+                if pickedLyrics == id { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+            }
+        }
     }
 
     private func row(id: String, name: String, problem: String?) -> some View {

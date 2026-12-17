@@ -3,6 +3,7 @@
 #import "SGShaderPort.h"
 #import "SGShim.h"
 #import "SGSampleShaders.h"
+#import "SGLyricShaders.h"
 
 @implementation SGPortShaderParam
 @end
@@ -297,6 +298,14 @@ static void scan(void) {
         sample.source = @(kSampleShaders[i][2]);
         sample.spot = SGShaderPortSpotPlayer;
         [builtin addObject:sample];
+    }
+    for (size_t i = 0; i < sizeof(kLyricShaders) / sizeof(kLyricShaders[0]); i++) {
+        SGPortShader *lyric = [SGPortShader new];
+        lyric.identifier = @(kLyricShaders[i][0]);
+        lyric.name = @(kLyricShaders[i][1]);
+        lyric.source = @(kLyricShaders[i][2]);
+        lyric.spot = SGShaderPortSpotLyrics;
+        [builtin addObject:lyric];
     }
     sg_library = [builtin arrayByAddingObjectsFromArray:library];
 }
