@@ -437,9 +437,25 @@ final class PlayerCanvasUIView: UIView {
                             request.finish(with: source, context: Self.ciContext)
                             return
                         }
+                        // A blur this soft loses nothing at a fraction of the size: blur a shrunken frame and
+                        // scale it back up. It is the difference between a full-resolution Gaussian on every
+                        // frame of the clip and one a sixteenth the cost.
+                        let sigma = radius * 0.65
+                        let shrink: CGFloat = sigma >= 8 ? 0.25 : (sigma >= 3 ? 0.5 : 1)
+                        if shrink < 1 {
+                            let small = source.transformed(by: CGAffineTransform(scaleX: shrink, y: shrink))
+                            let blurred = small
+                                .clampedToExtent()
+                                .applyingGaussianBlur(sigma: sigma * shrink)
+                                .cropped(to: small.extent)
+                                .transformed(by: CGAffineTransform(scaleX: 1 / shrink, y: 1 / shrink))
+                                .cropped(to: source.extent)
+                            request.finish(with: blurred, context: Self.ciContext)
+                            return
+                        }
                         let blurred = source
                             .clampedToExtent()
-                            .applyingGaussianBlur(sigma: radius * 0.65)
+                            .applyingGaussianBlur(sigma: sigma)
                             .cropped(to: source.extent)
                         request.finish(with: blurred, context: Self.ciContext)
                     }
