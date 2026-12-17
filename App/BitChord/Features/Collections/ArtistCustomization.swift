@@ -33,8 +33,9 @@ final class ArtistCustomization {
 
     func layout(for artistID: String) -> ArtistLayout {
         _ = revision
-        guard let data = UserDefaults.standard.data(forKey: "artistLayout.\(stem(artistID))"),
-              let layout = try? JSONDecoder().decode(ArtistLayout.self, from: data) else { return ArtistLayout() }
+        let key = "artistLayout.\(stem(artistID))"
+        let data = UserDefaults.standard.data(forKey: key) ?? Self.shippedLayouts[key]
+        guard let data, let layout = try? JSONDecoder().decode(ArtistLayout.self, from: data) else { return ArtistLayout() }
         return layout
     }
 
@@ -47,13 +48,25 @@ final class ArtistCustomization {
     func videoURL(for artistID: String) -> URL? {
         _ = revision
         let file = videoFile(artistID)
-        return FileManager.default.fileExists(atPath: file.path) ? file : nil
+        if FileManager.default.fileExists(atPath: file.path) { return file }
+        return Bundle.main.url(forResource: stem(artistID), withExtension: "mp4")
     }
 
     func logo(for artistID: String) -> UIImage? {
         _ = revision
-        return UIImage(contentsOfFile: logoFile(artistID).path)
+        if let own = UIImage(contentsOfFile: logoFile(artistID).path) { return own }
+        return Bundle.main.url(forResource: stem(artistID) + "-logo", withExtension: "png")
+            .flatMap { UIImage(contentsOfFile: $0.path) }
     }
+
+    /// Layouts that ship inside the app (`artist-defaults-layouts.json`, the `layouts.json` of a
+    /// backup), used for an artist whose layout this device has never changed.
+    private static let shippedLayouts: [String: Data] = {
+        guard let url = Bundle.main.url(forResource: "artist-defaults-layouts", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let layouts = try? JSONDecoder().decode([String: Data].self, from: data) else { return [:] }
+        return layouts
+    }()
 
     /// Copies the picked clip in. Any container the phone records (MOV, MP4) plays from this file.
     func setVideo(from source: URL, for artistID: String) async throws {
@@ -68,8 +81,7 @@ final class ArtistCustomization {
     /// A frame of the clip, so the page's colours can be taken from it instead of the photo.
     /// Also fills in for a clip picked before frames were kept.
     func makeFrame(for artistID: String) async {
-        let destination = videoFile(artistID)
-        guard FileManager.default.fileExists(atPath: destination.path) else { return }
+        guard let destination = videoURL(for: artistID) else { return }
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: destination))
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: 600, height: 600)
