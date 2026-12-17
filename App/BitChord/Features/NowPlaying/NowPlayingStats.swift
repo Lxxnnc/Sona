@@ -115,11 +115,17 @@ extension PlaybackQualityBadge {
         }
     }
 
-    /// The SF Symbol drawn ahead of the label.
-    var playerSymbol: String {
+    var isUpgrading: Bool {
+        if case .upgrading = self { return true }
+        return false
+    }
+
+    /// Only confirmed lossless and spatial formats get space beside the artist.
+    var miniPlayerLabel: String? {
         switch self {
-        case .dolbyAtmos: return "dot.radiowaves.left.and.right"
-        default: return "headphones"
+        case .hiResLossless: return DownloadedQualityTier.hiResLossless.shortLabel
+        case .lossless, .dolbyAtmos: return playerLabel
+        case .upgrading, .highQuality, .mediumQuality, .dataSaver: return nil
         }
     }
 }

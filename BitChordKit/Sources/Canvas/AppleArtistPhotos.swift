@@ -40,11 +40,15 @@ public enum AppleArtistCatalogue {
 
     /// Extracts song and release (`MPRE…`) titles owned by the artist page.
     public static func titles(of page: ArtistPage) -> [String] {
-        let shelfReleases = page.sections
+        titles(songs: page.songs, sections: page.sections)
+    }
+
+    static func titles(songs: [Song], sections: [HomeShelf]) -> [String] {
+        let shelfReleases = sections
             .flatMap(\.items)
             .filter { $0.browseId?.hasPrefix("MPRE") == true }
             .map(\.title)
-        return page.songs.map(\.title) + shelfReleases
+        return songs.map(\.title) + shelfReleases
     }
 }
 
@@ -92,7 +96,9 @@ public actor AppleArtistPhotos {
         guard !titleKeys.isEmpty else { return nil }
 
         do {
-            let resolved = try await lookup(artistName: artistName, matchKey: keyName, titleKeys: titleKeys)
+            let resolved = try await lookup(artistName: artistName, matchKey: keyName, titleKeys: titleKeys) {
+                Self.ogImage(in: $0)
+            }
             known[cacheKey] = resolved ?? ""
             return resolved
         } catch {
@@ -103,23 +109,29 @@ public actor AppleArtistPhotos {
         }
     }
 
-    private func lookup(artistName: String, matchKey: String, titleKeys: Set<String>) async throws -> String? {
+    /// Top Picks and artist headers use different artwork from the same verified artist page.
+    func lookup<Output: Sendable>(
+        artistName: String, matchKey: String, titleKeys: Set<String>,
+        extract: @Sendable (String) throws -> Output?
+    ) async throws -> Output? {
         guard let url = CanvasURL.make("https://itunes.apple.com/search", [
             ("term", artistName),
             ("entity", "musicArtist"),
             ("limit", "5"),
-        ]) else {
-            return nil
+        ]), let lookupBase = URL(string: "lookup", relativeTo: url)?.absoluteString else {
+            throw URLError(.badURL)
         }
         guard let body = await http.get(url, headers: ["User-Agent": CanvasHTTP.userAgent]),
               let root = CanvasJSON.parse(body)?.object,
               let results = root["results"]?.array
         else {
-            return nil
+            throw URLError(.badServerResponse)
         }
 
         var checked = 0
+        var lastFailure: Error?
         for row in results {
+            try Task.checkCancellation()
             guard let obj = row.object,
                   let foundName = obj["artistName"]?.string,
                   AppleArtistCatalogue.matchKey(foundName) == matchKey,
@@ -130,38 +142,43 @@ public actor AppleArtistPhotos {
             }
             let artistId: Int64?
             if let num = obj["artistId"]?.double {
-                artistId = Int64(num)
+                artistId = Int64(exactly: num)
             } else if let str = obj["artistId"]?.string {
                 artistId = Int64(str)
             } else {
                 artistId = nil
             }
-            guard let id = artistId else { continue }
-            guard await sharesTitles(artistId: id, keys: titleKeys) else { continue }
-
-            let cleanPage = link.split(separator: "?", maxSplits: 1).first.map(String.init) ?? link
-            if let image = await ogImage(pageUrl: cleanPage) {
-                return image
+            guard let id = artistId, id > 0 else { continue }
+            do {
+                let catalogueURL = CanvasURL.make(lookupBase, [
+                    ("id", String(id)), ("entity", "song"), ("limit", "200"),
+                ])
+                guard let catalogue = await http.get(catalogueURL, headers: ["User-Agent": CanvasHTTP.userAgent]),
+                      let rows = CanvasJSON.parse(catalogue)?.object?["results"]?.array else {
+                    throw URLError(.badServerResponse)
+                }
+                guard sharesTitles(rows, keys: titleKeys) else { continue }
+                checked += 1
+                let cleanPage = link.split(separator: "?", maxSplits: 1).first.map(String.init) ?? link
+                guard let url = URL(string: cleanPage),
+                      let html = await http.get(url, headers: ["User-Agent": CanvasHTTP.userAgent]) else {
+                    throw URLError(.badServerResponse)
+                }
+                try Task.checkCancellation()
+                if let result = try extract(html) { return result }
+            } catch {
+                try Task.checkCancellation()
+                // Another same-name candidate can still succeed. Never persist a partial search as a miss.
+                artistPhotoLog.debug("Artist candidate failed: \(error.localizedDescription, privacy: .public)")
+                lastFailure = error
             }
-            checked += 1
             if checked >= Self.matchesTried { break }
         }
+        if let lastFailure { throw lastFailure }
         return nil
     }
 
-    private func sharesTitles(artistId: Int64, keys: Set<String>) async -> Bool {
-        guard !keys.isEmpty,
-              let url = CanvasURL.make("https://itunes.apple.com/lookup", [
-                  ("id", String(artistId)),
-                  ("entity", "song"),
-                  ("limit", "200"),
-              ]),
-              let body = await http.get(url, headers: ["User-Agent": CanvasHTTP.userAgent]),
-              let root = CanvasJSON.parse(body)?.object,
-              let rows = root["results"]?.array
-        else {
-            return false
-        }
+    private func sharesTitles(_ rows: [CanvasJSON], keys: Set<String>) -> Bool {
         for item in rows {
             guard let obj = item.object else { continue }
             if let track = obj["trackName"]?.string,
@@ -178,13 +195,8 @@ public actor AppleArtistPhotos {
         return false
     }
 
-    private func ogImage(pageUrl: String) async -> String? {
-        guard let url = URL(string: pageUrl) else { return nil }
-        guard let html = await http.get(url, headers: ["User-Agent": CanvasHTTP.userAgent]),
-              let regex = Self.ogImageRegex
-        else {
-            return nil
-        }
+    private static func ogImage(in html: String) -> String? {
+        guard let regex = ogImageRegex else { return nil }
         let searchRange = NSRange(html.startIndex..<min(html.endIndex, html.index(html.startIndex, offsetBy: min(html.count, 65_536))), in: html)
         guard let match = regex.firstMatch(in: html, range: searchRange),
               match.numberOfRanges > 1,

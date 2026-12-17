@@ -69,14 +69,17 @@ struct SuggestionRow: View {
 /// `TypeaheadSongRow`: a live hit under the completions. Tap plays; holding opens the song menu.
 struct TypeaheadSongRow: View {
     let song: Song
+    let isCurrent: Bool
     let onTap: () -> Void
     let onMenu: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
-            CroppedArtwork(raw: song.thumbnailUrl, pixels: ArtworkSize.row, width: 48)
+            ArtworkImage(song: song, pixels: ArtworkSize.row)
+                .trackThumbnailFrame(isVideo: song.isVideo, height: 48)
+                .playingOverlay(isCurrent)
             VStack(alignment: .leading, spacing: 2) {
-                ExplicitSongTitle(song: song, font: BrowseFont.title)
+                ExplicitSongTitle(song: song, font: BrowseFont.title, color: isCurrent ? .accentColor : .primary)
                 Text(song.artist)
                     .font(BrowseFont.body)
                     .foregroundStyle(.secondary)
@@ -93,21 +96,25 @@ struct TypeaheadSongRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(named: Text(L10n.more), onMenu)
+        .accessibilityValue(isCurrent ? L10n.nowPlaying : "")
         .accessibilityIdentifier("songRow")
     }
 }
 
 /// `BrowseRow`: an album, playlist or artist (artists round).
 struct BrowseResultRow: View {
+    @Environment(PlayerController.self) private var player
     let item: BrowseItem
     let onTap: () -> Void
     let onMenu: (() -> Void)?
 
     var body: some View {
         let isArtist = item.type == .artist
+        let isCurrent = !isArtist && PlayingMatch.isParent(item.browseId, of: player.currentSong)
         HStack(spacing: 12) {
             CroppedArtwork(raw: item.thumbnailUrl, pixels: ArtworkSize.row, width: 48, cornerRadius: isArtist ? 24 : AppTheme.artCorner,
                            placeholderSymbol: isArtist ? AppSymbol.artist : AppSymbol.album)
+                .playingOverlay(isCurrent)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
                     .font(BrowseFont.title)
@@ -130,6 +137,7 @@ struct BrowseResultRow: View {
         })
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
+        .accessibilityValue(isCurrent ? L10n.nowPlaying : "")
         .accessibilityIdentifier("browseRow")
     }
 
@@ -146,15 +154,19 @@ struct BrowseResultRow: View {
 
 /// `RecentSearchEntityRow`: what was tapped before, with a button to forget it.
 struct RecentSearchRow: View {
+    @Environment(PlayerController.self) private var player
     let entity: SearchHistoryEntity
     let onTap: () -> Void
     let onRemove: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
-            CroppedArtwork(raw: entity.artworkUrl, pixels: ArtworkSize.row, width: 48,
-                           cornerRadius: entity.entityType == .artist ? 24 : AppTheme.artCorner,
-                           placeholderSymbol: entity.entityType == .artist ? AppSymbol.artist : AppSymbol.musicNote)
+            ArtworkImage(entity.artworkUrl, pixels: ArtworkSize.row,
+                         cornerRadius: entity.entityType == .artist ? 24 : AppTheme.artCorner,
+                         placeholderSymbol: entity.entityType == .artist ? AppSymbol.artist : AppSymbol.musicNote)
+                .trackThumbnailFrame(isVideo: entity.isVideo, height: 48)
+                .playingOverlay(entity.entityType == .track ? entity.id == player.currentSong?.videoId
+                                : entity.entityType != .artist && PlayingMatch.isParent(entity.id, of: player.currentSong))
             VStack(alignment: .leading, spacing: 2) {
                 Text(entity.title)
                     .font(BrowseFont.title)
@@ -237,6 +249,7 @@ struct RecentAddonQueryRow: View {
 /// `TopResultCard`: the unfiltered search's promoted hit, with Play and Playlist.
 struct TopResultCard: View {
     let song: Song
+    let isCurrent: Bool
     let onPlay: () -> Void
     let onPlaylist: () -> Void
     let onMenu: () -> Void
@@ -248,11 +261,13 @@ struct TopResultCard: View {
                 .foregroundStyle(.primary)
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: 14) {
-                CroppedArtwork(raw: song.thumbnailUrl, pixels: ArtworkSize.row, width: 72, cornerRadius: 10)
+                ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: 10)
+                    .trackThumbnailFrame(isVideo: song.isVideo, height: 72)
+                    .playingOverlay(isCurrent)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(song.title)
                         .font(BrowseFont.titleLarge)
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(isCurrent ? Color.accentColor : Color.primary)
                         .lineLimit(2)
                     Text(song.artist)
                         .font(BrowseFont.body)
@@ -261,6 +276,7 @@ struct TopResultCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
+                .accessibilityValue(isCurrent ? L10n.nowPlaying : "")
                 MenuAnchorButton(showsPreviewCard: false, action: onMenu) {
                     Image(systemName: AppSymbol.more)
                         .font(AppFont.sized(17, weight: .semibold))

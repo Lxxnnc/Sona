@@ -34,7 +34,7 @@ final class CurrentTrackLyrics {
         var playerDurationMs: Int
         var syncedLyrics: Bool
         var lyricsSources: [String]
-        var spicyLyricsApiKey: String
+        var betterLyricsExpiry: Date?
     }
 
     init(makeSession: @escaping @MainActor () -> LyricsSession) {
@@ -68,7 +68,7 @@ final class CurrentTrackLyrics {
             playerDurationMs: playerDuration > 0 ? Int(playerDuration * 1_000) : 0,
             syncedLyrics: settings.syncedLyrics,
             lyricsSources: settings.lyricsSources.map(\.rawValue).sorted(),
-            spicyLyricsApiKey: settings.spicyLyricsApiKey
+            betterLyricsExpiry: BetterLyricsConnection.shared.expiresAt
         )
     }
 

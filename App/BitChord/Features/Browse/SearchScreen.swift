@@ -268,10 +268,11 @@ struct SearchScreen: View {
             if search.showsTypeahead {
                 Divider()
                     .padding(.horizontal, BrowseMetrics.gutter)
-                ForEach(search.typeahead) { row in
+                let current = PlayingMatch.index(in: search.typeahead, current: model.player.currentSong, song: \.song)
+                ForEach(Array(search.typeahead.enumerated()), id: \.element.id) { index, row in
                     switch row {
                     case .topTrack(let song), .track(let song):
-                        TypeaheadSongRow(song: song) { playSong(song) } onMenu: {
+                        TypeaheadSongRow(song: song, isCurrent: index == current) { playSong(song) } onMenu: {
                             model.router.present(.songActions(song))
                         }
                     case .browse(let item):
@@ -309,11 +310,13 @@ struct SearchScreen: View {
 
     private func addonResultList(_ songs: [Song]) -> some View {
         let playable = songs.filter { !isAddonSongBlocked($0) }
+        let current = PlayingMatch.index(in: songs, current: model.player.currentSong)
         return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
                 let blocked = isAddonSongBlocked(song)
                 SongRow(
                     song: song,
+                    isCurrent: index == current,
                     showSourceQuality: true,
                     isBlocked: blocked,
                     onSwipeToQueue: {
@@ -368,10 +371,15 @@ struct SearchScreen: View {
         let sections = SearchSection.sections(rows, filter: activeFilter)
         let ordered = sections.flatMap(\.rows)
         let total = ordered.count
+        // Rank the promoted result and the list together so the same hit only lights up once.
+        let promoted = !inLibrary && activeFilter == .all ? top : nil
+        let displayed = (promoted.map { [SearchResult.topTrack($0)] } ?? []) + ordered
+        let current = PlayingMatch.index(in: displayed, current: model.player.currentSong, song: \.song)
+        let offset = promoted == nil ? 0 : 1
         let librarySongs = inLibrary ? rows.compactMap(\.song) : []
         return LazyVStack(alignment: .leading, spacing: 0) {
-            if !inLibrary, activeFilter == .all, let top {
-                TopResultCard(song: top) { playSong(top) } onPlaylist: {
+            if let top = promoted {
+                TopResultCard(song: top, isCurrent: current == 0) { playSong(top) } onPlaylist: {
                     history.record(SearchHistoryEntity(song: top))
                     model.router.present(.playlistPicker([top]))
                 } onMenu: {
@@ -390,7 +398,7 @@ struct SearchScreen: View {
                 }
                 let before = sections[..<sectionIndex].reduce(0) { $0 + $1.rows.count }
                 ForEach(Array(section.rows.enumerated()), id: \.element.id) { index, row in
-                    resultRow(row, librarySongs: librarySongs)
+                    resultRow(row, isCurrent: current == offset + before + index, librarySongs: librarySongs)
                         .onAppear { search.rowAppeared(at: before + index, of: total) }
                         .prefetchingCovers(after: before + index, in: ordered, covers: Self.cover)
                     if index < section.rows.count - 1 {
@@ -405,12 +413,12 @@ struct SearchScreen: View {
     }
 
     @ViewBuilder
-    private func resultRow(_ row: SearchResult, librarySongs: [Song]) -> some View {
+    private func resultRow(_ row: SearchResult, isCurrent: Bool, librarySongs: [Song]) -> some View {
         let inLibrary = search.searchSource == .library || search.scope == .library
         switch row {
         case .topTrack(let song):
             if search.filter != .all || inLibrary {
-                SongRow(song: song) {
+                SongRow(song: song, isCurrent: isCurrent) {
                     if inLibrary, let start = librarySongs.firstIndex(where: { $0.videoId == song.videoId }) {
                         playLibrarySongs(librarySongs, startAt: start)
                     } else {
@@ -420,7 +428,7 @@ struct SearchScreen: View {
             }
         case .track(let song):
             // The shared row: tap, the More button, long-press → song menu, swipe → queue.
-            SongRow(song: song) {
+            SongRow(song: song, isCurrent: isCurrent) {
                 if inLibrary, let start = librarySongs.firstIndex(where: { $0.videoId == song.videoId }) {
                     playLibrarySongs(librarySongs, startAt: start)
                 } else {

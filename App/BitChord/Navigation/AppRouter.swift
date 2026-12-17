@@ -19,6 +19,7 @@ final class AppRouter {
     var sheet: AppSheet?
     /// Active browse id whose release-detail inline list search bar is expanded from the top bar.
     var detailSearchingBrowseId: String?
+    var detailReorderingBrowseId: String?
     /// Screen-space frame of the card or button that triggered `.browseActions` or `.songActions`.
     private(set) var menuSourceFrame: CGRect?
     private(set) var menuShowsPreviewCard = true
@@ -59,6 +60,9 @@ final class AppRouter {
 
     func setPath(_ path: [AppRoute], for tab: AppTab) {
         paths[tab] = path
+        if tab == selectedTab, path.last?.browseId != detailReorderingBrowseId {
+            detailReorderingBrowseId = nil
+        }
         if tab == selectedTab, let active = detailSearchingBrowseId {
             let stillOnRoute = switch path.last {
             case .album(let id, _), .playlist(let id, _): id == active
@@ -81,6 +85,7 @@ final class AppRouter {
         }
         selectedTab = tab
         detailSearchingBrowseId = nil
+        detailReorderingBrowseId = nil
         if tab == .search { searchFocusRequest += 1 }
     }
 
@@ -90,6 +95,15 @@ final class AppRouter {
         paths[.search] = []
         detailSearchingBrowseId = nil
         selectedTab = target
+    }
+
+    /// A card opens its playlist first. The playlist's own menus edit the current page.
+    func startPlaylistReorder(_ item: BrowseItem) {
+        if paths[selectedTab]?.last?.browseId != item.browseId {
+            open(.playlist(browseId: item.browseId, seed: item))
+        }
+        detailSearchingBrowseId = nil
+        detailReorderingBrowseId = item.browseId
     }
 
     /// Pushes `route` on the current tab.

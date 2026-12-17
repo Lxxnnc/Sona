@@ -14,7 +14,7 @@ import InnerTube
 ///   find none.
 enum AccountDebugLaunch {
     enum Target: String {
-        case account, discord, profiles, signIn, discordLogin, library
+        case account, discord, profiles, signIn, discordLogin, library, spotify, spotifyImport
         case listenBrainzToken, lastfmLogin, discordToken, discordStatus
     }
 

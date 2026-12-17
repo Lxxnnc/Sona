@@ -12,7 +12,7 @@ import Replay
 /// is real YouTube Music content found by searching; pages load live; every account write succeeds
 /// without being sent.
 @MainActor
-final class CollectionsDemoService: CollectionsService, PlaylistEditing {
+final class CollectionsDemoService: CollectionsService, PlaylistEditing, PlaylistReordering {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-collectionsDemo") }
 
     private let live: LiveCollectionsService
@@ -116,7 +116,19 @@ final class CollectionsDemoService: CollectionsService, PlaylistEditing {
     func addToPlaylist(playlistId: String, videoIds: [String]) async throws -> [String: String] { [:] }
     func removeFromPlaylist(playlistId: String, entries: [PlaylistEntryRef]) async throws {}
     func renamePlaylist(playlistId: String, title: String) async throws {}
-    func moveInPlaylist(playlistId: String, setVideoId: String, successorSetVideoId: String?) async throws {}
+    var playlistReorderer: (any PlaylistReordering)? { self }
+
+    func playlistEntries(browseId: String) async throws -> [Song] {
+        do {
+            return try await repository.playlistEntries(browseId: browseId)
+        } catch {
+            DebugLog.w("CollectionsDemo", "Unable to load playlist entries")
+            throw error
+        }
+    }
+
+    // Demo edits stay in the open page and never reach the remote playlist.
+    func movePlaylistItems(playlistId: String, moves: [PlaylistMove]) async throws {}
     func deletePlaylist(playlistId: String) async throws {}
     func songMenu(videoId: String) async throws -> SongMenu {
         SongMenu(likeStatus: nil, inLibrary: false, addToLibraryToken: nil, removeFromLibraryToken: nil)

@@ -1,9 +1,19 @@
 import AVFoundation
 import BitChordCore
+import Foundation
 import MediaPlayer
 
 extension AudioPlayerEngine {
     // MARK: - Now Playing
+
+    #if os(iOS)
+    /// Reuse the queue's existing cover download for the next Lock Screen update.
+    public func warmLockScreenPortrait(for song: Song, coverData: Data) {
+        guard #available(iOS 26.0, *), nowPlaying != nil,
+              let url = song.artworkURL(at: ArtworkSize.lockScreen) else { return }
+        artwork.warmPortrait(url: url, data: coverData, style: portraitStyle)
+    }
+    #endif
 
     /// Publishes the current item, position and rate to the lock screen. Called on every change
     /// that the system can't extrapolate (item, play/pause, seek, rate) and every sample interval.
@@ -34,6 +44,14 @@ extension AudioPlayerEngine {
             animatedArtworks: storedArtworkOverride != nil ? [] : (art != nil || item.artworkURL == nil || artwork.failedURL == item.artworkURL)
                 ? storedAnimatedArtworks.filter { $0.itemID == nil || $0.itemID == item.id } : []
         ))
+        #if os(iOS)
+        if #available(iOS 26.0, *) {
+            let needsPortrait = art != nil && !clips.contains { NowPlayingInfoBuilder.clipShape(of: $0.pixels) != nil }
+            if let portrait = artwork.portrait(style: needsPortrait ? portraitStyle : .disabled) {
+                info[MPNowPlayingInfoProperty3x4AnimatedArtwork] = portrait
+            }
+        }
+        #endif
         publisher.publish(info)
         publisher.publishPlaybackState(isPlaying: playWhenReady, hasItem: true)
     }
@@ -85,18 +103,24 @@ extension AudioPlayerEngine {
         switch event {
         case .interruptionBegan:
             // The system has already silenced us; remember whether to come back.
+            canResumeOnBluetooth = false
             resumeAfterInterruption = playWhenReady
             if playWhenReady { pausePlayback() }
         case .interruptionEnded(let shouldResume):
             if shouldResume, resumeAfterInterruption { play() }
             resumeAfterInterruption = false
         case .outputDeviceUnavailable:
-            // Headphones out: pause, and don't come back on our own.
+            // A disconnect must never turn a prior manual pause into a resumable one.
             resumeAfterInterruption = false
             if playWhenReady {
                 PlaybackLog.info("output went away; pausing", about: currentItem?.trackID)
                 pausePlayback()
+                canResumeOnBluetooth = true
             }
+        case .bluetoothOutputConnected:
+            guard canResumeOnBluetooth, currentItem != nil, !playWhenReady, !isPlaying,
+                  !hasEnded, lastError == nil, shouldResumeOnBluetooth?() == true else { return }
+            play()
         case .mediaServicesReset:
             PlaybackLog.warning("media services were reset; rebuilding the players", about: currentItem?.trackID)
             recovery.mediaServicesCameBack()

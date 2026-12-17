@@ -1,5 +1,6 @@
 import BitChordCore
 import SwiftUI
+import UIKit
 
 /// The window's root: builds the app once and hands it to every view through the environment.
 ///
@@ -33,6 +34,20 @@ struct AppShell: View {
     @AppStorage(OnboardingScreen.doneKey) private var onboardingDone = false
     @State private var onboardingPresented = false
     @State private var pendingSignIn = false
+    @State private var askingForAnalytics = false
+
+    private var canAskForAnalytics: Bool {
+        AppUsageReporter.isConfigured && !model.launch.isUITest &&
+        onboardingDone && !onboardingPresented && !pendingSignIn &&
+        scenePhase == .active && model.router.sheet == nil &&
+        !model.router.nowPlaying.isPresented && model.settings.appAnalyticsChoice == .undecided
+    }
+
+    private func updateAnalytics() {
+        guard !model.launch.isUITest, scenePhase != .inactive || model.settings.appAnalyticsChoice != .allowed else { return }
+        model.appUsage.update(settings: model.settings, foreground: scenePhase == .active,
+                              isPad: UIDevice.current.userInterfaceIdiom == .pad)
+    }
 
     var body: some View {
         RootTabView()
@@ -55,6 +70,21 @@ struct AppShell: View {
             }
             .onChange(of: scenePhase) { _, phase in
                 model.scenePhaseChanged(phase)
+                updateAnalytics()
+            }
+            .onChange(of: model.settings.appAnalyticsChoice, initial: true) { updateAnalytics() }
+            .task(id: canAskForAnalytics) {
+                guard canAskForAnalytics else { return }
+                do {
+                    try await Task.sleep(for: .milliseconds(850))
+                    if canAskForAnalytics { askingForAnalytics = true }
+                } catch { return }
+            }
+            .alert(L10n.appAnalyticsTitle, isPresented: $askingForAnalytics) {
+                Button(L10n.appAnalyticsAllow) { model.settings.appAnalyticsChoice = .allowed }
+                Button(L10n.appAnalyticsDecline, role: .cancel) { model.settings.appAnalyticsChoice = .declined }
+            } message: {
+                Text(L10n.appAnalyticsMessage)
             }
             .task { model.start() }
             .task {

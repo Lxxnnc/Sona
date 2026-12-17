@@ -37,7 +37,7 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         self.config = config
         sourceConfig = config
         self.environment = environment
-        client = AddonClient(baseUrl: config.baseUrl, session: environment.session, atmosWanted: {
+        client = AddonClient(baseUrl: config.baseUrl, session: environment.session, sourceID: config.id, atmosWanted: {
             await environment.atmosWanted()
         })
     }
@@ -58,6 +58,7 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
                 cachedAllowDownloads = manifest.allowDownloads
             }
             if manifest.bitchordAuth, case .failure(let probeError) = await client.probeSearch() {
+                if let failure = probeError as? AddonAddress.Failure { return .addressBlocked(failure) }
                 if case AddonError.rejected(let probeReason) = probeError {
                     return .rejected(Self.annotatedRejection(probeReason, bitchordAuth: true))
                 }
@@ -70,6 +71,7 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
             let parts = [manifest.displayName.nonBlank, manifest.version.nonBlank.map { "v\($0)" }].compactMap { $0 }
             return .ok(detail: parts.isEmpty ? nil : parts.joined(separator: " "))
         case .failure(let failure):
+            if let blocked = failure as? AddonAddress.Failure { return .addressBlocked(blocked) }
             if case AddonError.rejected(let reason) = failure, reason == AddonClient.bitChordAuthUnsupportedReason {
                 return .rejected(reason)
             }
@@ -78,6 +80,7 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
                 SourcesLog.d("\(displayName): no manifest, but search answers")
                 return .ok(detail: "No manifest · search works")
             }
+            if case .failure(let blocked as AddonAddress.Failure) = probe { return .addressBlocked(blocked) }
             if case .failure(let probeError) = probe,
                case AddonError.rejected(let probeReason) = probeError,
                probeReason == AddonClient.bitChordAuthUnsupportedReason {
@@ -233,7 +236,8 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
             origin: .addon,
             mimeType: answer.mimeType?.nonBlank,
             format: format,
-            durationSeconds: duration
+            durationSeconds: duration,
+            sourceConfigId: configId
         )
 
         // Said out loud rather than left to be sniffed: an addon serving HLS from an extensionless

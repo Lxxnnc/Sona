@@ -65,8 +65,6 @@ public struct LyricsPreferences: Hashable, Sendable, Codable {
     public var translationLanguage: String
     /// Blur on the lines that aren't being sung (`lyricsBlur`).
     public var blurUnfocusedLines: Bool
-    /// Optional user-supplied SpicyLyrics developer key (`spicyLyricsApiKey`).
-    public var spicyLyricsApiKey: String
 
     public init(
         syncedLyricsEnabled: Bool = true,
@@ -75,8 +73,7 @@ public struct LyricsPreferences: Hashable, Sendable, Codable {
         prioritizeSyllableSync: Bool = false,
         offsetMs: Int = 0,
         translationLanguage: String = "",
-        blurUnfocusedLines: Bool = true,
-        spicyLyricsApiKey: String = ""
+        blurUnfocusedLines: Bool = true
     ) {
         self.syncedLyricsEnabled = syncedLyricsEnabled
         self.enabledSources = enabledSources
@@ -85,7 +82,6 @@ public struct LyricsPreferences: Hashable, Sendable, Codable {
         self.offsetMs = LyricsOffset.clamp(offsetMs)
         self.translationLanguage = translationLanguage
         self.blurUnfocusedLines = blurUnfocusedLines
-        self.spicyLyricsApiKey = spicyLyricsApiKey
     }
 
     /// What a fresh install has.
@@ -110,7 +106,10 @@ public struct LyricsResult: Hashable, Sendable {
     public var source: LyricsSource
     public var lines: [LyricLine]
 
-    public init(source: LyricsSource, lines: [LyricLine]) {
+    public var spicyCredit: SpicyLyricsCredit?
+
+    public init(source: LyricsSource, lines: [LyricLine], spicyCredit: SpicyLyricsCredit? = nil) {
+        self.spicyCredit = spicyCredit
         self.source = source
         self.lines = lines
     }

@@ -30,18 +30,20 @@ struct LyricsPanel: View {
     @State private var clock = LyricFrameClock()
 
     private var session: LyricsSession? { injectedSession ?? ownSession }
+    private var exportableLines: [LyricLine]? { session?.allowsExport == true ? session?.lines : nil }
     private var translation: LyricsTranslationController { injectedTranslation ?? ownTranslation }
     private var trackKey: String { player?.currentSong?.videoId ?? "" }
 
     var body: some View {
         LyricsPanelContent(
             lines: session?.lines ?? [],
-            subLines: translation.subLines,
+            subLines: session?.allowsExport == false ? nil : translation.subLines,
             looking: !(session?.isChecked ?? false),
             trackKey: trackKey,
             clock: clock,
             isPlaying: player?.isPlaying ?? false,
             translation: translation,
+            spicyCredit: session?.spicyCredit,
             onSeek: seek
         )
         .background {
@@ -58,7 +60,7 @@ struct LyricsPanel: View {
         .onChange(of: translationKey, initial: true) {
             translation.configure(
                 trackId: trackKey,
-                lines: session?.lines,
+                lines: exportableLines,
                 preferredLanguage: settings.translationLanguage,
                 appLanguageTag: LanguageBundle.override ?? LyricsTranslationTarget.appLanguageTag
             )
@@ -68,7 +70,7 @@ struct LyricsPanel: View {
         // and the sheet draws them, so a new track or a re-fetched verse starts the pick over rather
         // than leaving stale indices behind.
         .onChange(of: shareKey, initial: true) {
-            share?.configure(song: player?.currentSong, trackKey: trackKey, lines: session?.lines ?? [],
+            share?.configure(song: player?.currentSong, trackKey: trackKey, lines: exportableLines ?? [],
                              subLines: translation.subLines,
                              artworkUrl: player?.currentSong?.thumbnailUrl)
         }
@@ -95,7 +97,7 @@ struct LyricsPanel: View {
     /// song usually has the same line count and first line but different timings, and the
     /// translation and the strip must follow it.
     private var translationKey: TranslationKey {
-        TranslationKey(track: trackKey, language: settings.translationLanguage, lines: session?.lines,
+        TranslationKey(track: trackKey, language: settings.translationLanguage, lines: exportableLines,
                        session: session.map(ObjectIdentifier.init))
     }
 
@@ -116,14 +118,15 @@ struct LyricsPanel: View {
     }
 
     private var shareKey: ShareKey {
-        ShareKey(song: player?.currentSong, lines: session?.lines ?? [], subLines: translation.subLines,
+        ShareKey(song: player?.currentSong, lines: exportableLines ?? [], subLines: translation.subLines,
                  artworkUrl: player?.currentSong?.thumbnailUrl)
     }
 
     private var ownLookupKey: String {
         guard injectedSession == nil, ownSession != nil, let player, let song = player.currentSong else { return "" }
         let sources = settings.lyricsSources.map(\.rawValue).sorted().joined(separator: ",")
-        return "\(song.videoId)|\(player.duration > 0)|\(settings.syncedLyrics)|\(sources)"
+        let expiry = BetterLyricsConnection.shared.expiresAt?.timeIntervalSince1970 ?? 0
+        return "\(song.videoId)|\(player.duration > 0)|\(settings.syncedLyrics)|\(sources)|\(expiry)"
     }
 
     /// The panel on its own does the player's lookup (the same inputs MainViewModel uses).
@@ -200,6 +203,7 @@ struct LyricsPanelContent: View {
     let clock: LyricFrameClock
     let isPlaying: Bool
     let translation: LyricsTranslationController
+    var spicyCredit: SpicyLyricsCredit? = nil
     let onSeek: (Int) -> Void
 
     @Environment(AppSettings.self) private var settings
@@ -221,6 +225,7 @@ struct LyricsPanelContent: View {
             } else {
                 LyricsList(
                     model: model,
+                    spicyCredit: spicyCredit,
                     subLines: subLines,
                     trackKey: trackKey,
                     clock: clock,
@@ -233,14 +238,14 @@ struct LyricsPanelContent: View {
                     particleTrigger: reduceMotion ? 0 : translation.transition,
                     picking: picking,
                     picks: share?.picks ?? [],
-                    canPick: share != nil,
+                    canPick: share != nil && spicyCredit == nil,
                     onPick: { refused(share?.pick($0) ?? false) },
                     onToggle: { refused(share?.toggle($0) ?? false) },
                     onSeek: onSeek
                 )
             }
             LyricsTranslationDiscs(translation: translation, hasLyrics: !lines.isEmpty,
-                                   shown: chrome.active && chrome.controlsOpen && !picking)
+                                   shown: chrome.active && chrome.controlsOpen && !picking && spicyCredit == nil)
                 .padding(.bottom, 4)
             // The bar arrives and leaves without a transition of its own: it is an instruction over
             // the words, and one that has to be legible the instant it is on.
@@ -304,6 +309,7 @@ struct LyricsPanelContent: View {
 /// The scrolling stack of lines, its auto-follow, and the hand-scroll hand-over.
 private struct LyricsList: View {
     let model: LyricsPanelModel
+    let spicyCredit: SpicyLyricsCredit?
     let subLines: [LyricLine]?
     let trackKey: String
     let clock: LyricFrameClock
@@ -362,6 +368,13 @@ private struct LyricsList: View {
         return LyricsPanelMetrics.followTop
     }
 
+    private func contributor(_ role: String, _ person: SpicyLyricsCredit.Contributor) -> some View {
+        HStack {
+            Text(role)
+            Link(destination: person.url) { Text(verbatim: person.username).underline() }
+        }
+    }
+
     // The lyric lead is in song time, while SwiftUI animations run in real time.
     private var runUpMs: Int {
         let lead = LyricFocus.scrollLeadMs(model.lines, positionMs: clock.positionMs)
@@ -390,6 +403,20 @@ private struct LyricsList: View {
                                 visibleRows.remove(index)
                                 rowTops.tops[index] = nil
                             }
+                    }
+                    if let spicyCredit {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(verbatim: "Spicy Lyrics · BetterLyrics").font(.subheadline.bold())
+                            contributor(L10n.spicyLyricsUploaded, spicyCredit.uploader)
+                            if let maker = spicyCredit.maker {
+                                contributor(L10n.spicyLyricsMade, maker)
+                            }
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(.white.opacity(0.8))
+                        .tint(.white)
+                        .padding(.horizontal, LyricsPanelMetrics.glowRoom)
+                        .padding(.vertical, 20)
                     }
                 }
                 .padding(.horizontal, max(chrome.bleed - LyricsPanelMetrics.glowRoom, 0))

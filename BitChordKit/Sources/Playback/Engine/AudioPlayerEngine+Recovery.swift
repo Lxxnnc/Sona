@@ -85,7 +85,7 @@ extension AudioPlayerEngine {
     private func recordFailure(item: PlayableItem, error: Error, at position: TimeInterval) {
         let verdict = RecoveryLedger.permanentVerdict(in: error)
         let decision = recovery.recordFailure(itemID: item.id, verdict: verdict)
-        let message = "Playback failed: \(verdict ?? Self.describe(error))"
+        let message = verdict ?? "Playback failed: \(Self.describe(error))"
         switch decision {
         case .retry(let attempt):
             lastError = PlaybackError(itemID: item.id, message: message, isPermanent: false, attempt: attempt, willRetry: true)
@@ -241,8 +241,9 @@ extension AudioPlayerEngine {
     /// listener. An error doesn't clear the intent to play, so the next track resumes exactly as
     /// far as the listener had asked.
     func skipPastUnplayable(_ item: PlayableItem, reason: String) {
-        guard let next = upcomingItem else {
-            PlaybackLog.warning("\(reason) — and nothing after it in the queue", about: item.trackID)
+        guard let next = upcomingItem, next.id != item.id else {
+            PlaybackLog.warning("\(reason) — no different track to skip to", about: item.trackID)
+            if lastError?.isPermanent == true { pause() }
             return
         }
         PlaybackLog.warning("\(reason) — skipping to the next track", about: item.trackID)

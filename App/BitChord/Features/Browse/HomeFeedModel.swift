@@ -1,5 +1,6 @@
 import BitChordCore
 import Foundation
+import InnerTube
 import os
 
 private let homeFeedLog = Logger(subsystem: "com.music.bitchord", category: "HomeFeed")
@@ -14,7 +15,12 @@ private let homeFeedLog = Logger(subsystem: "com.music.bitchord", category: "Hom
 @MainActor
 @Observable
 final class HomeFeedModel {
+    /// A category has its own shelves and continuation. The main feed owns the chip row.
+    let category: HomeChip?
+    private(set) var chips: [HomeChip] = []
     private(set) var state: LoadState<[HomeShelf]> = .loading
+    /// Recents or a supplement can arrive before the main request that supplies Speed dial.
+    private(set) var awaitingInitialHome = true
     /// Signed in and the history request is still out: Recents' skeleton leads the page.
     private(set) var recentlyPlayedLoading = false
     /// Pull to refresh in flight (the content stays up).
@@ -32,14 +38,58 @@ final class HomeFeedModel {
 
     private(set) var continuation: String?
     private var pagingMore = false
+    private(set) var pageFailed = false
     private var pendingShelves = 0
     private var seenTitles: Set<String> = []
     private var generation = 0
     private let supplementIds: [String]
     private static let recentsFeedKey = "recents"
 
-    init(supplementIds: [String] = BrowseCatalogDefaults.homeSupplementBrowseIds) {
+    /// Keep the fetched shelves intact so changing preferences never needs a reload.
+    func visibleShelves(hideRecents: Bool, hideVideos: Bool) -> [HomeShelf] {
+        guard let shelves = state.value else { return [] }
+        guard hideRecents || hideVideos else { return shelves }
+        return shelves.compactMap { shelf in
+            if hideRecents && shelf.feedKey == Self.recentsFeedKey { return nil }
+            guard hideVideos else { return shelf }
+            guard shelf.layout != .video else { return nil }
+            var filtered = shelf
+            filtered.items.removeAll { $0.isVideo }
+            return filtered.items.isEmpty ? nil : filtered
+        }
+    }
+
+    init(category: HomeChip? = nil, supplementIds: [String] = BrowseCatalogDefaults.homeSupplementBrowseIds) {
+        self.category = category
         self.supplementIds = supplementIds
+    }
+
+    /// Refresh in place, retaining the last usable page if YouTube is temporarily unavailable.
+    func loadCategory(_ catalog: YTMusicRepository) async {
+        guard let category, !refreshing else { return }
+        generation += 1
+        let mine = generation
+        refreshing = true
+        pagingMore = false
+        pageFailed = false
+        if state.value == nil { state = .loading }
+        defer { refreshing = false }
+        do {
+            let page = try await catalog.home(category: category)
+            guard generation == mine, !Task.isCancelled else { return }
+            var titles = Set<String>()
+            let shelves = page.shelves.map(Self.dedupedItems).filter {
+                !$0.items.isEmpty && titles.insert($0.feedKey).inserted
+            }
+            if shelves.isEmpty, state.value?.isEmpty == false { return }
+            seenTitles = titles
+            continuation = shelves.isEmpty ? nil : page.continuation
+            state = .success(shelves)
+        } catch {
+            guard generation == mine, !Task.isCancelled else { return }
+            homeFeedLog.error("Home category failed: \(error.localizedDescription, privacy: .public)")
+            if state.value == nil { state = .error(BrowseErrorText.friendly(error)) }
+        }
     }
 
     /// Whether the feed was loaded for `listener` (nil = signed out).
@@ -56,9 +106,12 @@ final class HomeFeedModel {
         generation += 1
         let mine = generation
         loadedFor = .some(listener)
+        chips = []
         let snapshot = listener.flatMap { snapshots.removeValue(forKey: $0) }
         state = snapshot.map { LoadState.success($0) } ?? .loading
+        awaitingInitialHome = snapshot == nil
         continuation = nil
+        pageFailed = false
         // Only what this load has published: a snapshot's shelves are stand-ins, each replaced in
         // place by its fresh copy as it lands, never a reason to drop that copy.
         seenTitles.removeAll()
@@ -69,10 +122,14 @@ final class HomeFeedModel {
 
         await withTaskGroup(of: Void.self) { group in
             group.addTask { @MainActor in
-                defer { self.shelfRequestSettled(mine) }
+                defer {
+                    if self.generation == mine { self.awaitingInitialHome = false }
+                    self.shelfRequestSettled(mine)
+                }
                 do {
                     let feed = try await catalog.home()
                     guard self.generation == mine else { return }
+                    self.chips = feed.chips
                     self.continuation = feed.continuation
                     self.publish(feed.shelves)
                 } catch {
@@ -125,11 +182,13 @@ final class HomeFeedModel {
     private func fetchRefresh(_ catalog: BrowseCatalog, listener: String?, signedIn: Bool) async {
         guard !refreshing else { return }
         refreshing = true
+        awaitingInitialHome = false
         defer { refreshing = false }
         generation += 1
         let mine = generation
         loadedFor = .some(listener)
         pagingMore = false
+        pageFailed = false
         pendingShelves = 0
 
         let preservedRecents = signedIn
@@ -183,6 +242,7 @@ final class HomeFeedModel {
                 switch outcome {
                 case .core(.success(let feed)):
                     coreLanded = true
+                    if !feed.chips.isEmpty { chips = feed.chips }
                     continuation = feed.continuation
                     seenTitles.removeAll()
                     var rebuilt: [HomeShelf] = []
@@ -240,11 +300,22 @@ final class HomeFeedModel {
     /// The next page, as the list nears its end. A no-op while a page is in flight, once the feed
     /// is exhausted, or before the first page landed — `continuation` covers all three.
     func loadMore(_ catalog: BrowseCatalog) async {
-        guard let token = continuation, !pagingMore else { return }
+        guard let token = continuation, !pagingMore, !refreshing else { return }
         let mine = generation
         pagingMore = true
+        pageFailed = false
         defer { if generation == mine { pagingMore = false } }
-        guard let feed = try? await catalog.moreHome(token: token), generation == mine else { return }
+        let feed: HomeFeed
+        do {
+            feed = try await catalog.moreHome(token: token)
+        } catch {
+            guard generation == mine else { return }
+            // If a filter hid the last visible shelf, an automatic retry would never scroll away.
+            pageFailed = true
+            homeFeedLog.error("Home pagination failed: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        guard generation == mine else { return }
         let existing = (state.value ?? []).filter { seenTitles.contains($0.feedKey) }
         var published = existing
         var added: [HomeShelf] = []
@@ -255,7 +326,7 @@ final class HomeFeedModel {
         }
         // A page with nothing new means the feed has looped back on itself rather than run dry
         // with a token still attached: treat it as exhausted so scrolling can't spin here.
-        continuation = added.isEmpty ? nil : feed.continuation
+        continuation = added.isEmpty || feed.continuation == token ? nil : feed.continuation
         if !added.isEmpty { state = .success((state.value ?? []) + added) }
     }
 
@@ -308,7 +379,7 @@ final class HomeFeedModel {
         let cleaned = Self.dedupedItems(shelf)
         guard !cleaned.items.isEmpty else { return nil }
         guard !seenTitles.contains(cleaned.feedKey) else { return nil }
-        if cleaned.feedKey != Self.recentsFeedKey {
+        if category == nil && cleaned.feedKey != Self.recentsFeedKey {
             let candidateKeys = Set(cleaned.items.map(Self.itemKey))
             let candidateTopic = Self.canonicalShelfTopic(cleaned.title)
             let overlapsExisting = existing.contains { prior in
@@ -349,5 +420,93 @@ final class HomeFeedModel {
         if let videoId = item.videoId, !videoId.isEmpty { return "v:\(videoId)" }
         if let browseId = item.browseId, !browseId.isEmpty { return "b:\(browseId)" }
         return "t:\(item.title.lowercased())|\(item.subtitle.lowercased())"
+    }
+}
+
+/// The editor and Home share the same shelf identities, localized titles and natural order.
+@MainActor
+struct HomeFeedSections {
+    let rows: [HomeLayout.Section]
+    let speedDialKey: String?
+    let shelves: [HomeShelf]
+    let shelfIndices: [String: Int]
+
+    init(feed: HomeFeedModel, settings: AppSettings, editing: Bool = false) {
+        let isHome = feed.category == nil
+        let layout = isHome ? settings.homeLayout : HomeLayout()
+        let source = feed.visibleShelves(hideRecents: isHome && !editing && settings.hideRecents,
+                                         hideVideos: settings.hideHomeVideos)
+        let dial = isHome && settings.homeSpeedDial ? source.first {
+            !$0.items.isEmpty && ShelfLocalization.isSpeedDialSource($0.title)
+        } : nil
+        let dialKey = dial.map { HomeLayout.shelfKey($0.title) }
+        speedDialKey = dialKey
+
+        var byKey: [String: HomeShelf] = [:]
+        var natural: [HomeLayout.Section] = []
+        for shelf in source {
+            let key = HomeLayout.shelfKey(shelf.title)
+            guard byKey[key] == nil else { continue }
+            byKey[key] = shelf
+            let title = editing ? ShelfLocalization.title(shelf.title) : shelf.title
+            natural.append(.init(key: key, title: title))
+        }
+
+        if isHome {
+            if let dialKey { natural.removeAll { $0.key == dialKey } }
+            if byKey[HomeLayout.recents] == nil, feed.recentlyPlayedLoading {
+                natural.insert(.init(key: HomeLayout.recents, title: L10n.shelfRecents), at: 0)
+            }
+            // Place moods after the first available shelf. A missing Recents row cannot move it.
+            let first = natural.firstIndex { $0.key != HomeLayout.recents || !settings.hideRecents }
+            let moodIndex = first.map { $0 + 1 } ?? natural.count
+            natural.insert(.init(key: HomeLayout.moods, title: BrowseStrings.findYourMood), at: moodIndex)
+            natural.insert(.init(key: HomeLayout.topPicks, title: BrowseStrings.topPicksForYou), at: 0)
+            if let dialKey { natural.insert(.init(key: dialKey, title: L10n.speedDial), at: 0) }
+        }
+        var ordered = layout.arranged(natural, editing: editing)
+        if isHome {
+            if !editing { ordered.removeAll { settings.homeSectionHiddenBySwitch($0.key) } }
+            // A newly enabled Speed dial leads unless the listener already positioned that shelf.
+            if let dialKey, !layout.sections.contains(where: { $0.key == dialKey }),
+               let index = ordered.firstIndex(where: { $0.key == dialKey }), index > 0 {
+                ordered.insert(ordered.remove(at: index), at: 0)
+            }
+        }
+        rows = ordered
+        var indices: [String: Int] = [:]
+        var displayed: [HomeShelf] = []
+        for row in ordered {
+            if let shelf = byKey[row.key] {
+                indices[row.key] = displayed.count
+                displayed.append(shelf)
+            }
+        }
+        shelfIndices = indices
+        shelves = displayed
+    }
+}
+
+extension AppSettings {
+    /// The original Content Preferences switches remain in force when restoring the default order.
+    func homeSectionHiddenBySwitch(_ key: String) -> Bool {
+        switch key {
+        case HomeLayout.topPicks: hideTopPicks
+        case HomeLayout.recents: hideRecents
+        case HomeLayout.moods: hideHomeMoods
+        default: false
+        }
+    }
+
+    func showHomeSection(_ key: String) {
+        switch key {
+        case HomeLayout.topPicks: hideTopPicks = false
+        case HomeLayout.recents: hideRecents = false
+        case HomeLayout.moods: hideHomeMoods = false
+        default: break
+        }
+        if let index = homeLayout.sections.firstIndex(where: { $0.key == key && !$0.visible }) {
+            homeLayout.sections[index].visible = true
+        }
     }
 }

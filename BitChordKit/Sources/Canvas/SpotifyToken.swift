@@ -88,8 +88,10 @@ public actor CanvasSpotifyTokenStore {
         self.harvester = harvester
     }
 
-    public func accessToken() async -> String? {
-        guard await isEnabled() else { return nil }
+    public func accessToken(respectingDisableSwitch: Bool = true) async -> String? {
+        if respectingDisableSwitch {
+            guard await isEnabled() else { return nil }
+        }
         let spDc = await cookie()
         if spDc.isBlankForCanvas { return nil }
 
@@ -100,7 +102,10 @@ public actor CanvasSpotifyTokenStore {
             return cachedAccessToken
         }
 
-        guard let harvester, await isEnabled() else { return nil }
+        guard let harvester else { return nil }
+        if respectingDisableSwitch {
+            guard await isEnabled() else { return nil }
+        }
         // One web-view load per cookie at a time: lookups arriving while it runs wait for the same
         // token (Android serialises these behind a mutex).
         let harvest: Task<CanvasHarvestedToken?, Never>
@@ -127,8 +132,10 @@ public actor CanvasSpotifyTokenStore {
     /// 429. Best-effort: with no client token the caller just sends the bearer alone and takes
     /// whatever the endpoint does with that. Requires `accessToken()` to have already
     /// succeeded once, since the client id it needs comes off that response.
-    public func clientToken() async -> String? {
-        guard await isEnabled() else { return nil }
+    public func clientToken(respectingDisableSwitch: Bool = true) async -> String? {
+        if respectingDisableSwitch {
+            guard await isEnabled() else { return nil }
+        }
         let now = Date()
         if let cachedClientToken, now < clientTokenExpiresAt.addingTimeInterval(-Self.tokenRefreshMargin) {
             return cachedClientToken
@@ -138,7 +145,10 @@ public actor CanvasSpotifyTokenStore {
             canvasLogDebug("CanvasSpotifyTokenStore: no client id yet (access token not minted); skipping client token")
             return nil
         }
-        guard let sessionInfo = await session(), await isEnabled() else { return nil }
+        guard let sessionInfo = await session() else { return nil }
+        if respectingDisableSwitch {
+            guard await isEnabled() else { return nil }
+        }
 
         let payload = """
         {"client_data":{"client_version":"\(sessionInfo.clientVersion)","client_id":"\(clientId)",\

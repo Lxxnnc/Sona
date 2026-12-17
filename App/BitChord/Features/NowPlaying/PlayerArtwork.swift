@@ -1,6 +1,7 @@
 import BitChordCore
 import Canvas
 import Observation
+import Playback
 import PlaybackQueue
 import SwiftUI
 import Theming
@@ -103,7 +104,7 @@ final class PlayerArtworkLoader {
 @MainActor
 final class PlayerArtworkWarmer {
     /// Skipping through several tracks in a row warms only where it comes to rest.
-    static let settleDelay: Duration = .seconds(1.5)
+    nonisolated static let settleDelay: Duration = .seconds(1.5)
 
     private let images: ArtworkImageCache
     private let palettes: ArtworkPaletteCache
@@ -122,19 +123,31 @@ final class PlayerArtworkWarmer {
     }
 
     /// Warms `songs` once the queue has stayed put for ``settleDelay``.
-    func schedule(_ songs: [Song]) {
+    func schedule(_ songs: [Song], next: Song?, engine: AudioPlayerEngine) {
         pending?.cancel()
-        pending = Task { [self] in
-            try? await Task.sleep(for: delay)
-            guard !Task.isCancelled else { return }
-            await warm(songs)
+        pending = Task { [self, weak engine] in
+            do {
+                try await Task.sleep(for: delay)
+                // Prepare Next before waiting on a slow or unavailable previous cover.
+                for song in songs.reversed() {
+                    try Task.checkCancellation()
+                    await warm([song])
+                    guard let engine, engine.portraitStyle != .disabled, song.id == next?.id,
+                          let url = PlayerArtworkLoader.url(for: song),
+                          let data = await images.cachedCoverData(for: url) else { continue }
+                    try Task.checkCancellation()
+                    engine.warmLockScreenPortrait(for: song, coverData: data)
+                }
+            } catch {
+                if !Task.isCancelled { DebugLog.w("LockArtwork", "Unable to pre-render the next cover", error: error) }
+            }
         }
     }
 
     func warm(_ songs: [Song]) async {
         let urls = songs.compactMap(PlayerArtworkLoader.url(for:))
         let size = ArtworkSize.player
-        for url in urls {
+        for url in urls where !Task.isCancelled {
             // Unsized, the key the player draws its cover from.
             async let cover = images.image(for: url)
             async let mesh = palettes.mesh(for: url, artPixels: size)

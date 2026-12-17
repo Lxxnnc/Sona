@@ -125,7 +125,7 @@ struct PlayerSongMenuOverlayHost: View {
                     snapshot = MenuBackdropRenderer.capture(
                         window: hostWindow,
                         blurPoints: 22.0,
-                        saturation: 1.25
+                        saturation: settings.disableBlendEffects ? 0 : 1.25
                     )
                 }
                 if presentedSong?.videoId != current.videoId {
@@ -211,7 +211,7 @@ private struct PlayerSongMenuOverlay: View {
     @State private var overlayGlobalOrigin: CGPoint = .zero
 
     private var store: CollectionsStore { CollectionsStore.shared(for: app) }
-    private var isOffline: Bool { song.localUri != nil }
+    private var isOffline: Bool { song.localUri != nil || LocalPlaylistStore.isDeviceSong(song) }
     private var isRegularWidth: Bool { size.width >= 680 }
     private var albumId: String? { nonEmpty(song.albumId) ?? nonEmpty(loader.links?.albumId) }
     private var artistId: String? { nonEmpty(song.artistId) ?? nonEmpty(loader.links?.artistId) }
@@ -369,7 +369,6 @@ private struct PlayerSongMenuOverlay: View {
         let offersVersion = !player.isInParty && !isOffline
         let hasVersionGroup = quality != nil || offersVersion
 
-        let downloadRow = SongDownloadRowState.resolve(song: song, isOffline: isOffline, accent: .white, store: store)
         let specs = loader.resolvedAudioSpecs(for: song, downloadLibrary: app.downloadLibrary)
 
         if hasQuickActions {
@@ -381,8 +380,10 @@ private struct PlayerSongMenuOverlay: View {
             versionGroupRows(quality: quality, offersVersion: offersVersion)
         }
 
-        if canRate {
+        let canAdd = canRate || LocalPlaylistStore.isDeviceSong(song)
+        if canAdd {
             if hasQuickActions || hasVersionGroup { FrostedMenuGroupDivider() }
+            if LocalPlaylistStore.isDeviceSong(song) { DeviceLikeRow(song: song) }
             FrostedMenuRow(symbol: AppSymbol.playlistAdd, label: L10n.addToPlaylist, identifier: "songActions.addToPlaylist") {
                 onRequestDismiss(true) {
                     app.router.present(.playlistPicker([song]))
@@ -390,7 +391,7 @@ private struct PlayerSongMenuOverlay: View {
             }
         }
 
-        if hasQuickActions || hasVersionGroup || canRate { FrostedMenuGroupDivider() }
+        if hasQuickActions || hasVersionGroup || canAdd { FrostedMenuGroupDivider() }
         FrostedMenuRow(symbol: AppSymbol.radio, label: L10n.startRadio, identifier: "songActions.radio") {
             onRequestDismiss(false) {
                 Task { await player.startRadio(from: song) }
@@ -402,17 +403,7 @@ private struct PlayerSongMenuOverlay: View {
         FrostedMenuRow(symbol: AppSymbol.addToQueue, label: L10n.addToQueue, identifier: "songActions.addToQueue") {
             onRequestDismiss(false) { player.addToQueue([song]) }
         }
-        if let downloadRow {
-            FrostedMenuRow(
-                symbol: downloadRow.symbol,
-                label: downloadRow.label,
-                value: downloadRow.value,
-                tint: downloadRow.tint,
-                valueColor: downloadRow.accent,
-                identifier: "songActions.download",
-                action: downloadRow.action
-            )
-        }
+        SongDownloadRow(song: song, isOffline: isOffline, accent: .white)
         if loader.inCache {
             FrostedMenuRow(symbol: "trash", label: "Remove from cache", identifier: "songActions.removeFromCache") {
                 onRequestDismiss(false) {
@@ -610,10 +601,12 @@ struct FrostedMenuQuickTile: View {
             Image(systemName: symbol)
                 .font(AppFont.sized(20, weight: .regular))
                 .foregroundStyle(highlighted ? ink : ink.opacity(0.90))
+                .artworkInk(darkMenu: true)
                 .frame(height: 22)
             Text(label)
                 .font(AppFont.sized(12, weight: .medium))
                 .foregroundStyle(ink.opacity(highlighted ? 0.96 : 0.80))
+                .artworkInk(darkMenu: true)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -719,6 +712,7 @@ struct FrostedMenuGroupDivider: View {
 struct FrostedMenuRow: View {
     let symbol: String
     let label: String
+    var labelLines: Int? = 2
     var subtitle: String?
     var value: String?
     var tint: Color?
@@ -736,17 +730,20 @@ struct FrostedMenuRow: View {
                 Image(systemName: symbol)
                     .font(AppFont.sized(18, weight: .regular))
                     .foregroundStyle((tint ?? ink.opacity(0.90)).opacity(enabled ? 1 : 0.38))
+                    .artworkInk(darkMenu: true)
                     .frame(width: 24)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(label)
                         .font(AppFont.sized(16, weight: .regular))
                         .foregroundStyle(ink.opacity(enabled ? 0.92 : 0.38))
-                        .lineLimit(2)
+                        .artworkInk(darkMenu: true)
+                        .lineLimit(labelLines)
                     if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)
                             .font(AppFont.sized(13, weight: .regular))
                             .foregroundStyle(ink.opacity(enabled ? 0.58 : 0.30))
+                            .artworkInk(darkMenu: true)
                             .lineLimit(1)
                     }
                 }
@@ -813,6 +810,7 @@ struct FrostedMenuRowButtonStyle: ButtonStyle {
 /// Static CoreImage pre-blurred smoked-glass backdrop locked to window coordinates so opening or
 /// closing the menu fades smoothly with zero blur halo or background zoom.
 private struct MenuFrostedBackdrop: View {
+    @Environment(AppSettings.self) private var settings
     let shape: RoundedRectangle
     let origin: CGPoint
     let overlayGlobalOrigin: CGPoint
@@ -822,7 +820,7 @@ private struct MenuFrostedBackdrop: View {
     let reduceBlur: Bool
 
     var body: some View {
-        let veilOpacity: Double = 0.56
+        let veilOpacity: Double = settings.disableBlendEffects ? 0.70 : 0.56
 
         if reduceBlur {
             shape.fill(Color(red: 0.11, green: 0.11, blue: 0.12).opacity(0.96))
@@ -846,7 +844,7 @@ private struct MenuFrostedBackdrop: View {
                                 .scaledToFill()
                                 .frame(width: canvasSize.width, height: canvasSize.height)
                                 .offset(x: -origin.x, y: -origin.y)
-                                .saturation(1.3)
+                                .saturation(settings.disableBlendEffects ? 0 : 1.3)
                                 .blur(radius: 24, opaque: true)
                         } else {
                             Color(red: 0.08, green: 0.08, blue: 0.09)

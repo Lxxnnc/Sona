@@ -1,3 +1,4 @@
+import BitChordCore
 import CryptoKit
 import Foundation
 
@@ -38,7 +39,8 @@ public final class LyricsDiskStore: Sendable {
     }
 
     public func save(_ result: LyricsResult, for videoId: String) {
-        guard let file = file(for: videoId),
+        // Community syncs stay in the current playback session only.
+        guard result.source != .spicyLyrics, let file = file(for: videoId),
               let data = try? JSONEncoder().encode(Saved(version: Self.version, source: result.source.rawValue, lines: result.lines)) else { return }
         if !FileManager.default.fileExists(atPath: directory.path) {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -57,6 +59,12 @@ public final class LyricsDiskStore: Sendable {
         guard let file = file(for: videoId), let data = try? Data(contentsOf: file),
               let saved = try? JSONDecoder().decode(Saved.self, from: data), saved.version == Self.version,
               let source = LyricsSource(rawValue: saved.source), !saved.lines.isEmpty else { return nil }
+        if source == .spicyLyrics {
+            // Pre-migration responses lack attribution and a trustworthy fetch date.
+            do { try FileManager.default.removeItem(at: file) }
+            catch { DebugLog.w("Lyrics", "Could not discard a legacy community sync", error: error) }
+            return nil
+        }
         return LyricsResult(source: source, lines: saved.lines)
     }
 

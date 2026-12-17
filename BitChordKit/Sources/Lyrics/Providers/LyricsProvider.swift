@@ -12,17 +12,14 @@ public struct LyricsProviderRequest: Hashable, Sendable {
     public var album: String?
     /// The recording, where the caller or `BiniLyricsProvider` identified it.
     public var isrc: String?
-    /// Optional user-supplied SpicyLyrics developer API key.
-    public var spicyLyricsApiKey: String
 
-    public init(videoId: String, title: String, artist: String, durationMs: Int, album: String? = nil, isrc: String? = nil, spicyLyricsApiKey: String = "") {
+    public init(videoId: String, title: String, artist: String, durationMs: Int, album: String? = nil, isrc: String? = nil) {
         self.videoId = videoId
         self.title = title
         self.artist = artist
         self.durationMs = durationMs
         self.album = album
         self.isrc = isrc
-        self.spicyLyricsApiKey = spicyLyricsApiKey
     }
 
     /// Kotlin's `(durationMs / 1000).toInt()`.
@@ -35,7 +32,10 @@ public struct LyricsProviderAnswer: Hashable, Sendable {
     public var lines: [LyricLine]
     public var isrc: String?
 
-    public init(lines: [LyricLine], isrc: String? = nil) {
+    public var spicyCredit: SpicyLyricsCredit?
+
+    public init(lines: [LyricLine], isrc: String? = nil, spicyCredit: SpicyLyricsCredit? = nil) {
+        self.spicyCredit = spicyCredit
         self.lines = lines
         self.isrc = isrc
     }

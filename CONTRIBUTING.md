@@ -94,6 +94,27 @@ The repository has an `.editorconfig` for indentation and line endings: 4 spaces
 - Name test classes after the behaviour they check (`QueueShuffleTests`), not after the Android file.
 - App tests go in `App/BitChordTests/<Area>`.
 
+## Writing release notes
+
+Start the GitHub release body with a short Highlights section. The iOS update checker shows up to four highlights and keeps known issues visible. Use one plain-language sentence per bullet, ideally under 105 characters. Describe what listeners can do or what changed for them. Put additional changes under descriptive headings and omit empty sections.
+
+Example release body
+
+    ## Highlights
+    - Adjust playback speed from 0.5× to 2×.
+    - Find cached songs by artist or album.
+
+    ## Fixes
+    - Switching profiles now keeps the selected account signed in.
+
+    ## Known issues
+    - Fullscreen lyrics may briefly pause between lines on some tracks.
+
+    ## Installation
+    Add signing instructions, download links and checksums here.
+
+Keep issue links, contributor credits and implementation details under separate Credits or Technical details headings. Readers can follow the GitHub link for those sections.
+
 ## Review
 
 A maintainer reviews and approves every pull request before it merges. Review looks at correctness, fit with the Android behaviour and the module boundaries, and maintainability.

@@ -4,10 +4,11 @@ import os
 
 /// Where the player gets its lyrics.
 ///
-/// Thirteen sources (`LyricsSource`), tried in the user's priority order:
+/// Lyric sources (`LyricsSource`), tried in the user's priority order:
 ///  - lrc.red — Apple Music TTML directly by ISRC or search, word-synced without a middleman.
 ///  - BiniLyrics and BetterLyrics — Apple Music TTML, per-syllable, from
 ///    independent hosts so one having a bad day doesn't cost the timing.
+///  - Spicy Lyrics — attributed TTML from a verified BetterLyrics session.
 ///  - LyricsPlus — the YouLy+ backend; finest timing of the lot, flakiest hosting.
 ///  - SimpMusic — keyed on the video id, so it can't fetch the wrong edit.
 ///  - Unison — contributed rather than licensed; thin, occasionally the only place a track exists.
@@ -77,7 +78,7 @@ public final class LyricsRepository: Sendable {
             .biniLyrics: bini,
             .betterLyrics: BetterLyricsProvider(endpoint: .apple, session: session),
             .betterLyricsPortato: BetterLyricsProvider(endpoint: .portato, session: session),
-            .spicyLyrics: SpicyLyricsProvider(session: session),
+            .spicyLyrics: SpicyLyricsProvider(),
             .lyricsPlus: LyricsPlusProvider(session: session),
             .simpMusic: SimpMusicProvider(session: session),
             .unison: UnisonProvider(session: session),
@@ -105,7 +106,6 @@ public final class LyricsRepository: Sendable {
             sources: preferences.activeSources,
             order: preferences.sourceOrder,
             prioritizeSyllableSync: preferences.prioritizeSyllableSync,
-            spicyLyricsApiKey: preferences.spicyLyricsApiKey,
             onEvent: onEvent
         )
         if let found {
@@ -140,7 +140,6 @@ public final class LyricsRepository: Sendable {
         sources: Set<LyricsSource>,
         order: [LyricsSource] = LyricsSource.allCases,
         prioritizeSyllableSync: Bool = false,
-        spicyLyricsApiKey: String = "",
         onEvent: (@Sendable (LyricsProviderEvent) async -> Void)? = nil
     ) async -> LyricsResult? {
         let sequence = order.filter { sources.contains($0) } + LyricsSource.allCases.filter { sources.contains($0) && !order.contains($0) }
@@ -153,8 +152,7 @@ public final class LyricsRepository: Sendable {
             title: track.title.forLyricsSearch,
             artist: track.artist.artistForLyricsSearch,
             durationMs: track.durationMs,
-            album: track.album,
-            spicyLyricsApiKey: spicyLyricsApiKey
+            album: track.album
         )
 
         // Settled before anyone is asked for words. What the caller knows beats what we
@@ -236,7 +234,7 @@ public final class LyricsRepository: Sendable {
                 return nil
             }
             if let isrc = answer?.isrc { recordings[request.videoId] = isrc }
-            let found = answer.map { Self.result(source, $0.lines) }
+            let found = answer.map { Self.result(source, $0.lines, credit: $0.spicyCredit) }
             lyricsLog.debug("\(source.rawValue, privacy: .public): \(found.map { "\($0.lines.count) lines, word-synced \($0.isWordSynced)" } ?? "miss", privacy: .public)")
             await onEvent?(.finished(source, found))
             return found
@@ -255,8 +253,8 @@ public final class LyricsRepository: Sendable {
     /// off the lead so it can be drawn under it. Done here rather than in each parser
     /// because most write it as a bracket and only TTML knows it structurally —
     /// `withBackgroundVocals` leaves that one's own split alone.
-    static func result(_ source: LyricsSource, _ lines: [LyricLine]) -> LyricsResult {
-        LyricsResult(source: source, lines: lines.withBackgroundVocals())
+    static func result(_ source: LyricsSource, _ lines: [LyricLine], credit: SpicyLyricsCredit? = nil) -> LyricsResult {
+        LyricsResult(source: source, lines: lines.withBackgroundVocals(), spicyCredit: credit)
     }
 
     /// The recording remembered for a video id, if any lookup has worked it out.

@@ -72,6 +72,8 @@ protocol DownloadsService: AnyObject {
     /// (MainActivity's `LaunchedEffect(savedDownloads, savedCollections)`). Reading it from a view
     /// body registers the dependency.
     var libraryVersion: Int { get }
+    /// User-visible directory paths keyed by imported track ID.
+    var importFolders: [String: String] { get }
     /// The folder's tracks. Checks the files off the main actor and may prune the record, so call it
     /// outside a view body.
     func songs(in folder: LocalFolder) async -> [Song]
@@ -189,6 +191,11 @@ final class LiveDownloadsService: DownloadsService {
         hasher.combine(settings.localMusicMediaLibraryEnabled)
         hasher.combine(settings.localMusicFolderName)
         return hasher.finalize()
+    }
+
+    private let folderPaths = ViewMemo<[String: SavedTrackRecord], [String: String]>()
+    var importFolders: [String: String] {
+        folderPaths.value(for: library.records) { $0.compactMapValues(\.sourceFolder) }
     }
 
     func songs(in folder: LocalFolder) async -> [Song] {

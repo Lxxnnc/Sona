@@ -1,4 +1,5 @@
 import AVFoundation
+import BitChordCore
 import CryptoKit
 import Foundation
 import ImageIO
@@ -274,38 +275,115 @@ enum NowPlayingInfoBuilder {
 @MainActor
 final class NowPlayingArtworkLoader {
     private let session: URLSession
+    private let playerCoverData: (@Sendable (URL) async -> Data?)?
     private var task: Task<Void, Never>?
     private(set) var loadedURL: URL?
     private(set) var artwork: MPMediaItemArtwork?
     /// A cover that could not be fetched or decoded: settled, so it is not retried on every
     /// publish, and nothing waits on it any longer.
     private(set) var failedURL: URL?
+    #if os(iOS)
+    private var coverData: Data?
+    private var activePortrait: LockScreenPortrait?
+    private var upcoming: (url: URL, data: Data, artwork: MPMediaItemArtwork, portrait: LockScreenPortrait)?
 
-    init(session: URLSession) {
+    private func clearPortrait() {
+        activePortrait?.cancel()
+        activePortrait = nil
+    }
+
+    private func motionEnabled(_ style: AudioPlayerEngine.PortraitStyle) -> Bool {
+        style == .ambient && !UIAccessibility.isReduceMotionEnabled && !ProcessInfo.processInfo.isLowPowerModeEnabled
+    }
+
+    func clearUpcoming() {
+        upcoming?.portrait.cancel()
+        upcoming = nil
+    }
+
+    /// Keep just one upcoming portrait. The queue warmer supplies the player's original cover bytes.
+    @available(iOS 26.0, *)
+    func warmPortrait(url: URL, data: Data, style: AudioPlayerEngine.PortraitStyle) {
+        guard style != .disabled, url != loadedURL, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+        let motion = motionEnabled(style)
+        guard upcoming?.url != url || upcoming?.portrait.motion != motion,
+              let art = Self.artwork(from: data) else { return }
+        clearUpcoming()
+        upcoming = (url, data, art, LockScreenPortrait(data: data, motion: motion, priority: .utility))
+    }
+
+    /// Publish the tall preview and regular cover together, without waiting for the video encoder.
+    @available(iOS 26.0, *)
+    func portrait(style: AudioPlayerEngine.PortraitStyle) -> MPMediaItemAnimatedArtwork? {
+        guard style != .disabled, let coverData else {
+            clearPortrait()
+            return nil
+        }
+        let motion = motionEnabled(style)
+        if activePortrait?.motion != motion {
+            clearPortrait()
+            activePortrait = LockScreenPortrait(data: coverData, motion: motion, priority: .userInitiated)
+        }
+        return activePortrait?.mediaArtwork()
+    }
+    #endif
+
+    init(session: URLSession, playerCoverData: (@Sendable (URL) async -> Data?)? = nil) {
         self.session = session
+        self.playerCoverData = playerCoverData
     }
 
     /// Loads `url` unless it is already this loader's subject (loaded, loading, or failed): the
     /// engine calls this on every publish, and restarting an in-flight fetch on each tick would
-    /// never let a slow cover finish. Calls `completion` once it settles: with the artwork on
-    /// success, with nil when the cover cannot be fetched or decoded.
-    func load(_ url: URL?, completion: @escaping @MainActor (MPMediaItemArtwork?) -> Void) {
+    /// never let a slow cover finish. A warmed cover is available synchronously. Otherwise
+    /// calls `completion` with the artwork or nil when the asynchronous load settles.
+    func load(_ url: URL?, preferredURL: @autoclosure () -> URL? = nil,
+              completion: @escaping @MainActor (MPMediaItemArtwork?) -> Void) {
         guard url != loadedURL else { return }
-        task?.cancel()
+        cancel(keepingUpcoming: true)
         loadedURL = url
-        artwork = nil
-        failedURL = nil
         guard let url else { return }
+        #if os(iOS)
+        // The engine reads artwork immediately after load(), so promotion needs no second publish.
+        if let upcoming, upcoming.url == url {
+            artwork = upcoming.artwork
+            coverData = upcoming.data
+            activePortrait = upcoming.portrait
+            self.upcoming = nil
+            return
+        }
+        #endif
         let session = self.session
-        task = Task { [weak self] in
-            let data = try? await session.data(from: url).0
+        let large = preferredURL()
+        task = Task { [weak self, playerCoverData] in
+            // Share the full player's size for resizable covers. Keep the original
+            // URL as the item's identity and retry it if the larger image is missing.
+            let usePlayerSize = url.scheme == "https" && large != nil
+                && Artwork.resized(url.absoluteString, to: ArtworkSize.player) == large?.absoluteString
+            let source = usePlayerSize ? (large ?? url) : url
+            var data: Data?
+            if usePlayerSize, let playerCoverData {
+                data = await playerCoverData(source)
+            } else {
+                data = await Self.coverBytes(at: source, session: session)
+            }
+            guard !Task.isCancelled else { return }
+            var decoded = data.flatMap(Self.artwork(from:))
+            if decoded == nil, source != url {
+                data = await Self.coverBytes(at: url, session: session)
+                guard !Task.isCancelled else { return }
+                decoded = data.flatMap(Self.artwork(from:))
+            }
             guard !Task.isCancelled, let self, self.loadedURL == url else { return }
-            guard let data, let artwork = Self.artwork(from: data) else {
+            guard let data, let artwork = decoded else {
                 self.failedURL = url
                 completion(nil)
                 return
             }
             self.artwork = artwork
+            #if os(iOS)
+            self.coverData = data
+            #endif
             completion(artwork)
         }
     }
@@ -318,12 +396,31 @@ final class NowPlayingArtworkLoader {
         loadedURL = nil
     }
 
-    func cancel() {
+    func cancel(keepingUpcoming: Bool = false) {
+        #if os(iOS)
+        clearPortrait()
+        if !keepingUpcoming { clearUpcoming() }
+        coverData = nil
+        #endif
         task?.cancel()
         task = nil
         loadedURL = nil
         artwork = nil
         failedURL = nil
+    }
+
+    nonisolated private static func coverBytes(at url: URL, session: URLSession) async -> Data? {
+        do {
+            if url.isFileURL { return try Data(contentsOf: url, options: .mappedIfSafe) }
+            let (data, response) = try await session.data(from: url)
+            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                throw URLError(.badServerResponse)
+            }
+            return data
+        } catch {
+            if !Task.isCancelled { DebugLog.d("LockArtwork", "Unable to load cover") }
+            return nil
+        }
     }
 
     nonisolated static func artwork(from data: Data) -> MPMediaItemArtwork? {

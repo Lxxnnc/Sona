@@ -9,6 +9,7 @@ import Playback
 import PlaybackPolicy
 import SwiftUI
 import Theming
+import UniformTypeIdentifiers
 
 private let songMenuQualityLog = Logger(subsystem: "com.music.bitchord", category: "DownloadQuality")
 
@@ -142,7 +143,7 @@ struct FrostedSongMenuOverlay: View {
         } label: {
             HStack(spacing: 12) {
                 ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: 10)
-                    .artworkFrame(56, cornerRadius: 10)
+                    .trackThumbnailFrame(isVideo: song.isVideo, height: 56)
                 VStack(alignment: .leading, spacing: 3) {
                     ExplicitSongTitle(song: song, font: CollectionsType.title, color: .primary)
                     if !song.artist.isEmpty {
@@ -229,7 +230,7 @@ struct SongActionsSheet: View {
 
     /// A local file or a finished download has no YouTube identity to rate, save, fetch again or
     /// share a link for.
-    private var isOffline: Bool { song.localUri != nil }
+    private var isOffline: Bool { song.localUri != nil || LocalPlaylistStore.isDeviceSong(song) }
 
     private var albumId: String? { nonEmpty(song.albumId) ?? nonEmpty(loader.links?.albumId) }
     private var artistId: String? { nonEmpty(song.artistId) ?? nonEmpty(loader.links?.artistId) }
@@ -321,7 +322,8 @@ struct SongActionsSheet: View {
         )
         let offersVersion = fromPlayer && !player.isInParty && !isOffline
         let hasVersionGroup = quality != nil || offersVersion
-        let hasAccountGroup = canRate || editablePlaylist != nil
+        let canAdd = canRate || LocalPlaylistStore.isDeviceSong(song)
+        let hasAccountGroup = canAdd || editablePlaylist != nil
 
         if hasQuickActions {
             quickActionsHeader(canRate: canRate, shareURL: shareURL)
@@ -334,7 +336,8 @@ struct SongActionsSheet: View {
 
         if hasAccountGroup {
             if hasQuickActions || hasVersionGroup { FrostedMenuGroupDivider() }
-            if canRate {
+            if LocalPlaylistStore.isDeviceSong(song) { DeviceLikeRow(song: song) }
+            if canAdd {
                 FrostedMenuRow(symbol: AppSymbol.playlistAdd, label: L10n.addToPlaylist, identifier: "songActions.addToPlaylist") {
                     model.router.present(.playlistPicker([song]))
                 }
@@ -705,6 +708,22 @@ enum SongMenuActions {
     }
 }
 
+/// A local file has a heart and no account rating or dislike action.
+struct DeviceLikeRow: View {
+    let song: Song
+    @Environment(PlayerController.self) private var player
+
+    var body: some View {
+        let liked = player.likeStatus(of: song) == .like
+        FrostedMenuRow(symbol: liked ? AppSymbol.heartFilled : AppSymbol.heart,
+                       label: liked ? L10n.removeFromLiked : L10n.like,
+                       identifier: "songActions.like") {
+            Haptics.shared.play(liked ? .toggleOff : .toggleOn)
+            player.toggleLike(song)
+        }
+    }
+}
+
 /// Uniform download row model shared between list song overlay and floating player menu.
 struct SongDownloadRowState {
     let symbol: String
@@ -712,10 +731,13 @@ struct SongDownloadRowState {
     let value: String?
     let tint: Color?
     let accent: Color
+    var isSaved = false
+    var isFailed = false
     let action: () -> Void
 
     @MainActor
-    static func resolve(song: Song, isOffline: Bool, accent: Color, store: CollectionsStore) -> SongDownloadRowState? {
+    static func resolve(song: Song, isOffline: Bool, accent: Color, store: CollectionsStore,
+                        download: @escaping () -> Void) -> SongDownloadRowState? {
         let service = store.service
         switch service.downloadState(song.videoId) {
         case .queued:
@@ -743,8 +765,9 @@ struct SongDownloadRowState {
                 value: L10n.retry,
                 tint: .red,
                 accent: .red,
+                isFailed: true,
                 action: {
-                    if !service.retryDownload(song.videoId) { store.download(song) }
+                    if !service.retryDownload(song.videoId) { download() }
                 }
             )
         case nil:
@@ -755,6 +778,7 @@ struct SongDownloadRowState {
                     value: L10n.delete,
                     tint: accent,
                     accent: accent,
+                    isSaved: true,
                     action: { service.deleteDownload(song.videoId) }
                 )
             } else if !isOffline {
@@ -764,7 +788,7 @@ struct SongDownloadRowState {
                     value: nil,
                     tint: nil,
                     accent: accent,
-                    action: { store.download(song) }
+                    action: download
                 )
             } else {
                 return nil
@@ -780,20 +804,98 @@ struct SongDownloadRow: View {
     let accent: Color
 
     @Environment(AppModel.self) private var model
+    @State private var document: DownloadedAudioDocument?
+    @State private var exporting = false
+    @State private var exportError: String?
+
+    private var downloadAction: () -> Void {
+        if case .songActions(let selected, true) = model.router.sheet, selected.videoId == song.videoId {
+            return { _ = model.downloads.download([song], preferCache: true) }
+        }
+        return { CollectionsStore.shared(for: model).download(song) }
+    }
 
     var body: some View {
         let store = CollectionsStore.shared(for: model)
-        if let row = SongDownloadRowState.resolve(song: song, isOffline: isOffline, accent: accent, store: store) {
-            FrostedMenuRow(
-                symbol: row.symbol,
-                label: row.label,
-                value: row.value,
-                tint: row.tint,
-                valueColor: row.accent,
-                identifier: "songActions.download",
-                action: row.action
-            )
+        VStack(spacing: 0) {
+            if let row = SongDownloadRowState.resolve(song: song, isOffline: isOffline, accent: accent,
+                                                      store: store, download: downloadAction) {
+                FrostedMenuRow(
+                    symbol: row.symbol,
+                    label: row.label,
+                    labelLines: row.isFailed ? nil : 2,
+                    value: row.value,
+                    tint: row.tint,
+                    valueColor: row.accent,
+                    identifier: "songActions.download",
+                    action: row.action
+                )
+                if row.isSaved, model.downloadLibrary.records[song.videoId]?.origin == .download {
+                    FrostedMenuRow(symbol: "square.and.arrow.up", label: L10n.exportToFiles,
+                                   identifier: "songActions.exportToFiles", action: exportSong)
+                }
+            }
         }
+        .fileExporter(isPresented: $exporting, document: document,
+                      contentTypes: document.map { [$0.type] } ?? [],
+                      defaultFilename: document?.filename) { result in
+            document = nil
+            if case .failure(let error) = result { report(error) }
+        } onCancellation: {
+            document = nil
+        }
+        .alert(L10n.exportToFiles, isPresented: Binding(
+            get: { exportError != nil },
+            set: { if !$0 { exportError = nil } }
+        )) {
+            Button(L10n.done, role: .cancel) {}
+        } message: {
+            Text(exportError ?? "")
+        }
+    }
+
+    private func exportSong() {
+        let library = model.downloadLibrary
+        do {
+            guard let record = library.records[song.videoId], record.path == library.saved[song.videoId] else {
+                throw CocoaError(.fileReadNoSuchFile)
+            }
+            let audio = try library.store.exportAudio(record)
+            document = DownloadedAudioDocument(song: song, url: audio.url, type: audio.type)
+            exporting = true
+        } catch {
+            report(error)
+        }
+    }
+
+    private func report(_ error: Error) {
+        guard !(error is CancellationError), (error as? CocoaError)?.code != .userCancelled else { return }
+        DebugLog.w("Downloads", "Audio export failed (\((error as NSError).code))")
+        exportError = L10n.exportFailed(error.localizedDescription)
+    }
+}
+
+/// Gives Files the original tagged audio without decoding it or loading the track into view state.
+private struct DownloadedAudioDocument: FileDocument {
+    static let readableContentTypes: [UTType] = []
+    static let writableContentTypes: [UTType] = [.audio]
+
+    let url: URL
+    let type: UTType
+    let filename: String
+
+    init(song: Song, url: URL, type: UTType) {
+        self.url = url
+        self.type = type
+        filename = DownloadStore.fileName(for: song, extension: url.pathExtension)
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        try FileWrapper(url: url, options: [])
     }
 }
 

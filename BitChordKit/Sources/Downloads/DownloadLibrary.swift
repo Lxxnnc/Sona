@@ -64,6 +64,15 @@ public final class DownloadLibrary {
     }
     /// videoId → what the row said when it was saved.
     public private(set) var records: [String: SavedTrackRecord] = [:]
+    /// Clip references belong to the audio path so all video IDs for a file share them.
+    private struct SavedCanvas: Codable {
+        var cover: String?
+        var tall: String?
+        var spotify: String?
+        var paths: [String] { [cover, tall, spotify].compactMap { $0 } }
+    }
+    private var canvases: [String: SavedCanvas] = [:]
+    @ObservationIgnored public var onDownloadSaved: ((Song) -> Void)?
     /// The releases downloaded *as* releases, by the id they were asked for under.
     public private(set) var collections: [String: SavedCollection] = [:] {
         didSet { shelfPlaylists = nil }
@@ -83,6 +92,7 @@ public final class DownloadLibrary {
     private static let fileName = "library.json"
 
     private struct Persisted: Codable {
+        var canvases: [String: SavedCanvas]?
         var saved: [String: String] = [:]
         var records: [String: SavedTrackRecord] = [:]
         var collections: [String: SavedCollection] = [:]
@@ -95,6 +105,7 @@ public final class DownloadLibrary {
         do {
             if let persisted = try store.records.load(Persisted.self, from: Self.fileName) {
                 saved = persisted.saved
+                canvases = persisted.canvases ?? [:]
                 records = persisted.records
                 collections = persisted.collections
             }
@@ -115,6 +126,48 @@ public final class DownloadLibrary {
     /// Whether the record says `videoId` is on the device. Unverified and cheap — for badges on
     /// rows. Use ``savedFileURL(for:)`` before playing.
     public func isDownloaded(_ videoId: String) -> Bool { saved[videoId] != nil }
+
+    /// Resolve relative paths after an app container change. Missing clips fall back independently.
+    public func canvasFiles(for id: String) -> (cover: URL?, tall: URL?, spotify: URL?)? {
+        guard let path = saved[id], let canvas = canvases[path], store.exists(relativePath: path) else { return nil }
+        func file(_ path: String?) -> URL? {
+            guard let path, path.hasPrefix(DownloadStore.artworkFolder + "/canvas-"),
+                  !path.contains(".."), store.size(relativePath: path) > 0 else { return nil }
+            return store.url(forRelativePath: path)
+        }
+        let files = (cover: file(canvas.cover), tall: file(canvas.tall), spotify: file(canvas.spotify))
+        return files.cover == nil && files.spotify == nil ? nil : files
+    }
+
+    /// Pin complete cache files in Downloads/Artwork. Evicting the cache removes only its link.
+    public func saveCanvas(for id: String, audioPath: String, cover: URL?, tall: URL?, spotify: URL?) {
+        guard saved[id] == audioPath, records[id]?.origin == .download, store.exists(relativePath: audioPath) else { return }
+        let manager = FileManager.default
+        func pin(_ url: URL?) -> String? {
+            guard let url, url.isFileURL, DownloadStore.fileSize(url) > 0 else { return nil }
+            let relative = "\(DownloadStore.artworkFolder)/canvas-\(url.deletingPathExtension().lastPathComponent).mp4"
+            let target = store.url(forRelativePath: relative)
+            if store.size(relativePath: relative) > 0 { return relative }
+            do {
+                try manager.createDirectory(at: store.artworkDirectory, withIntermediateDirectories: true)
+                do {
+                    try manager.linkItem(at: url, to: target)
+                } catch {
+                    // Some volumes do not support hard links.
+                    try manager.copyItem(at: url, to: target)
+                }
+                return relative
+            } catch {
+                DebugLog.w("Downloads", "Unable to keep the animated cover offline", error: error)
+                return nil
+            }
+        }
+        let coverPath = pin(cover)
+        let spotifyPath = pin(spotify)
+        guard coverPath != nil || spotifyPath != nil else { return }
+        canvases[audioPath] = SavedCanvas(cover: coverPath, tall: coverPath == nil ? nil : pin(tall), spotify: spotifyPath)
+        persist()
+    }
 
     /// Whether `videoId` already has a verified file on disk that satisfies `quality`.
     /// Returns `false` when the saved download is lossy, `quality == .lossless`, and the record
@@ -362,6 +415,7 @@ public final class DownloadLibrary {
             )
         }
         persist()
+        onDownloadSaved?(asked)
     }
 
     /// Removes `relativePath` from disk when no remaining saved record still points to it (e.g.
@@ -370,6 +424,10 @@ public final class DownloadLibrary {
         guard !records.values.contains(where: { $0.path == relativePath }),
               !saved.values.contains(relativePath) else { return }
         store.delete(relativePath: relativePath)
+        if canvases.removeValue(forKey: relativePath) != nil {
+            _ = collectUnusedArtwork()
+            persist()
+        }
     }
 
     /// Record a file copied in from Files.
@@ -377,6 +435,16 @@ public final class DownloadLibrary {
         saved[record.videoId] = record.path
         records[record.videoId] = record
         persist()
+    }
+
+    /// A linked folder can be reorganized. Refresh those paths together without moving the audio.
+    func updateImportFolders(_ folders: [String: String]) {
+        var changed = false
+        for (id, folder) in folders where records[id]?.origin == .imported && records[id]?.sourceFolder != folder {
+            records[id]?.sourceFolder = folder
+            changed = true
+        }
+        if changed { persist() }
     }
 
     /// Registers a restored downloaded audio file (and any owning release collections) back into `library.json`.
@@ -442,6 +510,7 @@ public final class DownloadLibrary {
     /// Removes saved covers nothing refers to any more, returning the bytes freed.
     private func collectUnusedArtwork() -> Int64 {
         let used = Set(records.values.compactMap(\.artworkPath) + collections.values.compactMap(\.artworkPath))
+            .union(canvases.values.flatMap(\.paths))
         let fileManager = FileManager.default
         guard let names = try? fileManager.contentsOfDirectory(atPath: store.artworkDirectory.path(percentEncoded: false)) else { return 0 }
         var freed: Int64 = 0
@@ -464,7 +533,11 @@ public final class DownloadLibrary {
             saved.removeValue(forKey: id)
             records.removeValue(forKey: id)
         }
-        if persisting { persist() }
+        let hadCanvas = canvases.removeValue(forKey: path) != nil
+        if persisting {
+            if hadCanvas { _ = collectUnusedArtwork() }
+            persist()
+        }
     }
 
     // MARK: Releases
@@ -650,7 +723,7 @@ public final class DownloadLibrary {
 
     private func persist() {
         do {
-            try store.records.save(Persisted(saved: saved, records: records, collections: collections), to: Self.fileName)
+            try store.records.save(Persisted(canvases: canvases, saved: saved, records: records, collections: collections), to: Self.fileName)
         } catch {
             DebugLog.e("Downloads", "could not save the download library", error: error)
         }

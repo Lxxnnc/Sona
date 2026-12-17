@@ -39,10 +39,28 @@ struct LibraryScreen: View {
                         showAll(downloadedShelf)
                     }
                 }
+                if !store.service.localPlaylists.isEmpty {
+                    let localShelf = LibraryShelves.localPlaylists(store.service.localPlaylists)
+                    LibraryGridShelf(shelf: localShelf, onOpen: open, onLongPress: longPress) {
+                        showAll(localShelf)
+                    }
+                }
                 if !store.service.isSignedIn {
                     MessageState(message: L10n.librarySignInDescription, actionLabel: L10n.signIn) {
                         model.router.present(.googleSignIn)
                     }
+                    Button {
+                        Haptics.shared.play(.tap)
+                        model.router.present(.spotifyImport)
+                    } label: {
+                        Label(L10n.spotifyImportTitle, systemImage: "link.badge.plus")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    .buttonStyle(.bordered)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 2)
+                    .padding(.bottom, 18)
+                    .accessibilityIdentifier("library.importSpotifySignedOut")
                 } else {
                     switch store.library {
                     case .loading:
@@ -96,8 +114,13 @@ struct LibraryScreen: View {
     /// The one shelf that can be written to: puts the tile that creates a playlist at the end.
     private func playlistShelf(_ shelf: HomeShelf, pinned: [String]) -> some View {
         LibraryGridShelf(shelf: shelf, pinned: pinned, onOpen: open, onLongPress: longPress, trailing: {
-            NewShelfCard(label: L10n.newPlaylist, subtitle: L10n.savedToYoutubeMusic) {
-                model.router.present(.playlistPicker([]))
+            HStack(alignment: .top, spacing: CollectionsMetrics.gridSpacing) {
+                NewShelfCard(label: L10n.newPlaylist, subtitle: L10n.savedToYoutubeMusic) {
+                    model.router.present(.playlistPicker([]))
+                }
+                NewShelfCard(label: L10n.spotifyImportTitle, subtitle: L10n.spotify, symbol: "link.badge.plus") {
+                    model.router.present(.spotifyImport)
+                }
             }
         }, onShowAll: { showAll(shelf) })
     }
@@ -127,6 +150,20 @@ enum LibraryShelves {
     static let keyPrefix = "library:shelf:"
 
     static func key(for shelf: HomeShelf) -> String { keyPrefix + shelf.title }
+
+    @MainActor
+    static func localPlaylists(_ playlists: [LocalPlaylistStore.LocalPlaylist]) -> HomeShelf {
+        let items = playlists.map { playlist in
+            ShelfItem(
+                title: playlist.title,
+                subtitle: playlist.songs.isEmpty ? L10n.savedToDevice : L10n.songCountPlural(playlist.songs.count),
+                thumbnailUrl: playlist.thumbnailUrl ?? playlist.songs.first?.thumbnailUrl,
+                videoId: nil,
+                browseId: playlist.browseId
+            )
+        }
+        return HomeShelf(title: L10n.importedPlaylists, items: items)
+    }
 
     static func downloadedPlaylists(_ downloadedPlaylists: [SavedCollection]) -> HomeShelf {
         let playlists = downloadedPlaylists.map { playlist in
@@ -164,6 +201,7 @@ enum LibraryShelves {
 /// than five slots' worth is there, and a sideways row of at most five cards — a trailing card
 /// counting against the cap.
 struct LibraryGridShelf<Trailing: View>: View {
+    @Environment(PlayerController.self) private var player
     let shelf: HomeShelf
     var pinned: [String] = []
     let onOpen: (ShelfItem) -> Void
@@ -183,13 +221,14 @@ struct LibraryGridShelf<Trailing: View>: View {
 
     var body: some View {
         let row = shelf.libraryRow(hasLeadingCard: trailing != nil)
+        let playing = PlayingMatch.shelf(row.items, current: player.currentSong)
         VStack(alignment: .leading, spacing: 0) {
             CollectionsSectionHeader(title: localizedLibraryShelfTitle(shelf.title), subtitle: shelf.subtitle,
                                      onShowAll: row.showsShowAll ? onShowAll : nil)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: CollectionsMetrics.gridSpacing) {
-                    ForEach(Array(row.items.enumerated()), id: \.offset) { _, item in
-                        LibraryShelfCard(item: item, isPinned: item.browseId.map(pinned.contains) ?? false)
+                    ForEach(Array(row.items.enumerated()), id: \.offset) { index, item in
+                        LibraryShelfCard(item: item, isCurrent: playing.contains(index), isPinned: item.browseId.map(pinned.contains) ?? false)
                             .heldContextTrigger(
                                 enabled: item.hasCardMenu && item.browseId != LocalBrowseID.offlineBackup,
                                 onTap: { onOpen(item) },
@@ -239,6 +278,7 @@ private struct LibraryOnDeviceList: View {
         var list: [RowItem] = [
             RowItem(id: "downloads", symbol: "arrow.down.to.line", title: L10n.downloads, route: .downloads),
             RowItem(id: "localMusic", symbol: "folder.fill", title: L10n.localMusic, route: .localMusic),
+            RowItem(id: "spotify", symbol: "music.note.list", title: L10n.spotify, route: .spotify),
         ]
         if settings.showCacheFolder {
             list.append(RowItem(id: "cachedSongs", symbol: nil, title: DownloadsText.offlineBackup, route: .offlineBackup))

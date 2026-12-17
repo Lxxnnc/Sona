@@ -7,19 +7,45 @@ import SwiftUI
 /// The sp_dc cookie Spotify Canvas needs, plus the Canvas behaviour switches. Save stores the
 /// token and goes back, as Android's does.
 struct SpotifyCanvasSetupScreen: View {
+    @Environment(AppModel.self) private var app
     @Environment(AppSettings.self) private var settings
     @Environment(\.dismiss) private var dismiss
     @State private var tokenInput = ""
     @State private var loaded = false
+    @State private var signingIn = false
 
     var body: some View {
         @Bindable var settings = settings
+        let connected = !settings.spotifySpdcToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         List {
             Section {
                 Text(L10n.spotifyCanvasSetupDescription)
                     .font(AppFont.text(.body))
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 8, trailing: 4))
+            }
+            Section {
+                Button {
+                    signingIn = true
+                } label: {
+                    Label(connected ? L10n.connected : L10n.spotifySignIn, systemImage: connected ? "checkmark.circle.fill" : "person.crop.circle.badge.plus")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Color(red: 0.12, green: 0.84, blue: 0.38))
+                        .frame(maxWidth: .infinity)
+                }
+                .accessibilityIdentifier("spotifyCanvas.webSignIn")
+                if connected {
+                    Button(L10n.disconnect, role: .destructive) {
+                        tokenInput = ""
+                        settings.spotifySpdcToken = ""
+                        Task {
+                            await SpotifyWebSession.clear()
+                            await app.spotifyTokens.reset()
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("spotifyCanvas.disconnect")
+                }
             }
             Section {
                 SettingsToggleRow(title: L10n.spotifyCanvasAutoHide, subtitle: L10n.spotifyCanvasAutoHideSubtitle,
@@ -44,6 +70,7 @@ struct SpotifyCanvasSetupScreen: View {
             Section {
                 Button {
                     settings.spotifySpdcToken = tokenInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                    Task { await app.spotifyTokens.reset() }
                     dismiss()
                 } label: {
                     Text(L10n.save)
@@ -55,6 +82,11 @@ struct SpotifyCanvasSetupScreen: View {
         .listStyle(.insetGrouped)
         .navigationTitle(L10n.spotifyCanvasSetup)
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $signingIn) {
+            SpotifyLoginSheet { token in
+                tokenInput = token
+            }
+        }
         .onAppear {
             guard !loaded else { return }
             loaded = true

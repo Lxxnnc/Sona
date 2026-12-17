@@ -27,20 +27,6 @@ struct LyricsHTTP: Sendable {
         await get(url, headers: ["User-Agent": Self.agent, "Accept": "application/json"])
     }
 
-    /// `lyricsGetBearer`: an authenticated provider GET without service-specific headers.
-    func getBearer(_ url: URL?, bearer: String) async -> String? {
-        guard !bearer.kIsBlank else { return nil }
-        return await get(
-            url,
-            headers: [
-                "User-Agent": Self.agent,
-                "Accept": "application/json, text/plain, */*",
-                "Authorization": "Bearer \(bearer)",
-            ],
-            deadline: Self.authenticatedDeadline
-        )
-    }
-
     /// `lyricsGetAuthorized`: a bearer token plus the headers Apple's own web player sends
     /// with one — `amp-api.music.apple.com` answers a token with no `Origin` at all the same
     /// way it answers a wrong one, with a 403.

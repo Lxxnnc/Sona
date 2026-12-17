@@ -403,6 +403,11 @@ public final class AudioStreamCache: Sendable {
         }
     }
 
+    /// Whole, committed files for one recording, largest first. A replacement ends the read.
+    public func exportReaders(ofTrack trackID: String) async -> [AudioCacheReader] {
+        await store.exportReaders(ofTrack: trackID)
+    }
+
     /// Every rendition that is whole on disk, across all tracks: what plays with no connection.
     public func completeRenditions() async -> [AudioCacheRendition] {
         await store.completeRenditions()

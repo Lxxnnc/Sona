@@ -21,8 +21,18 @@ extension PlaybackOrigin {
     }
 }
 
-/// The grab handle — the promise that the player closes downwards — and under it where the music
-/// is playing from.
+/// Both layouts hide only the fill so the Close button keeps its size and tap target.
+struct PlayerHandle: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        Capsule()
+            .fill(settings.hidePlayerHandle ? Color.clear : Color.white.opacity(0.7))
+            .frame(width: 38, height: 5)
+    }
+}
+
+/// The grab handle and the playback source caption below it.
 struct PlayerTopStrip: View {
     var caption: String?
     var captionVisible = true
@@ -32,9 +42,7 @@ struct PlayerTopStrip: View {
     var body: some View {
         ZStack(alignment: .top) {
             Button(action: onClose) {
-                Capsule()
-                    .fill(Color.white.opacity(0.7))
-                    .frame(width: 38, height: 5)
+                PlayerHandle()
                     .shadow(color: .black.opacity(0.25), radius: 2)
                     .frame(width: 88, height: 18)
                     .contentShape(Rectangle())
@@ -82,7 +90,7 @@ enum PlayerPlaybackOrigin {
 
 // MARK: - Credits
 
-/// Title and artist, the heart, and the menu. The title opens the album and the artist the artist,
+/// Title and artists, the heart, and the menu. The title opens the album and each artist opens their page
 /// when YouTube gave ids for them. Liking is about this song, so it sits by the credits; guests
 /// get nothing to tap, and neither does a local file, which has no YouTube identity to rate.
 struct PlayerCredits: View {
@@ -104,7 +112,7 @@ struct PlayerCredits: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: compact ? 0 : 1) {
                 HStack(spacing: 6) {
-                    PlayerMarqueeText(text: song.title, font: compact ? .headline : creditFont.weight(.bold), enabled: !compact,
+                    PlayerMarqueeText(text: song.title, font: AppTheme.Typeface.styled(compact ? .headline : creditFont, compact ? .semibold : .bold), enabled: !compact,
                                 onOverflowChange: { titleOverflowing = $0 })
                         // Only as wide as the words, so the badge sits at the end of the title;
                         // a title too long for the row fills it and scrolls as before.
@@ -128,19 +136,24 @@ struct PlayerCredits: View {
                 .contentShape(Rectangle())
                 .onTapGesture { open(song.albumId) }
                 .accessibilityAddTraits(song.albumId == nil ? [] : .isLink)
-                PlayerMarqueeText(text: song.artist, font: compact ? .subheadline.weight(.medium) : creditFont.weight(.medium),
-                            color: .white.opacity(0.55), enabled: !compact,
-                            startDelay: titleOverflowing ? PlayerMarqueeText.artistStagger : 0)
-                    .contentShape(Rectangle())
-                    .onTapGesture { open(song.artistId) }
-                    .accessibilityAddTraits(song.artistId == nil ? [] : .isLink)
-                    .accessibilityIdentifier("nowPlaying.artist")
+                PlayerMarqueeText(
+                    text: song.artist, font: AppTheme.Typeface.styled(compact ? .subheadline : creditFont, .medium),
+                    color: .white.opacity(0.55), enabled: !compact,
+                    startDelay: titleOverflowing ? PlayerMarqueeText.artistStagger : 0,
+                    credits: PlayerArtistSegment.line(for: song), onArtist: openArtist
+                )
+                .task(id: pendingArtist) {
+                    guard let name = pendingArtist else { return }
+                    await resolveArtist(named: name)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .artworkInk()
             .id("\(song.title)\u{1F}\(song.artist)")
+            .onChange(of: song.videoId) { _, _ in pendingArtist = nil }
             .transition(.opacity)
             .animation(.easeInOut(duration: 0.3), value: "\(song.title)\u{1F}\(song.artist)")
-            if app.accounts.isSignedIn && song.localUri == nil {
+            if LocalPlaylistStore.isDeviceSong(song) || (app.accounts.isSignedIn && song.localUri == nil) {
                 let liked = player.likeStatus(of: song) == .like
                 Button {
                     Haptics.shared.play(liked ? .toggleOff : .toggleOn)
@@ -155,6 +168,41 @@ struct PlayerCredits: View {
             PlayerMenuButton(model: model)
         }
         .frame(height: compact ? NowPlayingLayout.thumbSize : NowPlayingLayout.headerHeight * controlScale)
+    }
+
+    private func openArtist(_ artist: ArtistCredit.Reference) {
+        Haptics.shared.play(.tap)
+        if let id = artist.browseId, !id.isEmpty {
+            pendingArtist = nil
+            let seed = BrowseItem(browseId: id, title: artist.name, subtitle: L10n.artist, thumbnailUrl: nil, type: .artist)
+            router.nowPlaying.close()
+            router.open(.artist(browseId: id, seed: seed))
+        } else {
+            pendingArtist = artist.name
+        }
+    }
+
+    /// A fuzzy search hit can be another artist entirely. Only accept the credited name.
+    private func resolveArtist(named name: String) async {
+        defer { if !Task.isCancelled && pendingArtist == name { pendingArtist = nil } }
+        do {
+            let results = try await app.repository.search(query: name, filter: .artists)
+            guard !Task.isCancelled, router.nowPlaying.isPresented, player.currentSong?.videoId == song.videoId else { return }
+            for case .browse(let artist) in results where artist.type == .artist && !artist.browseId.isEmpty {
+                if artist.title.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(name) == .orderedSame {
+                    router.nowPlaying.close()
+                    router.open(.item(artist))
+                    return
+                }
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            DebugLog.w("PlayerCredits", "Artist page lookup failed", error: error)
+        }
+        guard router.nowPlaying.isPresented, player.currentSong?.videoId == song.videoId else { return }
+        player.notice = QueueNotice(message: L10n.couldntFind(name), symbol: nil)
     }
 
     private func open(_ browseId: String?) {
@@ -217,7 +265,7 @@ struct PlayerMenuButton: View {
     /// to make here, and the panel has to hold something to pick.
     private var lyricsShareVisible: Bool {
         guard share != nil else { return false }
-        return model.panes.lyricsOpen && !(model.lyrics.lines?.isEmpty ?? true)
+        return model.panes.lyricsOpen && model.lyrics.allowsExport && !(model.lyrics.lines?.isEmpty ?? true)
     }
 
     private var entry: PlayerMenuEntry {
@@ -266,7 +314,15 @@ struct PlayerDeck: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if model.panes.lyricsOpen {
+            if let restriction = player.playbackRestriction {
+                Label(restriction, systemImage: "exclamationmark.circle")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 4)
+                    .accessibilityIdentifier("nowPlaying.restriction")
+            } else if model.panes.lyricsOpen {
                 PlayerLyricsStatus(session: model.lyrics) { model.sheet = .lyricsProvider }
             } else {
                 PlayerLyricStrip(session: model.lyrics) {
@@ -356,7 +412,8 @@ struct PlayerActions: View {
                 onCycleRepeat: { player.cycleRepeatMode() },
                 onToggleAutoplay: { player.toggleAutoplay() },
                 onOpenOutput: { model.sheet = .output },
-                onParty: openListenTogether
+                onParty: openListenTogether,
+                controlsLocked: player.controlsLocked
             )
             PlayerOutputCaption(
                 outputName: PlayerOutputLabel.activeName(of: output.outputs, accountName: accountName),
@@ -420,18 +477,24 @@ enum PlayerQuality {
         return hasUpgradeSources(app: app)
     }
 
-    /// The badge between the timestamps, decided by PlaybackPolicy on measured figures.
+    /// Both players use the same measured quality. Only the full player shows pending upgrades.
     static func badge(player: PlayerController, app: AppModel) -> PlaybackQualityBadge? {
-        // A copy opening off the disk isn't waiting on a better one: before it is measured, its
-        // load read as "Upgrading quality" over an Atmos copy already kept whole.
-        let onDisk = player.currentSong.map { player.sources.playingFromCache(for: $0.videoId) } ?? false
-        return PlaybackQualityBadge.resolve(
-            isLoading: player.isBuffering && !onDisk,
-            stillRacing: NerdStats.shared.isRacing(player.currentSong?.videoId),
-            effectiveQuality: app.qualityCeiling.effectiveQuality,
-            stats: snapshot(player: player),
-            canUpgrade: canUpgrade(player: player, app: app)
+        guard let song = player.currentSong, player.playbackRestriction == nil else { return nil }
+        let stats = snapshot(player: player)
+        let ceiling = app.qualityCeiling.effectiveQuality
+        // Seeking a measured stream or opening a cached copy is not an upgrade search.
+        let initialLoad = stats == nil && player.isBuffering && !player.sources.playingFromCache(for: song.videoId)
+        let badge = PlaybackQualityBadge.resolve(
+            isLoading: initialLoad,
+            stillRacing: player.qualityUpgrade?.isUpgrading == true || NerdStats.shared.isRacing(song.videoId),
+            effectiveQuality: ceiling,
+            stats: stats,
+            canUpgrade: initialLoad && ceiling == .lossless && canUpgrade(player: player, app: app)
         )
+        switch badge {
+        case .dataSaver, .mediumQuality: return nil
+        default: return badge
+        }
     }
 }
 

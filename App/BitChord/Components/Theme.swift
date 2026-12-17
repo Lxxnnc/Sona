@@ -34,17 +34,30 @@ enum AppTheme {
     /// (Android's `FLOATING_BAR_MAX_WIDTH`).
     static let floatingBarMaxWidth: CGFloat = 640
 
-    /// Heavy, tight typography — the backbone of the Apple Music look (Theme.kt's type scale).
+    /// Read the observable preference when the view asks for a font, so a live change updates
+    /// existing screens. The default scale softens each emphasis step, keeping body text regular.
+    @MainActor
     enum Typeface {
-        static let display = Font.system(size: 34, weight: .heavy)
-        static let headlineLarge = Font.system(size: 30, weight: .heavy)
-        static let headline = Font.system(size: 22, weight: .bold)
-        static let titleLarge = Font.system(size: 20, weight: .bold)
-        static let title = Font.system(size: 16, weight: .semibold)
+        static func styled(_ base: Font, _ emphasis: Font.Weight) -> Font {
+            if AppSettings.shared.appFont == .legacy { return base.weight(emphasis) }
+            switch emphasis {
+            case .heavy: return base.weight(.bold)
+            case .bold: return base.weight(.semibold)
+            case .semibold: return base.weight(.medium)
+            case .medium: return base.weight(.regular)
+            default: return base.weight(emphasis)
+            }
+        }
+
+        static var display: Font { styled(.system(size: 34), .heavy) }
+        static var headlineLarge: Font { styled(.system(size: 30), .heavy) }
+        static var headline: Font { styled(.system(size: 22), .bold) }
+        static var titleLarge: Font { styled(.system(size: 20), .bold) }
+        static var title: Font { styled(.system(size: 16), .semibold) }
         static let body = Font.system(size: 16)
         static let bodySmall = Font.system(size: 14)
-        static let label = Font.system(size: 12, weight: .semibold)
-        static let labelSmall = Font.system(size: 11, weight: .semibold)
+        static var label: Font { styled(.system(size: 12), .semibold) }
+        static var labelSmall: Font { styled(.system(size: 11), .semibold) }
     }
 }
 

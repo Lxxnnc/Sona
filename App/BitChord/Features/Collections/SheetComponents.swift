@@ -79,7 +79,7 @@ struct SheetTrackHeader: View {
     var body: some View {
         HStack(spacing: 14) {
             ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: AppTheme.artCorner)
-                .artworkFrame(52, cornerRadius: AppTheme.artCorner)
+                .trackThumbnailFrame(isVideo: song.isVideo, height: 52)
             VStack(alignment: .leading, spacing: 2) {
                 ExplicitSongTitle(song: song, font: CollectionsType.title)
                 Text(song.artist)

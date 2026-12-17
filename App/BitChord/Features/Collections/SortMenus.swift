@@ -78,7 +78,6 @@ struct SongSortButton: View {
                     settings.setDetailSongSort(settings.detailSongSort(for: browseId).flippedDateDirection, for: browseId)
                 },
                 onReorder: canReorder ? {
-                    settings.setDetailSongSort(.default, for: browseId)
                     let page = store.page(browseId)
                     let item = BrowseItem(
                         browseId: browseId,
@@ -88,7 +87,7 @@ struct SongSortButton: View {
                         type: .playlist
                     )
                     open = false
-                    model.router.presentAfterTransition(.reorderPlaylist(item))
+                    model.router.startPlaylistReorder(item)
                 } : nil
             )
             .presentationCompactAdaptation(.popover)
@@ -138,7 +137,7 @@ struct SongSortPanel: View {
                     Haptics.shared.play(.tap)
                     onReorder()
                 } label: {
-                    row("Custom order (Reorder)") {
+                    row(L10n.reorderSongs) {
                         Image(systemName: "arrow.up.and.down.text.horizontal")
                             .foregroundStyle(Color.accentColor)
                     }

@@ -326,6 +326,7 @@ private struct CachedSongsPage: View {
     @ViewBuilder
     private func contents(_ listing: CacheListing) -> some View {
         let songs = listing.songs.map(\.song)
+        let current = PlayingMatch.index(in: songs, current: player.currentSong).map { listing.songs[$0].id }
         let metadata = [L10n.trackCountPlural(songs.count), songs.playtime,
                         ByteCountFormatter.string(fromByteCount: listing.bytes, countStyle: .file)]
             .compactMap { $0 }.joined(separator: " · ")
@@ -344,7 +345,7 @@ private struct CachedSongsPage: View {
                     DetailSecondaryPill(symbol: AppSymbol.shuffle, label: L10n.shuffle, size: 48, identifier: "cachedSongs.shuffle") {
                         play(listing.songs, shuffle: true)
                     }
-                    CacheDownloadButton(songs: songs, folder: true)
+                    CacheDownloadButton(rows: listing.songs, folder: true)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -360,7 +361,7 @@ private struct CachedSongsPage: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
             if group == nil, rows?.isEmpty == false {
-                PillSegmentedControl(options: LocalMusicState.Tab.allCases.map {
+                PillSegmentedControl(options: LocalMusicState.Tab.basic.map {
                     PillSegmentedOption(value: $0, title: $0.title, accessibilityIdentifier: "cachedSongs.tab.\($0)")
                 }, selection: tab, highContrast: true) { tab = $0 }
                 .frame(maxWidth: 480)
@@ -378,7 +379,7 @@ private struct CachedSongsPage: View {
             LazyVGrid(columns: columns, spacing: 16) {
                 if tab == .songs {
                     ForEach(listing.songs) { row in
-                        songCard(row, in: listing.songs)
+                        songCard(row, in: listing.songs, current: current == row.id)
                     }
                 } else {
                     ForEach(listing.groups) { section in
@@ -392,7 +393,7 @@ private struct CachedSongsPage: View {
             LazyVStack(spacing: 0) {
                 if tab == .songs {
                     ForEach(listing.songs) { row in
-                        CachedSongRow(row: row, source: sourceName(for: row)) {
+                        CachedSongRow(row: row, source: sourceName(for: row), current: current == row.id) {
                             play(listing.songs, startingAt: row)
                         }
                         if row.id != listing.songs.last?.id { RowDivider(color: Color(.separator).opacity(0.5)) }
@@ -407,13 +408,12 @@ private struct CachedSongsPage: View {
         }
     }
 
-    private func songCard(_ row: CachedRow, in songs: [CachedRow]) -> some View {
-        let current = player.currentSong?.isSameTrackAs(row.song) == true
-        return VStack(alignment: .leading, spacing: 0) {
-            LocalSongCard(song: row.song, isCurrent: current, isPlaying: player.isPlaying) {
+    private func songCard(_ row: CachedRow, in songs: [CachedRow], current: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LocalSongCard(song: row.song, isCurrent: current) {
                 play(songs, startingAt: row)
             } onHold: {
-                model.router.present(.songActions(row.song))
+                model.router.present(.songActions(row.song, fromCache: true))
             }
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -428,7 +428,7 @@ private struct CachedSongsPage: View {
                 .font(AppFont.text(.caption))
                 .padding(.leading, 4)
                 Spacer(minLength: 0)
-                CacheDownloadButton(songs: [row.song], folder: false)
+                CacheDownloadButton(rows: [row], folder: false)
             }
         }
     }
@@ -564,6 +564,7 @@ private struct CachedSongsPage: View {
 private struct CachedSongRow: View {
     let row: CachedRow
     let source: String
+    let current: Bool
     let onPlay: () -> Void
 
     @Environment(AppModel.self) private var model
@@ -572,20 +573,11 @@ private struct CachedSongRow: View {
     var body: some View {
         let song = row.song
         let summary = source + " · " + ByteCountFormatter.string(fromByteCount: row.bytes, countStyle: .file)
-        let current = player.currentSong?.isSameTrackAs(song) == true
         HStack(spacing: 0) {
             HStack(spacing: 12) {
                 ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: AppTheme.artCorner)
-                    .artworkFrame(50, cornerRadius: AppTheme.artCorner)
-                    .overlay {
-                        if current {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: AppTheme.artCorner).fill(.black.opacity(0.48))
-                                Image(systemName: player.isPlaying ? "waveform" : AppSymbol.play)
-                                    .foregroundStyle(.white)
-                            }
-                        }
-                    }
+                    .trackThumbnailFrame(isVideo: song.isVideo, height: 50)
+                    .playingOverlay(current)
                 VStack(alignment: .leading, spacing: 2) {
                     ExplicitSongTitle(song: song, font: CollectionsType.title, color: .primary)
                     HStack(spacing: 5) {
@@ -625,7 +617,7 @@ private struct CachedSongRow: View {
             .accessibilityAction(named: Text(player.settings.swipeToPlayNext ? L10n.playNext : L10n.addToQueue)) {
                 player.queueFromSwipe(song)
             }
-            CacheDownloadButton(songs: [song], folder: false)
+            CacheDownloadButton(rows: [row], folder: false)
             MenuAnchorButton(showsPreviewCard: false, action: showMenu) {
                 Image(systemName: AppSymbol.more)
                     .font(AppFont.sized(16, weight: .bold))
@@ -645,21 +637,21 @@ private struct CachedSongRow: View {
 
     private func showMenu() {
         Haptics.shared.play(.tap)
-        model.router.present(.songActions(row.song))
+        model.router.present(.songActions(row.song, fromCache: true))
     }
 }
 
 /// The folder action and each track use the same queue, including Wi-Fi holds and retry.
 private struct CacheDownloadButton: View {
-    let songs: [Song]
+    let rows: [CachedRow]
     let folder: Bool
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let active = model.downloads.active
-        let busy = songs.allSatisfy { active[$0.videoId]?.isInFlight == true }
-        let state = folder ? nil : songs.first.flatMap { active[$0.videoId] }
+        let busy = rows.allSatisfy { active[$0.id]?.isInFlight == true }
+        let state = folder ? nil : rows.first.flatMap { active[$0.id] }
         let label: String = if busy { L10n.downloading }
             else if folder { L10n.downloadAll }
             else if state == nil { L10n.download }
@@ -702,19 +694,19 @@ private struct CacheDownloadButton: View {
     }
 
     private func enqueue() {
-        guard model.network.status.isOnline else {
-            model.player.notice = QueueNotice(message: L10n.noInternetConnection, symbol: AppSymbol.offline)
-            return
+        let online = model.network.status.isOnline
+        let candidates = rows.filter {
+            !model.downloadLibrary.isDownloaded($0.id) && model.downloads.active[$0.id]?.isInFlight != true
         }
-        let tracks = songs.filter {
-            !model.downloadLibrary.isDownloaded($0.videoId) && model.downloads.active[$0.videoId]?.isInFlight != true
-        }.map { song in
-            var track = song
-            track.downloadFormat = nil
-            track.localDateAddedSeconds = nil
-            return track
+        let tracks = candidates.filter { online || $0.isComplete }.map(\.song)
+        let outcome = model.downloads.download(tracks, preferCache: true)
+        if tracks.count < candidates.count {
+            let message = outcome.queued > 0
+                ? L10n.downloadingSongCount(outcome.queued) + " · " + L10n.cachedDownloadNeedsInternet
+                : L10n.cachedDownloadNeedsInternet
+            model.player.notice = QueueNotice(message: message, symbol: AppSymbol.offline)
+        } else if let line = DownloadNotice.make(for: outcome, requested: tracks.count) {
+            model.player.notice = QueueNotice(message: line.message, symbol: line.symbol)
         }
-        guard !tracks.isEmpty else { return }
-        CollectionsStore.shared(for: model).enqueueDownloads(tracks, nil)
     }
 }

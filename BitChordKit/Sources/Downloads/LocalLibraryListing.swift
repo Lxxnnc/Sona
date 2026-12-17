@@ -26,7 +26,15 @@ public struct LocalAlbumGroup: Hashable, Sendable, Identifiable {
     /// The release's own id where it has one (`asked:<id>`), else `tagged:<album>`. Not the title:
     /// an album and a playlist can share one, and two rows sharing a key breaks a `ForEach`.
     public var key: String
+    /// Set for directory rows only. A picked root has an empty parent.
+    public var folderParent: String?
     public var id: String { key }
+
+    /// Device playlists use the same covers, counts and layouts as downloaded playlists.
+    public static func devicePlaylist(id: String, title: String, songs: [Song]) -> Self {
+        Self(title: title, artist: "", thumbnailUrl: songs.lazy.compactMap(\.thumbnailUrl).first,
+             playlist: true, songs: songs, asked: false, key: id)
+    }
 }
 
 /// Sorting, searching and grouping the Downloads page's songs into its Songs / Artists / Albums tabs.
@@ -211,6 +219,24 @@ public enum LocalLibraryListing {
             .map { (key: $0.lowercased(), name: $0) }
             .sorted { $0.key < $1.key }
             .map { LocalArtistGroup(name: $0.name, songs: groups[$0.name] ?? []) }
+    }
+
+    /// Match Android's directory groups. Media Library assets have no Files directory.
+    public static func folders(in songs: [Song], paths: [String: String], importedTitle: String) -> [LocalAlbumGroup] {
+        let files = songs.filter { LocalMusicImporter.isImportedID($0.videoId) }
+        let groups = Dictionary(grouping: files) { paths[$0.videoId] ?? "" }
+        return groups.map { path, tracks in
+            let components = path.split(separator: "/")
+            let parent = components.dropLast().joined(separator: "/")
+            let title = components.last.map(String.init) ?? importedTitle
+            return LocalAlbumGroup(title: title, artist: "", thumbnailUrl: tracks.lazy.compactMap(\.thumbnailUrl).first,
+                                   playlist: false, songs: sorted(tracks, by: .titleAsc), asked: false,
+                                   key: "folder:\(path)", folderParent: parent)
+        }.sorted { lhs, rhs in
+            let order = lhs.title.localizedStandardCompare(rhs.title)
+            if order != .orderedSame { return order == .orderedAscending }
+            return lhs.key.localizedStandardCompare(rhs.key) == .orderedAscending
+        }
     }
 
     /// The Albums tab: the releases downloaded whole, then whatever else the files' own album tags

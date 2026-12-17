@@ -1,251 +1,109 @@
-// Fetches word-, line-, or static lyrics from the Spicy Lyrics Developer API using a user-supplied key.
-
+// Reads only attributed Spicy Lyrics results from the BetterLyrics provider stream.
 import BitChordCore
 import Foundation
 
-/// Word-, line-, and static lyrics from the Spicy Lyrics Developer API (`https://api.spicylyrics.org`).
-///
-/// Resolves matching Spotify track IDs directly via `/v1/tracks/search` using track metadata and
-/// then fetches `/v1/lyrics/<spotifyId>` with the listener's own Bearer key (no Spotify session
-/// cookie required). Without an API key set, returns `nil` immediately without network traffic.
+public struct SpicyLyricsCredit: Decodable, Hashable, Sendable {
+    public struct Contributor: Decodable, Hashable, Sendable {
+        public let username: String
+        public let url: URL
+
+        fileprivate var valid: Bool {
+            !username.kIsBlank && url.scheme == "https" && url.host != nil && url.user == nil && url.password == nil
+        }
+    }
+
+    public let uploader: Contributor
+    public let maker: Contributor?
+}
+
 public struct SpicyLyricsProvider: LyricsProvider {
-    private static let searchEndpoint = "https://api.spicylyrics.org/v1/tracks/search"
-    private static let lyricsBase = "https://api.spicylyrics.org/v1/lyrics/"
+    private let session: URLSession
 
-    private let http: LyricsHTTP
-
-    public init(session: URLSession = BitChordHTTP.session) {
-        http = LyricsHTTP(session: session)
+    public init(session: URLSession? = nil) {
+        self.session = session ?? BetterLyricsService.session
     }
 
     public func lyrics(for request: LyricsProviderRequest) async throws -> LyricsProviderAnswer? {
+        guard request.videoId.count == 11,
+              request.videoId.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }),
+              request.durationMs > 0, !request.title.kIsBlank,
+              let url = BetterLyricsService.baseURL?.appending(path: "v2/lyrics"),
+              let token = await BetterLyricsConnection.shared.token else { return nil }
+        var form = [("token", token), ("videoId", request.videoId), ("song", request.title),
+                    ("artist", request.artist), ("duration", String(Double(request.durationMs) / 1_000))]
+        if let album = request.album, !album.kIsBlank { form.append(("album", album)) }
+        if let isrc = request.isrc, !isrc.kIsBlank { form.append(("isrc", isrc)) }
+        var post = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        post.httpMethod = "POST"
+        post.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        post.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        post.httpBody = Data(LyricsURL.formEncoded(form).utf8)
         do {
-            let apiKey = request.spicyLyricsApiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !apiKey.kIsBlank, !request.title.kIsBlank else { return nil }
+            let sent = post
+            return try await withLyricsDeadline(LyricsHTTP.standardDeadline) {
+                let (bytes, response) = try await session.bytes(for: sent)
+                defer { bytes.task.cancel() }
+                guard let http = response as? HTTPURLResponse else { return nil }
+                guard http.statusCode == 200 else {
+                    let retry = http.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
+                    var reason: String?
+                    if http.statusCode == 403 {
+                        // BetterLyrics also returns 403 for a temporarily limited session.
+                        struct Failure: Decodable { let reason: String }
+                        var data = Data()
+                        for try await byte in bytes.prefix(4096) { data.append(byte) }
+                        reason = (try? JSONDecoder().decode(Failure.self, from: data))?.reason
+                    }
+                    await BetterLyricsConnection.shared.rejected(token, status: http.statusCode, reason: reason, retryIn: retry)
+                    throw LyricsHTTPError.status(http.statusCode)
+                }
 
-            let trackIds = await findSpotifyIds(for: request, bearer: apiKey)
-            for spotifyId in trackIds {
-                if Task.isCancelled { return nil }
-                guard let url = URL(string: Self.lyricsBase + spotifyId),
-                      let body = await http.getBearer(url, bearer: apiKey) else {
-                    continue
+                DebugLog.d("BetterLyrics", "Verified provider stream opened")
+                // BetterLyrics emits one JSON data line per event. An unrelated provider's
+                // error or success must never end the search or be credited as Spicy Lyrics.
+                var event = ""
+                for try await line in bytes.lines {
+                    try Task.checkCancellation()
+                    if line.hasPrefix("event:") {
+                        event = String(line.dropFirst(6)).kTrimmed
+                        if event == "done" {
+                            DebugLog.d("BetterLyrics", "Stream completed without an attributed Spicy Lyrics match")
+                            return nil
+                        }
+                    } else if event == "provider", line.hasPrefix("data:"),
+                              let answer = Self.answer(from: Data(line.dropFirst(5).utf8)) {
+                        guard await BetterLyricsConnection.shared.token == token else { return nil }
+                        DebugLog.d("BetterLyrics", "Received attributed Spicy Lyrics timing")
+                        return answer
+                    }
                 }
-                if let lines = Self.parse(body), !lines.isEmpty {
-                    return LyricsProviderAnswer(lines: lines)
-                }
+                return nil
             }
-            return nil
         } catch {
+            if Task.isCancelled { throw CancellationError() }
+            DebugLog.w("BetterLyrics", "Spicy Lyrics lookup unavailable")
             return nil
         }
     }
 
-    private func findSpotifyIds(for request: LyricsProviderRequest, bearer: String) async -> [String] {
-        let title = String(request.title.kTrimmed.prefix(200))
-        guard !title.isEmpty else { return [] }
-        var query: [(String, String)] = [
-            ("title", title),
-            ("limit", "5"),
-        ]
-        let artist = String(request.artist.kTrimmed.prefix(200))
-        if !artist.isEmpty {
-            query.append(("artist", artist))
+    private struct Event: Decodable {
+        struct Result: Decodable {
+            let lyrics: String
+            let attribution: SpicyLyricsCredit
+            let fetchedAt: TimeInterval?
         }
-        if let album = request.album?.kTrimmed, !album.isEmpty {
-            query.append(("album", String(album.prefix(200))))
-        }
-        let seconds = Double(request.durationMs) / 1000.0
-        if seconds > 0, seconds <= 86_400 {
-            query.append(("duration", String(format: "%.3f", seconds)))
-        }
-        guard let url = LyricsURL.make(Self.searchEndpoint, query),
-              let body = await http.getBearer(url, bearer: bearer) else {
-            return []
-        }
-        return Self.parseSearchIds(body)
+        let provider: String
+        let results: Result
     }
 
-    static func parseSearchIds(_ body: String) -> [String] {
-        guard let root = LyricsJSON.parse(body)?.object,
-              let results = (root["Body"]?.object ?? root)["results"]?.array else {
-            return []
-        }
-        var ids: [String] = []
-        for entry in results {
-            guard let item = entry.object, item["tier"]?.content == "exact" else { continue }
-            var candidates: [String] = []
-            if let primary = item["id"]?.content {
-                candidates.append(primary)
-            }
-            if let variants = item["variants"]?.array {
-                for variant in variants {
-                    if let variantId = variant["id"]?.content {
-                        candidates.append(variantId)
-                    }
-                }
-            }
-            for id in candidates where isSpotifyTrackId(id) && !ids.contains(id) {
-                ids.append(id)
-            }
-        }
-        return ids
-    }
-
-    static func parse(_ body: String) -> [LyricLine]? {
-        guard let root = LyricsJSON.parse(body)?.object else { return nil }
-        let payload = root["Body"]?.object ?? root
-        let type = (payload["Type"]?.content ?? "").lowercased()
-
-        switch type {
-        case "syllable":
-            return parseSyllableLines(payload["Content"]?.array)
-        case "line":
-            return parseLineSynced(payload["Content"]?.array)
-        case "static":
-            return parseStaticLines(payload["Lines"]?.array)
-        default:
-            return nil
-        }
-    }
-
-    private static func parseSyllableLines(_ items: [LyricsJSON]?) -> [LyricLine]? {
-        guard let items else { return nil }
-        var out: [LyricLine] = []
-        for item in items {
-            guard let object = item.object,
-                  let leadObj = object["Lead"]?.object,
-                  let leadSyllables = leadObj["Syllables"]?.array else {
-                continue
-            }
-            let alignment: LyricAlignment = object["OppositeAligned"] == .bool(true) ? .end : .start
-            let (leadText, leadWords, leadStartMs, leadEndMs) = parseSyllableGroup(
-                leadSyllables,
-                fallbackStartSec: leadObj["StartTime"]?.double,
-                fallbackEndSec: leadObj["EndTime"]?.double
-            )
-            guard !leadText.isEmpty, let startMs = leadStartMs else { continue }
-
-            var backgroundLine: LyricLine?
-            if let bgGroups = object["Background"]?.array {
-                for bgEntry in bgGroups {
-                    guard let bgObj = bgEntry.object,
-                          let bgSyllables = bgObj["Syllables"]?.array else { continue }
-                    let (bgText, bgWords, bgStart, bgEnd) = parseSyllableGroup(
-                        bgSyllables,
-                        fallbackStartSec: bgObj["StartTime"]?.double,
-                        fallbackEndSec: bgObj["EndTime"]?.double
-                    )
-                    if !bgText.isEmpty, let bgStart {
-                        backgroundLine = LyricLine(
-                            timeMs: bgStart,
-                            text: bgText,
-                            words: bgWords,
-                            sungUntilMs: bgEnd,
-                            alignment: alignment
-                        )
-                        break
-                    }
-                }
-            }
-
-            out.append(
-                LyricLine(
-                    timeMs: startMs,
-                    text: leadText,
-                    words: leadWords,
-                    sungUntilMs: leadEndMs,
-                    background: backgroundLine,
-                    alignment: alignment
-                )
-            )
-        }
-        return out.kSortedBy(\.timeMs).withInstrumentalGaps().nonEmpty
-    }
-
-    private static func parseSyllableGroup(
-        _ rawSyllables: [LyricsJSON],
-        fallbackStartSec: Double?,
-        fallbackEndSec: Double?
-    ) -> (text: String, words: [LyricWord], startMs: Int?, endMs: Int?) {
-        var words: [LyricWord] = []
-        var buffer = ""
-        var wordStartMs = 0
-        var wordEndMs = 0
-
-        for entry in rawSyllables {
-            guard let obj = entry.object,
-                  let rawText = obj["Text"]?.content,
-                  let startSec = obj["StartTime"]?.double,
-                  let endSec = obj["EndTime"]?.double else {
-                continue
-            }
-            let cleaned = stripZeroWidth(rawText).kTrimmed
-            guard !cleaned.isEmpty else { continue }
-
-            let sMs = secondsToMs(startSec)
-            let eMs = max(sMs, secondsToMs(endSec))
-            let isPartOfWord = obj["IsPartOfWord"] == .bool(true)
-
-            if buffer.isEmpty {
-                wordStartMs = sMs
-            }
-            buffer += cleaned
-            wordEndMs = eMs
-
-            if !isPartOfWord {
-                words.append(LyricWord(startMs: wordStartMs, endMs: wordEndMs, text: buffer))
-                buffer = ""
-            }
-        }
-        if !buffer.isEmpty {
-            words.append(LyricWord(startMs: wordStartMs, endMs: wordEndMs, text: buffer))
-        }
-
-        let joinedText = words.map(\.text).joined(separator: " ")
-        let startMs = words.first?.startMs ?? fallbackStartSec.map(secondsToMs)
-        let endMs = words.last?.endMs ?? fallbackEndSec.map(secondsToMs)
-        return (joinedText, words, startMs, endMs)
-    }
-
-    private static func parseLineSynced(_ items: [LyricsJSON]?) -> [LyricLine]? {
-        guard let items else { return nil }
-        var out: [LyricLine] = []
-        for item in items {
-            guard let obj = item.object,
-                  let rawText = obj["Text"]?.content,
-                  let startSec = obj["StartTime"]?.double else {
-                continue
-            }
-            let cleaned = stripZeroWidth(rawText).kTrimmed
-            guard !cleaned.isEmpty else { continue }
-            let startMs = secondsToMs(startSec)
-            let endMs = obj["EndTime"]?.double.map { max(startMs, secondsToMs($0)) }
-            let alignment: LyricAlignment = obj["OppositeAligned"] == .bool(true) ? .end : .start
-            out.append(LyricLine(timeMs: startMs, text: cleaned, sungUntilMs: endMs, alignment: alignment))
-        }
-        return out.kSortedBy(\.timeMs).withInstrumentalGaps().nonEmpty
-    }
-
-    private static func parseStaticLines(_ items: [LyricsJSON]?) -> [LyricLine]? {
-        guard let items else { return nil }
-        let out: [LyricLine] = items.compactMap { item in
-            guard let raw = item["Text"]?.content else { return nil }
-            let cleaned = stripZeroWidth(raw).kTrimmed
-            return cleaned.isEmpty ? nil : LyricLine(timeMs: 0, text: cleaned)
-        }
-        return out.nonEmpty
-    }
-
-    private static func secondsToMs(_ seconds: Double) -> Int {
-        Int((seconds * 1000.0).rounded())
-    }
-
-    private static func stripZeroWidth(_ value: String) -> String {
-        value.replacingOccurrences(of: "\u{200B}", with: "")
-            .replacingOccurrences(of: "\u{FEFF}", with: "")
-    }
-
-    private static func isSpotifyTrackId(_ value: String) -> Bool {
-        value.count == 22 && value.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
+    private static func answer(from data: Data) -> LyricsProviderAnswer? {
+        guard let event = try? JSONDecoder().decode(Event.self, from: data), event.provider == "spicy" else { return nil }
+        let result = event.results
+        let credit = result.attribution
+        guard credit.uploader.valid, credit.maker?.valid != false else { return nil }
+        if let fetched = result.fetchedAt, Date().timeIntervalSince1970 - fetched >= 30 * 86_400 { return nil }
+        let lines = TTMLLyrics.parse(result.lyrics)
+        guard lines.contains(where: { !$0.text.kIsBlank }) else { return nil }
+        return LyricsProviderAnswer(lines: lines, spicyCredit: credit)
     }
 }

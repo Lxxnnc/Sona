@@ -114,6 +114,17 @@ public enum DownloadQuality: String, Codable, Hashable, Sendable, CaseIterable, 
     }
 }
 
+public enum AppFont: String, Codable, CaseIterable, Sendable {
+    case `default` = "DEFAULT"
+    case legacy = "LEGACY"
+}
+
+public enum PlayerTheme: String, Codable, CaseIterable, Sendable {
+    case `default` = "DEFAULT"
+    case legacy = "LEGACY"
+    case simple = "SIMPLE"
+}
+
 public enum ThemeMode: String, Codable, Hashable, Sendable, CaseIterable, Identifiable {
     case system = "SYSTEM"
     case light = "LIGHT"

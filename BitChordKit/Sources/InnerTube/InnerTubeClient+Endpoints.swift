@@ -513,13 +513,36 @@ extension InnerTubeClient {
     /// Moves a playlist entry before `successorSetVideoId`, or to the end when `successorSetVideoId`
     /// is nil. Uses per-entry `setVideoId`s so duplicate songs in one playlist stay distinct.
     public func moveInPlaylist(playlistId: String, setVideoId: String, successorSetVideoId: String?) async throws {
-        var action = InnerTubeJSONObject()
-        action["action"] = .string("ACTION_MOVE_VIDEO_BEFORE")
-        action["setVideoId"] = .string(setVideoId)
-        if let successorSetVideoId, !successorSetVideoId.isEmpty {
-            action["movedSetVideoIdSuccessor"] = .string(successorSetVideoId)
+        do {
+            try await movePlaylistItems(playlistId: playlistId, moves: [
+                PlaylistMove(setVideoId: setVideoId, before: successorSetVideoId)
+            ])
+        } catch {
+            DebugLog.w("InnerTube", "Playlist move failed")
+            throw error
         }
-        _ = try await editPlaylist(playlistId, actions: [.object(action)])
+    }
+
+    func movePlaylistItems(playlistId: String, moves: [PlaylistMove]) async throws {
+        guard !moves.isEmpty else { return }
+        let actions = moves.map { move -> InnerTubeJSON in
+            var action = InnerTubeJSONObject()
+            action["action"] = .string("ACTION_MOVE_VIDEO_BEFORE")
+            action["setVideoId"] = .string(move.setVideoId)
+            if let next = move.before, !next.isEmpty {
+                action["movedSetVideoIdSuccessor"] = .string(next)
+            }
+            return .object(action)
+        }
+        do {
+            let response = try await editPlaylist(playlistId, actions: actions)
+            guard response.s("status") == "STATUS_SUCCEEDED" else {
+                throw InnerTubeError.refused("Playlist reorder was not confirmed")
+            }
+        } catch {
+            DebugLog.w("InnerTube", "Playlist reorder failed")
+            throw error
+        }
     }
 
     private static func throwIfRefused(_ response: InnerTubeJSON, what: String) throws {

@@ -400,6 +400,15 @@ actor AudioCacheStore {
         return found
     }
 
+    /// Downloads can only keep committed bytes, never a live transfer's uncommitted tail.
+    func exportReaders(ofTrack trackID: String) async -> [AudioCacheReader] {
+        await ensureLoaded()
+        return entries.values.compactMap { entry -> AudioCacheReader? in
+            guard entry.key.trackID == trackID, let length = completeLength(entry) else { return nil }
+            return AudioCacheReader(key: entry.key, store: self, size: length, generation: entry.generation)
+        }.sorted { ($0.size, $0.key) > ($1.size, $1.key) }
+    }
+
     private func completeLength(_ entry: Entry) -> Int64? {
         guard let length = entry.contentLength, length > 0,
               let opening = committedRuns(entry.key).first, opening.lowerBound == 0, opening.upperBound >= length else { return nil }
@@ -539,8 +548,9 @@ actor AudioCacheStore {
 
     /// Up to `maxLength` contiguous bytes of `key` from `position` that are already on disk, or nil
     /// when `position` isn't.
-    func read(_ key: AudioCacheKey, at position: Int64, maxLength: Int64) async -> Data? {
+    func read(_ key: AudioCacheKey, at position: Int64, maxLength: Int64, generation: Int? = nil) async -> Data? {
         await ensureLoaded()
+        if let generation, entries[key]?.generation != generation { return nil }
         guard maxLength > 0 else { return nil }
         let runs = availableRuns(key)
         guard let run = runs.first(where: { $0.lowerBound <= position && position < $0.upperBound }) else { return nil }

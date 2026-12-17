@@ -150,6 +150,8 @@ public struct SavedTrackRecord: Codable, Hashable, Sendable {
     /// Stable creation time, so "Date added" survives a retag.
     public var dateAddedSeconds: Int64?
     public var origin: LocalTrackOrigin
+    /// Display path starting at the picked folder. Playback always uses the sandbox copy in `path`.
+    public var sourceFolder: String?
     /// Quality rung that produced (or verified) this file, so raising quality to Lossless can
     /// upgrade older lossy downloads without re-probing tracks that already had no lossless source.
     public var requestedQuality: DownloadQuality?
@@ -166,6 +168,7 @@ public struct SavedTrackRecord: Codable, Hashable, Sendable {
         downloadFormat: String? = nil,
         dateAddedSeconds: Int64? = nil,
         origin: LocalTrackOrigin = .download,
+        sourceFolder: String? = nil,
         requestedQuality: DownloadQuality? = nil
     ) {
         self.videoId = videoId
@@ -179,12 +182,13 @@ public struct SavedTrackRecord: Codable, Hashable, Sendable {
         self.downloadFormat = downloadFormat
         self.dateAddedSeconds = dateAddedSeconds
         self.origin = origin
+        self.sourceFolder = sourceFolder
         self.requestedQuality = requestedQuality
     }
 
     private enum CodingKeys: String, CodingKey {
         case videoId, title, artist, thumbnailUrl, artworkPath, durationText, albumName, path
-        case downloadFormat, dateAddedSeconds, origin, requestedQuality
+        case downloadFormat, dateAddedSeconds, origin, sourceFolder, requestedQuality
     }
 
     /// Lenient: fields added after the fact (album, date added, origin) decode as absent, so a
@@ -202,6 +206,7 @@ public struct SavedTrackRecord: Codable, Hashable, Sendable {
         downloadFormat = try c.decodeIfPresent(String.self, forKey: .downloadFormat)
         dateAddedSeconds = try c.decodeIfPresent(Int64.self, forKey: .dateAddedSeconds)
         origin = (try? c.decodeIfPresent(LocalTrackOrigin.self, forKey: .origin)) ?? .download
+        sourceFolder = try c.decodeIfPresent(String.self, forKey: .sourceFolder)
         requestedQuality = try? c.decodeIfPresent(DownloadQuality.self, forKey: .requestedQuality)
     }
 }

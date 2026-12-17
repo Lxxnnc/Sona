@@ -35,6 +35,12 @@ struct LibraryShowAllScreen: View {
         if shelfTitle == L10n.onDevice {
             return .success(LibraryShelves.onDevice(settings: settings, downloadedPlaylists: store.service.downloadedPlaylists))
         }
+        if shelfTitle == L10n.downloadedPlaylist {
+            return .success(LibraryShelves.downloadedPlaylists(store.service.downloadedPlaylists))
+        }
+        if shelfTitle == L10n.importedPlaylists {
+            return .success(LibraryShelves.localPlaylists(store.service.localPlaylists))
+        }
         switch store.library {
         case .success(let page):
             return .success(page.shelves.first { $0.title == shelfTitle } ?? HomeShelf(title: shelfTitle, items: []))
@@ -56,9 +62,10 @@ struct LibraryShowAllScreen: View {
                     MessageState(message: message, actionLabel: L10n.retry) { Task { await reload() } }
                 case .success(let loaded):
                     let sorted = loaded.pinnedFirst(settings.pinnedPlaylists).sortedForLibrary(settings.librarySort)
+                    let playing = PlayingMatch.shelf(sorted.items, current: model.player.currentSong)
                     LazyVGrid(columns: columns, spacing: 20) {
                         ForEach(Array(sorted.items.enumerated()), id: \.offset) { index, item in
-                            LibraryShelfCard(item: item, width: nil, isPinned: item.browseId.map(settings.pinnedPlaylists.contains) ?? false)
+                            LibraryShelfCard(item: item, isCurrent: playing.contains(index), width: nil, isPinned: item.browseId.map(settings.pinnedPlaylists.contains) ?? false)
                                 .heldContextTrigger(enabled: item.hasCardMenu, onTap: { open(item) }, onHold: { longPress(item) })
                                 .accessibilityAddTraits(.isButton)
                                 .accessibilityIdentifier("libraryCard")

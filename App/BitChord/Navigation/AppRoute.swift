@@ -95,6 +95,7 @@ enum AppRoute: Hashable {
     case discord
     case listenTogether
     case replay
+    case spotify
     /// "Show all" on a library shelf.
     case libraryShowAll(browseId: String, title: String)
 
@@ -151,11 +152,11 @@ enum AppRoute: Hashable {
 
 /// A sheet over the whole app.
 enum AppSheet: Identifiable, Hashable {
-    case songActions(Song)
+    case songActions(Song, fromCache: Bool = false)
     case browseActions(BrowseItem)
     case playlistPicker([Song])
+    case spotifyImport
     case editPlaylist(UserPlaylist, listener: String)
-    case reorderPlaylist(BrowseItem)
     case downloadManager
     case lyricsSources
     case lyricsProvider
@@ -175,11 +176,11 @@ enum AppSheet: Identifiable, Hashable {
 
     var id: String {
         switch self {
-        case .songActions(let song): return "song:\(song.id)"
+        case .songActions(let song, _): return "song:\(song.id)"
         case .browseActions(let item): return "browse:\(item.browseId)"
         case .playlistPicker(let songs): return "picker:\(songs.map(\.id).joined(separator: ","))"
+        case .spotifyImport: return "spotifyImport"
         case .editPlaylist(let playlist, _): return "editPlaylist:\(playlist.playlistId)"
-        case .reorderPlaylist(let item): return "reorder:\(item.browseId)"
         case .downloadManager: return "downloadManager"
         case .lyricsSources: return "lyricsSources"
         case .lyricsProvider: return "lyricsProvider"

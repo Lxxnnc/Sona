@@ -117,6 +117,11 @@ public final class AppSettings {
         didSet { write(.wifiOnlyDownloads, wifiOnlyDownloads) }
     }
 
+    /// Keep available Canvas clips alongside audio when animated covers are enabled.
+    public var downloadCanvas: Bool = true {
+        didSet { write(.downloadCanvas, downloadCanvas) }
+    }
+
     /// Automatically download tracks when liked and keep the Liked Music feed downloaded offline.
     public var keepLikedDownloaded: Bool = false {
         didSet { write(.keepLikedDownloaded, keepLikedDownloaded) }
@@ -154,9 +159,19 @@ public final class AppSettings {
         didSet { write(.skipSilence, skipSilence) }
     }
 
+    /// Allow BitChord to play haptics for controls, playback commands and Replay.
+    public var hapticFeedbackEnabled: Bool = true {
+        didSet { write(.hapticFeedbackEnabled, hapticFeedbackEnabled) }
+    }
+
     /// Fade the player during the final ten seconds of a timed sleep countdown.
     public var sleepTimerFadeOut: Bool = true {
         didSet { write(.sleepTimerFadeOut, sleepTimerFadeOut) }
+    }
+
+    /// Allow a newly connected Bluetooth output to resume a paused queue.
+    public var bluetoothAutoPlay: Bool = false {
+        didSet { write(.bluetoothAutoPlay, bluetoothAutoPlay) }
     }
 
     /// Level every track to the same loudness using YouTube's per-track loudness figure
@@ -324,6 +339,34 @@ public final class AppSettings {
         didSet { write(.showNerdStats, showNerdStats) }
     }
 
+    public enum AnalyticsChoice: String { case undecided, allowed, declined }
+
+    public var appAnalyticsChoice: AnalyticsChoice = .undecided {
+        didSet {
+            write(.appAnalyticsChoice, appAnalyticsChoice.rawValue)
+            if !isLoading, appAnalyticsChoice != .allowed {
+                defaults.removeObject(forKey: Key.appAnalyticsID.rawValue)
+                defaults.removeObject(forKey: Key.appAnalyticsReported.rawValue)
+            }
+        }
+    }
+
+    func analyticsID() -> String? {
+        guard appAnalyticsChoice == .allowed else { return nil }
+        if let stored = readString(.appAnalyticsID), UUID(uuidString: stored) != nil { return stored }
+        let id = UUID().uuidString
+        write(.appAnalyticsReported, false)
+        write(.appAnalyticsID, id)
+        return id
+    }
+
+    var hasReportedUsage: Bool { readBool(.appAnalyticsReported, default: false) }
+
+    func markUsageReported(for id: String) {
+        guard appAnalyticsChoice == .allowed, readString(.appAnalyticsID) == id else { return }
+        write(.appAnalyticsReported, true)
+    }
+
     /// Keep a log file on this device (``DiagnosticLog``). On by default; off deletes it.
     public var keepDiagnosticLog: Bool = true {
         didSet { write(.keepDiagnosticLog, keepDiagnosticLog) }
@@ -344,6 +387,16 @@ public final class AppSettings {
         didSet { write(.hideVolumeBar, hideVolumeBar) }
     }
 
+    /// Hide the handle at the top of Now Playing while keeping the close action available.
+    public var hidePlayerHandle: Bool = false {
+        didSet { write(.hidePlayerHandle, hidePlayerHandle) }
+    }
+
+    /// Prevent Auto-Lock during playback while Now Playing is expanded.
+    public var keepScreenOn: Bool = false {
+        didSet { write(.keepScreenOn, keepScreenOn) }
+    }
+
     /// Hide the system status bar while Now Playing is expanded.
     public var hideStatusBarInPlayer: Bool = false {
         didSet { write(.hideStatusBarInPlayer, hideStatusBarInPlayer) }
@@ -359,9 +412,46 @@ public final class AppSettings {
         didSet { write(.hideSongStatus, hideSongStatus) }
     }
 
+    public var homeLayout = HomeLayout() {
+        didSet {
+            guard !isLoading else { return }
+            do {
+                let data = try JSONEncoder().encode(homeLayout)
+                write(.homeLayout, String(decoding: data, as: UTF8.self))
+            } catch {
+                appSettingsLog.error("Could not save Home layout: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
     /// Hides the personalized "Top Picks for You" shelf on Home.
     public var hideTopPicks: Bool = false {
         didSet { write(.hideTopPicks, hideTopPicks) }
+    }
+
+    /// Show YouTube Music's Listen again shelf as a grid at the top of Home.
+    public var homeSpeedDial = false {
+        didSet { write(.homeSpeedDial, homeSpeedDial) }
+    }
+
+    public var hideHomeChips = false {
+        didSet { write(.hideHomeChips, hideHomeChips) }
+    }
+
+    public var hideRecents = false {
+        didSet { write(.hideRecents, hideRecents) }
+    }
+
+    public var hideHomeVideos = false {
+        didSet { write(.hideHomeVideos, hideHomeVideos) }
+    }
+
+    public var hideHomeMoods = false {
+        didSet { write(.hideHomeMoods, hideHomeMoods) }
+    }
+
+    public var squareVideoThumbnails = false {
+        didSet { write(.squareVideoThumbnails, squareVideoThumbnails) }
     }
 
     /// Cover art as a full-bleed banner off the top of the screen rather than a square card.
@@ -369,16 +459,39 @@ public final class AppSettings {
         didSet { write(.fullBleedArtwork, fullBleedArtwork) }
     }
 
+    /// Extend album and playlist covers to the page edges in tall windows.
+    public var fullBleedDetailArtwork: Bool = false {
+        didSet { write(.fullBleedDetailArtwork, fullBleedDetailArtwork) }
+    }
+
     /// Show the full song length at the trailing end of the Now Playing progress bar.
     public var showTotalDuration: Bool = false {
         didSet { write(.showTotalDuration, showTotalDuration) }
     }
 
-    /// v1.5's backdrop: four quantised blobs drifting behind the player. Off by default (a mostly
-    /// black cover with a red stripe quantises to a red screen, and drifting blobs are a full-screen
-    /// blur redrawn while they move); kept because people asked for the old look.
-    public var legacyMeshGradient: Bool = false {
-        didSet { write(.legacyMeshGradient, legacyMeshGradient) }
+    public var appFont: AppFont = .default {
+        didSet { write(.appFont, appFont.rawValue) }
+    }
+
+    public var playerTheme: PlayerTheme = .default {
+        didSet {
+            write(.playerTheme, playerTheme.rawValue)
+            write(.legacyMeshGradient, playerTheme == .legacy)
+        }
+    }
+
+    /// Older callers and backups use the original two-state mesh setting.
+    public var legacyMeshGradient: Bool {
+        get { playerTheme == .legacy }
+        set { playerTheme = newValue ? .legacy : .default }
+    }
+
+    public var disableBlendEffects = false {
+        didSet { write(.disableBlendEffects, disableBlendEffects) }
+    }
+
+    public var showListenTogetherButton = false {
+        didSet { write(.showListenTogetherButton, showListenTogetherButton) }
     }
 
     /// Restores the expanded player to the surface the listener left open.
@@ -394,9 +507,22 @@ public final class AppSettings {
 
     // MARK: Canvas
 
+    /// Opt-in stays local so restoring a backup cannot send artist names to a new server.
+    public var signatureAPIEnabled = false {
+        didSet { write(.signatureAPIEnabled, signatureAPIEnabled) }
+    }
+
+    public var signatureAPIURL = "" {
+        didSet { write(.signatureAPIURL, signatureAPIURL) }
+    }
+
     /// A looping video behind the cover when one is published for the track.
     public var animatedCanvas: Bool = true {
         didSet { write(.animatedCanvas, animatedCanvas) }
+    }
+
+    public var disableArtistVideo: Bool = false {
+        didSet { write(.disableArtistVideo, disableArtistVideo) }
     }
 
     /// Whether ``animatedCanvas`` may stream on a metered connection. Off by default: a clip loops
@@ -494,11 +620,6 @@ public final class AppSettings {
     /// which strips a pasted "Bearer " prefix.
     public private(set) var paxSenixApiKey: String = "" {
         didSet { writeCredential(.paxSenixApiKey, paxSenixApiKey) }
-    }
-
-    /// User-issued developer key for api.spicylyrics.org (Keychain). Set with ``setSpicyLyricsApiKey(_:)``.
-    public private(set) var spicyLyricsApiKey: String = "" {
-        didSet { writeCredential(.spicyLyricsApiKey, spicyLyricsApiKey) }
     }
 
     // MARK: Library
@@ -884,11 +1005,6 @@ public final class AppSettings {
         paxSenixApiKey = Self.normalizedPaxSenixKey(value)
     }
 
-    /// Stores the SpicyLyrics developer key, trimmed and without a pasted `Bearer ` prefix.
-    public func setSpicyLyricsApiKey(_ value: String) {
-        spicyLyricsApiKey = Self.normalizedPaxSenixKey(value)
-    }
-
     /// Puts the lyrics source list, its order and ``prioritizeSyllableSync`` back the way a fresh
     /// install has them. ``syncedLyrics`` is left alone: this is "start over on *which* lyrics".
     public func resetLyricsSourceSettings() {
@@ -1053,17 +1169,18 @@ public final class AppSettings {
         return out
     }
 
-    /// Replaces the stored settings with `values` and re-reads them.
-    ///
-    /// A replace, not a merge: a partial restore leaves the device holding half of one
-    /// configuration and half of another. Credentials and device-local keys survive untouched (the
+    /// File imports replace the stored settings. Pass `replacing: false` to apply just the
+    /// compatible values supplied by a Drive device snapshot, preserving missing preferences.
+    /// Credentials and device-local keys survive untouched (the
     /// backup has nothing to say about them). Unknown keys — Android-only settings, or ones from a
     /// newer build — and values that can't be the key's type are skipped. Returns the number of
     /// settings applied. Call ``SearchHistory/reload()`` afterwards.
     @discardableResult
-    public func importPrefs(_ values: [String: SettingValue]) -> Int {
-        for key in Key.allCases where !key.isDeviceLocal {
-            defaults.removeObject(forKey: key.rawValue)
+    public func importPrefs(_ values: [String: SettingValue], replacing: Bool = true) -> Int {
+        if replacing {
+            for key in Key.allCases where !key.isDeviceLocal {
+                defaults.removeObject(forKey: key.rawValue)
+            }
         }
         var applied = 0
         for (name, value) in values {
@@ -1096,6 +1213,7 @@ public final class AppSettings {
         youtubePremiumAudio = readBool(.youtubePremiumAudio, default: false)
         youtubeAudioCodec = readEnum(.youtubeAudioCodec, default: .auto)
         wifiOnlyDownloads = readBool(.wifiOnlyDownloads, default: true)
+        downloadCanvas = readBool(.downloadCanvas, default: true)
         keepLikedDownloaded = readBool(.keepLikedDownloaded, default: false)
         autoSyncPlaylists = readBool(.autoSyncPlaylists, default: false)
 
@@ -1103,7 +1221,9 @@ public final class AppSettings {
         smartFadeEnabled = readBool(.smartFadeEnabled, default: false)
         automixPerformanceMode = readEnum(.automixPerformanceMode, default: .balanced)
         skipSilence = readBool(.skipSilence, default: false)
+        hapticFeedbackEnabled = readBool(.hapticFeedbackEnabled, default: true)
         sleepTimerFadeOut = readBool(.sleepTimerFadeOut, default: true)
+        bluetoothAutoPlay = readBool(.bluetoothAutoPlay, default: false)
         loudnessNormalization = readBool(.loudnessNormalization, default: true)
         loudnessOffOnSpeaker = readBool(.loudnessOffOnSpeaker, default: true)
         dolbyAtmos = readBool(.dolbyAtmos, default: true)
@@ -1136,21 +1256,44 @@ public final class AppSettings {
 
         themeMode = readEnum(.themeMode, default: .dark)
         showNerdStats = readBool(.showNerdStats, default: false)
+        appAnalyticsChoice = readEnum(.appAnalyticsChoice, default: .undecided)
         keepDiagnosticLog = readBool(.keepDiagnosticLog, default: true)
         reduceAnimation = readBool(.reduceAnimation, default: false)
         reduceDynamicBlur = readBool(.reduceDynamicBlur, default: false)
         hideVolumeBar = readBool(.hideVolumeBar, default: false)
+        hidePlayerHandle = readBool(.hidePlayerHandle, default: false)
+        keepScreenOn = readBool(.keepScreenOn, default: false)
         hideStatusBarInPlayer = readBool(.hideStatusBarInPlayer, default: false)
         showQueueHistory = readBool(.showQueueHistory, default: false)
         hideSongStatus = readBool(.hideSongStatus, default: false)
+        do {
+            let json = readString(.homeLayout) ?? "{}"
+            homeLayout = try JSONDecoder().decode(HomeLayout.self, from: Data(json.utf8))
+        } catch {
+            appSettingsLog.error("Could not read Home layout: \(error.localizedDescription, privacy: .public)")
+            homeLayout = HomeLayout()
+        }
         hideTopPicks = readBool(.hideTopPicks, default: false)
+        homeSpeedDial = readBool(.homeSpeedDial, default: false)
+        hideHomeChips = readBool(.hideHomeChips, default: false)
+        hideRecents = readBool(.hideRecents, default: false)
+        hideHomeVideos = readBool(.hideHomeVideos, default: false)
+        hideHomeMoods = readBool(.hideHomeMoods, default: false)
+        squareVideoThumbnails = readBool(.squareVideoThumbnails, default: false)
         fullBleedArtwork = readBool(.fullBleedArtwork, default: true)
+        fullBleedDetailArtwork = readBool(.fullBleedDetailArtwork, default: false)
         showTotalDuration = readBool(.showTotalDuration, default: false)
-        legacyMeshGradient = readBool(.legacyMeshGradient, default: false)
+        appFont = readEnum(.appFont, default: .default)
+        playerTheme = readEnum(.playerTheme, default: readBool(.legacyMeshGradient, default: false) ? .legacy : .default)
+        disableBlendEffects = readBool(.disableBlendEffects, default: false)
+        showListenTogetherButton = readBool(.showListenTogetherButton, default: false)
         lastPlayerScreen = readEnum(.lastPlayerScreen, default: .main)
         liveActivityEnabled = readBool(.liveActivityEnabled, default: false)
 
         animatedCanvas = readBool(.animatedCanvas, default: true)
+        disableArtistVideo = readBool(.disableArtistVideo, default: false)
+        signatureAPIEnabled = readBool(.signatureAPIEnabled, default: false)
+        signatureAPIURL = readString(.signatureAPIURL) ?? ""
         canvasOverCellular = readBool(.canvasOverCellular, default: false)
         spotifyCanvasAutoHide = readBool(.spotifyCanvasAutoHide, default: true)
         prioritizeSpotifyCanvas = readBool(.prioritizeSpotifyCanvas, default: false)
@@ -1166,7 +1309,6 @@ public final class AppSettings {
         lyricsSourceOrder = Self.completedOrder(Self.parseNames(readString(.lyricsSourceOrder)))
         prioritizeSyllableSync = readBool(.prioritizeSyllableSync, default: false)
         paxSenixApiKey = readCredential(.paxSenixApiKey)
-        spicyLyricsApiKey = readCredential(.spicyLyricsApiKey)
 
         replayGenres = readBool(.replayGenres, default: true)
         localMusicSort = readEnum(.localMusicSort, default: .titleAsc)

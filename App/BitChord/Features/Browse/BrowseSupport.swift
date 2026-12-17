@@ -193,6 +193,7 @@ enum BrowseMetrics {
 
 /// The Material type roles the Android screens use, as Dynamic Type text styles so they scale with
 /// the reader's text size (Theme.kt's sizes are the default-size equivalents).
+@MainActor
 enum BrowseFont {
     /// `headlineMedium`: section headings.
     static let headline = AppFont.text(.title2, weight: .bold)
@@ -213,7 +214,8 @@ extension ShelfItem {
     /// ("Song • Chelsea Wolfe" → "Chelsea Wolfe"), or nil when the card is a collection.
     var shelfSong: Song? {
         guard let videoId, !videoId.isEmpty else { return nil }
-        return Song(videoId: videoId, title: title, artist: InnerTubeParser.artistFromSubtitle(subtitle), thumbnailUrl: thumbnailUrl)
+        return Song(videoId: videoId, title: title, artist: InnerTubeParser.artistFromSubtitle(subtitle),
+                    thumbnailUrl: thumbnailUrl, isVideo: isVideo)
     }
 
     /// The page a collection card opens, typed from its browse id (MainViewModel.browseTypeOf).
@@ -227,7 +229,8 @@ extension ShelfItem {
 /// A search history entry for what was tapped (MainActivity's `recordEntity` payloads).
 extension SearchHistoryEntity {
     init(song: Song) {
-        self.init(id: song.videoId, title: song.title, subtitle: song.artist, artworkUrl: song.thumbnailUrl, entityType: .track)
+        self.init(id: song.videoId, title: song.title, subtitle: song.artist, artworkUrl: song.thumbnailUrl,
+                  entityType: .track, isVideo: song.isVideo)
     }
 
     init(item: BrowseItem) {

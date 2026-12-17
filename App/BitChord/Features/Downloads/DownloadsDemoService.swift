@@ -11,7 +11,7 @@ import NetworkLibrary
 /// libraries stay live (point them at a real server). `-downloadsOpen <what>` then drives the
 /// Downloads page once it is shown: `manager` opens the manager sheet, `select` selects three rows,
 /// `albums` / `artists` pick that tab, `grid` switches to the grid, `drill` opens the first album,
-/// `smb` / `webdav` push that library, `local` pushes the Local Music folder. Release builds have
+/// `smb` / `webdav` push that library, `local` opens Local Music, `local,folders` shows directories. Release builds have
 /// none of this.
 @MainActor
 final class DownloadsDemoService: DownloadsService {
@@ -56,6 +56,12 @@ final class DownloadsDemoService: DownloadsService {
     }
 
     var libraryVersion: Int { revision }
+
+    // Same-named directories under different parents and one legacy import.
+    var importFolders: [String: String] {
+        [LocalMusicImporter.idPrefix + "imported_1": "Music/Electronic/Live",
+         LocalMusicImporter.idPrefix + "imported_2": "Music/Soundtracks/Live"]
+    }
 
     func songs(in folder: LocalFolder) -> [Song] {
         switch folder {
@@ -142,9 +148,9 @@ final class DownloadsDemoService: DownloadsService {
     ]
 
     static let localFilesLibrary: [Song] = [
-        song("imported_1", "Midnight City (Master)", "M83", album: "Hurry Up, We're Dreaming", "4:03", format: "FLAC · 24/48", added: 1_790_000_400),
-        song("imported_2", "Time (Live Studio)", "Hans Zimmer", album: "Inception", "4:35", format: "WAV · 16/44.1", added: 1_790_000_300),
-        song("imported_3", "Voice Memo Idea 04", "Local Recording", album: nil, "1:18", format: "MP3 · 320 kbps", added: 1_790_000_200),
+        song(LocalMusicImporter.idPrefix + "imported_1", "Midnight City (Master)", "M83", album: "Hurry Up, We're Dreaming", "4:03", format: "FLAC · 24/48", added: 1_790_000_400),
+        song(LocalMusicImporter.idPrefix + "imported_2", "Time (Live Studio)", "Hans Zimmer", album: "Inception", "4:35", format: "WAV · 16/44.1", added: 1_790_000_300),
+        song(LocalMusicImporter.idPrefix + "imported_3", "Voice Memo Idea 04", "Local Recording", album: nil, "1:18", format: "MP3 · 320 kbps", added: 1_790_000_200),
     ]
 
     static let batch: [Song] = [

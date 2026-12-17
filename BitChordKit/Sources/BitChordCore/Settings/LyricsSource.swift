@@ -54,7 +54,7 @@ public enum LyricsSource: String, Codable, Hashable, Sendable, CaseIterable, Ide
         case .biniLyrics: return "The same Apple timings, matched on the recording itself"
         case .betterLyrics: return "Apple Music timings, word by word"
         case .betterLyricsPortato: return "QQ Music karaoke timings through BetterLyrics"
-        case .spicyLyrics: return "Syllable and line timings from Spicy Lyrics (uses API key)"
+        case .spicyLyrics: return "Syllable and line timings via BetterLyrics"
         case .lyricsPlus: return "Syllable by syllable, on community mirrors"
         case .simpMusic: return "Matched on the video, so never the wrong edit"
         case .unison: return "Contributed by listeners, so it has what nobody licensed"

@@ -34,10 +34,13 @@ struct SettingsScreen: View {
     @State private var pickingDownloadQuality = false
     @State private var pickingSyncedPlaylists = false
     @State private var pickingAutomixPerformance = false
+    @State private var pickingFont = false
     @State private var pickingYouTubeAudioCodec = false
     @State private var pickingDirectSourceStream = false
     @State private var pickingLanguage = false
     @State private var openingSpotifyCanvas = false
+    @State private var editingSignatureAPI = false
+    @State private var customizingHome = false
     @State private var openingWidgets = false
     @State private var openingUpdater = false
     @State private var openingDriveBackup = false
@@ -131,6 +134,8 @@ struct SettingsScreen: View {
                 query = presetQuery
             } else if category == nil, SettingsDebugLaunch.takeCachedSongs() {
                 openingCachedSongs = true
+            } else if category == nil, SettingsDebugLaunch.takeDriveBackup() {
+                openingDriveBackup = true
             } else if category == nil, SettingsDebugLaunch.takeAbout() {
                 openingAbout = true
             }
@@ -160,7 +165,16 @@ struct SettingsScreen: View {
         .sheet(item: $picking) { target in qualitySheet(target) }
         .sheet(isPresented: $pickingDownloadQuality) { downloadQualitySheet }
         .sheet(isPresented: $pickingSyncedPlaylists) { SyncedPlaylistsSheet() }
+        .sheet(isPresented: $customizingHome) { HomeLayoutSheet() }
+        .sheet(isPresented: $editingSignatureAPI) { SignatureAPIEditor(address: settings.signatureAPIURL) }
         .sheet(isPresented: $pickingAutomixPerformance) { automixPerformanceSheet }
+        .sheet(isPresented: $pickingFont) {
+            SettingsChoiceSheet(
+                symbol: "textformat", title: L10n.appFont,
+                options: AppFont.allCases.map { SettingsChoice(value: $0, label: $0.settingsLabel, detail: $0.settingsDetail) },
+                selected: settings.appFont
+            ) { settings.appFont = $0 }
+        }
         .sheet(isPresented: $pickingYouTubeAudioCodec) { youtubeAudioCodecSheet }
         .sheet(isPresented: $pickingDirectSourceStream) { directSourceStreamSheet }
         .sheet(isPresented: $pickingLanguage) {
@@ -219,6 +233,7 @@ struct SettingsScreen: View {
         SettingsVisibility(automix: settings.smartFadeEnabled,
                            fullScreenCoverArt: UIDevice.current.userInterfaceIdiom != .pad || playerFillsWindow,
                            animatedCanvas: settings.animatedCanvas,
+                           artistSignatures: settings.signatureAPIEnabled,
                            syncedLyrics: settings.syncedLyrics,
                            alternateIcons: UIApplication.shared.supportsAlternateIcons,
                            diagnosticLog: settings.keepDiagnosticLog,
@@ -250,6 +265,16 @@ struct SettingsScreen: View {
     }
 
     // MARK: - Rows
+
+    private func hiddenSection(_ key: String, setting: Binding<Bool>) -> Binding<Bool> {
+        Binding(
+            get: { setting.wrappedValue || !settings.homeLayout.isVisible(key) },
+            set: { hidden in
+                if hidden { setting.wrappedValue = true }
+                else { settings.showHomeSection(key) }
+            }
+        )
+    }
 
     @ViewBuilder
     private func rowView(_ id: SettingsRowID) -> some View {
@@ -311,6 +336,11 @@ struct SettingsScreen: View {
             SettingsSubToggleRow(title: L10n.downloadWifiOnly,
                                  badge: settings.wifiOnlyDownloads && metered == true ? L10n.blocking : nil,
                                  isOn: $settings.wifiOnlyDownloads)
+        case .downloadCanvas:
+            SettingsToggleRow(symbol: "play.square.stack", title: L10n.downloadCanvas,
+                              subtitle: settings.animatedCanvas ? L10n.downloadCanvasSubtitle : "\(L10n.animatedCoverArt) · \(L10n.off)",
+                              isOn: $settings.downloadCanvas)
+                .disabled(!settings.animatedCanvas)
         case .keepLikedDownloaded:
             SettingsToggleRow(symbol: "heart.fill",
                               title: "Keep liked songs downloaded",
@@ -373,9 +403,15 @@ struct SettingsScreen: View {
             // iOS the detector runs in the app's own tap, so the plain subtitle is always true.
             SettingsToggleRow(symbol: "speaker.slash.fill", title: L10n.skipSilence,
                               subtitle: L10n.skipSilenceSubtitle, isOn: $settings.skipSilence)
+        case .hapticFeedback:
+            SettingsToggleRow(symbol: "iphone.radiowaves.left.and.right", title: L10n.hapticFeedback,
+                              subtitle: L10n.hapticFeedbackSubtitle, titleLineLimit: 2, isOn: $settings.hapticFeedbackEnabled)
         case .sleepTimerFadeOut:
             SettingsToggleRow(symbol: AppSymbol.sleepTimer, title: L10n.sleepTimerFadeOut,
                               subtitle: L10n.sleepTimerFadeOutSubtitle, isOn: $settings.sleepTimerFadeOut)
+        case .bluetoothAutoPlay:
+            SettingsToggleRow(symbol: SettingsIcon.bluetoothBroadcast, title: L10n.bluetoothAutoPlay,
+                              subtitle: L10n.bluetoothAutoPlaySubtitle, titleLineLimit: 2, isOn: $settings.bluetoothAutoPlay)
         case .spatialAudio:
             // Held off for the length of an Atmos track (the object mix is spatialized already);
             // said on the row because the switch stays where the listener left it.
@@ -410,6 +446,31 @@ struct SettingsScreen: View {
                 .padding(.leading, SettingsMetrics.textInset)
             }
             .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 14, trailing: 16))
+        case .appFont:
+            SettingsRow(symbol: "textformat", title: L10n.appFont, subtitle: settings.appFont.settingsDetail,
+                        value: settings.appFont.settingsLabel) { pickingFont = true }
+        case .playerTheme:
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: SettingsMetrics.iconGap) {
+                    SettingsIcon(symbol: "circle.hexagongrid.fill")
+                    SettingsRowText(title: L10n.playerTheme, subtitle: settings.playerTheme.settingsDetail)
+                        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                }
+                PillSegmentedControl(
+                    options: PlayerTheme.allCases.map { theme in
+                        PillSegmentedOption(value: theme, title: theme.settingsLabel,
+                                            accessibilityIdentifier: "settings.playerTheme.\(theme.rawValue)")
+                    },
+                    selection: settings.playerTheme
+                ) { settings.playerTheme = $0 }
+            }
+            .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 14, trailing: 16))
+        case .disableBlendEffects:
+            SettingsToggleRow(symbol: "circle.lefthalf.filled.inverse", title: L10n.disableBlendEffects,
+                              subtitle: L10n.disableBlendEffectsSubtitle, titleLineLimit: 2, isOn: $settings.disableBlendEffects)
+        case .showListenTogetherButton:
+            SettingsToggleRow(symbol: "person.2", title: L10n.showListenTogetherButton,
+                              subtitle: L10n.showListenTogetherButtonSubtitle, titleLineLimit: 2, isOn: $settings.showListenTogetherButton)
         case .reduceAnimation:
             SettingsToggleRow(symbol: "circle.dashed", title: L10n.reduceAnimation,
                               subtitle: L10n.reduceAnimationSubtitle, isOn: $settings.reduceAnimation)
@@ -419,20 +480,55 @@ struct SettingsScreen: View {
         case .fullScreenCoverArt:
             SettingsToggleRow(symbol: "arrow.up.left.and.arrow.down.right", title: L10n.fullScreenCoverArt,
                               subtitle: L10n.fullScreenCoverArtSubtitle, isOn: $settings.fullBleedArtwork)
+        case .fullScreenDetailCover:
+            SettingsToggleRow(symbol: "arrow.up.left.and.arrow.down.right", title: L10n.fullScreenDetailCover,
+                              subtitle: L10n.fullScreenDetailCoverSubtitle, titleLineLimit: 2, isOn: $settings.fullBleedDetailArtwork)
         case .showTotalDuration:
             SettingsToggleRow(symbol: "clock", title: L10n.showTotalDuration,
                               subtitle: L10n.showTotalDurationSubtitle, isOn: $settings.showTotalDuration)
-        case .legacyMeshGradient:
-            SettingsToggleRow(symbol: "circle.hexagongrid.fill", title: L10n.legacyMeshGradient,
-                              subtitle: L10n.legacyMeshGradientSubtitle, isOn: $settings.legacyMeshGradient)
+        case .customizeHome:
+            SettingsRow(symbol: "rectangle.3.group", title: L10n.customizeHome, subtitle: L10n.customizeHomeSubtitle) {
+                customizingHome = true
+            }
+        case .homeSpeedDial:
+            SettingsToggleRow(symbol: "square.grid.3x3.fill", title: L10n.speedDial,
+                              subtitle: L10n.speedDialSubtitle, titleLineLimit: 2, isOn: $settings.homeSpeedDial)
+        case .hideHomeChips:
+            SettingsToggleRow(symbol: "line.3.horizontal.decrease", title: L10n.hideHomeChips,
+                              titleLineLimit: 2, isOn: $settings.hideHomeChips)
+        case .hideRecents:
+            SettingsToggleRow(symbol: "clock.arrow.circlepath", title: L10n.hideRecents, titleLineLimit: 2,
+                              isOn: hiddenSection(HomeLayout.recents, setting: $settings.hideRecents))
+        case .hideHomeVideos:
+            SettingsToggleRow(symbol: "video.slash", title: L10n.hideHomeVideos,
+                              subtitle: L10n.hideHomeVideosSubtitle, titleLineLimit: 2, isOn: $settings.hideHomeVideos)
+        case .hideHomeMoods:
+            SettingsToggleRow(symbol: "face.smiling", title: L10n.hideHomeMoods, titleLineLimit: 2,
+                              isOn: hiddenSection(HomeLayout.moods, setting: $settings.hideHomeMoods))
+        case .squareVideoThumbnails:
+            SettingsToggleRow(symbol: "square", title: L10n.squareVideoThumbnails,
+                              subtitle: L10n.squareVideoThumbnailsSubtitle, titleLineLimit: 2, isOn: $settings.squareVideoThumbnails)
         case .hideTopPicks:
             SettingsToggleRow(symbol: "sparkles.rectangle.stack", title: BrowseStrings.hideTopPicks,
-                              subtitle: BrowseStrings.hideTopPicksSubtitle, isOn: $settings.hideTopPicks)
+                              subtitle: BrowseStrings.hideTopPicksSubtitle,
+                              isOn: hiddenSection(HomeLayout.topPicks, setting: $settings.hideTopPicks))
         case .animatedCoverArt:
             SettingsToggleRow(symbol: "play.square.stack", title: L10n.animatedCoverArt,
                               subtitle: L10n.animatedCoverArtSubtitle, isOn: $settings.animatedCanvas)
         case .animatedCoverCellular:
             SettingsSubToggleRow(title: L10n.animatedCoverCellular, isOn: $settings.canvasOverCellular)
+        case .disableArtistVideo:
+            SettingsToggleRow(symbol: "video.slash", title: L10n.disableArtistVideo,
+                              subtitle: L10n.disableArtistVideoSubtitle, titleLineLimit: 2, isOn: $settings.disableArtistVideo)
+        case .artistSignatures:
+            SettingsToggleRow(symbol: "signature", title: L10n.tr("artist_signatures"),
+                              subtitle: L10n.tr("artist_signatures_subtitle"), isOn: $settings.signatureAPIEnabled)
+        case .signatureAPIURL:
+            SettingsRow(title: L10n.tr("artist_signatures_url"),
+                        subtitle: settings.signatureAPIURL.isEmpty ? L10n.tr("artist_signatures_unconfigured") : settings.signatureAPIURL) {
+                editingSignatureAPI = true
+            }
+            .padding(.leading, SettingsMetrics.textInset)
         case .spotifyCanvas:
             Button { openingSpotifyCanvas = true } label: {
                 HStack {
@@ -618,6 +714,12 @@ struct SettingsScreen: View {
         case .hideVolumeBar:
             SettingsToggleRow(symbol: "speaker.slash", title: L10n.hideVolumeBar,
                               subtitle: L10n.hideVolumeBarSubtitle, isOn: $settings.hideVolumeBar)
+        case .hidePlayerHandle:
+            SettingsToggleRow(symbol: "minus", title: L10n.hidePlayerHandle,
+                              subtitle: L10n.hidePlayerHandleSubtitle, isOn: $settings.hidePlayerHandle)
+        case .keepScreenOn:
+            SettingsToggleRow(symbol: "sun.max", title: L10n.keepScreenOn,
+                              subtitle: L10n.keepScreenOnSubtitle, isOn: $settings.keepScreenOn)
         case .hideStatusBarInPlayer:
             SettingsToggleRow(symbol: "rectangle.topthird.inset.filled", title: L10n.hideStatusBarInPlayer,
                               subtitle: L10n.hideStatusBarInPlayerSubtitle, isOn: $settings.hideStatusBarInPlayer)
@@ -643,6 +745,12 @@ struct SettingsScreen: View {
         case .showNerdStats:
             SettingsToggleRow(symbol: "chart.bar.xaxis", title: L10n.showNerdStats,
                               subtitle: L10n.showNerdStatsSubtitle, isOn: $settings.showNerdStats)
+        case .appAnalytics:
+            SettingsToggleRow(symbol: "chart.bar.fill", title: L10n.appAnalytics,
+                              subtitle: L10n.appAnalyticsSubtitle, isOn: Binding(
+                                get: { settings.appAnalyticsChoice == .allowed },
+                                set: { settings.appAnalyticsChoice = $0 ? .allowed : .declined }
+                              ))
         case .keepDiagnosticLog:
             SettingsToggleRow(symbol: "doc.text", title: L10n.keepDiagnosticLog,
                               subtitle: L10n.keepDiagnosticLogSubtitle, isOn: $settings.keepDiagnosticLog)
@@ -880,6 +988,7 @@ enum SettingsDebugLaunch {
     @MainActor private static var consumedQuery = false
     @MainActor private static var consumedAbout = false
     @MainActor private static var consumedCachedSongs = false
+    @MainActor private static var consumedDriveBackup = false
 
     static var rawTarget: String? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -902,6 +1011,12 @@ enum SettingsDebugLaunch {
     @MainActor static func takeCachedSongs() -> Bool {
         guard !consumedCachedSongs, rawTarget == "cachedSongs" else { return false }
         consumedCachedSongs = true
+        return true
+    }
+
+    @MainActor static func takeDriveBackup() -> Bool {
+        guard !consumedDriveBackup, rawTarget == "driveBackup" || rawTarget == "driveDevices" else { return false }
+        consumedDriveBackup = true
         return true
     }
 

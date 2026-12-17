@@ -50,9 +50,18 @@ public final class YTMusicRepository: Sendable {
     /// Signed in, the continuation keeps paging into mood mixes and more personalised shelves;
     /// signed out it comes back empty.
     public func home() async throws -> HomeFeed {
-        try await call("home") {
-            let home = try await self.client.browse("FEmusic_home")
-            return HomeFeed(shelves: InnerTubeParser.parseHome(home), continuation: InnerTubeParser.continuationToken(home))
+        try await home(category: nil)
+    }
+
+    /// The server supplies the exact parameters for each category in the Home header.
+    public func home(category: HomeChip?) async throws -> HomeFeed {
+        try await call(category == nil ? "home" : "home:chip") {
+            let home = try await self.client.browse("FEmusic_home", params: category?.params)
+            return HomeFeed(
+                shelves: InnerTubeParser.parseHome(home, includeVideos: true),
+                continuation: InnerTubeParser.continuationToken(home),
+                chips: InnerTubeParser.parseHomeChips(home)
+            )
         }
     }
 
@@ -64,7 +73,9 @@ public final class YTMusicRepository: Sendable {
 
     /// Extra Home shelves, independently fetchable so each can appear as soon as it arrives.
     public func homeSupplement(browseId: String) async throws -> [HomeShelf] {
-        try await call("home:\(browseId)") { try await self.shelves(of: browseId) }
+        try await call("home:\(browseId)") {
+            InnerTubeParser.parseHome(try await self.client.browse(browseId), includeVideos: true)
+        }
     }
 
     public static let homeSupplementBrowseIds = ["FEmusic_new_releases", "FEmusic_explore"]
@@ -179,7 +190,8 @@ public final class YTMusicRepository: Sendable {
         if recent.isEmpty { return nil }
         return HomeShelf(
             title: Self.recentTitle,
-            items: recent.map { ShelfItem(title: $0.title, subtitle: $0.artist, thumbnailUrl: $0.thumbnailUrl, videoId: $0.videoId, browseId: nil) }
+            items: recent.map { ShelfItem(title: $0.title, subtitle: $0.artist, thumbnailUrl: $0.thumbnailUrl,
+                                          videoId: $0.videoId, browseId: nil, isVideo: $0.isVideo) }
         )
     }
 
@@ -940,6 +952,48 @@ public final class YTMusicRepository: Sendable {
         try await call("playlist:rename") { try await self.client.renamePlaylist(playlistId: playlistId, title: title) }
     }
 
+    /// Reordering needs every occurrence, including repeats hidden by the normal browse feed.
+    public func playlistEntries(browseId: String) async throws -> [Song] {
+        do {
+            return try await call("playlist:entries") {
+                var response = try await self.client.browse(browseId)
+                var songs: [Song] = []
+                var seen = Set<String>()
+                var tokens = Set<String>()
+                for page in 1...Self.maxPages {
+                    try Task.checkCancellation()
+                    guard let shelf = InnerTubeParser.parsePlaylistShelf(response, preservingEntries: true) else {
+                        throw InnerTubeError.missingData("Incomplete playlist")
+                    }
+                    for song in shelf.songs {
+                        guard let id = song.setVideoId, !id.isEmpty else {
+                            throw InnerTubeError.missingData("Missing playlist entry ID")
+                        }
+                        if seen.insert(id).inserted { songs.append(song) }
+                    }
+                    guard let token = shelf.continuation else { return songs }
+                    guard page < Self.maxPages, tokens.insert(token).inserted else { break }
+                    response = try await self.client.browseContinuation(token)
+                }
+                throw InnerTubeError.missingData("Incomplete playlist")
+            }
+        } catch {
+            if !(error is CancellationError) { DebugLog.w(Self.log, "Unable to read playlist order") }
+            throw error
+        }
+    }
+
+    public func movePlaylistItems(playlistId: String, moves: [PlaylistMove]) async throws {
+        do {
+            try await call("playlist:reorder") {
+                try await self.client.movePlaylistItems(playlistId: playlistId, moves: moves)
+            }
+        } catch {
+            if !(error is CancellationError) { DebugLog.w(Self.log, "Unable to save playlist order") }
+            throw error
+        }
+    }
+
     public func moveInPlaylist(playlistId: String, setVideoId: String, successorSetVideoId: String?) async throws {
         try await call("playlist:move") {
             try await self.client.moveInPlaylist(
@@ -1018,4 +1072,45 @@ private actor RepositoryCaches {
     func storeVideoVersion(_ song: Song?, for id: String) { videoVersions[id] = VideoLookup(song: song) }
     func mediaDetails(_ id: String) -> MediaDetails? { mediaDetailsCache[id] }
     func storeMediaDetails(_ details: MediaDetails, for id: String) { mediaDetailsCache[id] = details }
+}
+
+/// A playlist entry and the entry to place it before. A nil successor means the end.
+public struct PlaylistMove: Sendable {
+    let setVideoId: String
+    let before: String?
+
+    /// The target contains indices into the original playlist. Keep a longest increasing
+    /// subsequence in place and move the remaining entries from the end toward the front.
+    public static func plan(entries: [Song], order: [Int]) throws -> [PlaylistMove] {
+        let ids = entries.compactMap(\.setVideoId)
+        guard ids.count == entries.count, !ids.contains(""), Set(ids).count == ids.count,
+              order.count == ids.count, Set(order) == Set(ids.indices) else {
+            throw InnerTubeError.invalidResponse("Invalid playlist order")
+        }
+        var tails: [Int] = []
+        var previous = Array<Int?>(repeating: nil, count: order.count)
+        for index in order.indices {
+            var low = 0
+            var high = tails.count
+            while low < high {
+                let mid = (low + high) / 2
+                if order[tails[mid]] < order[index] { low = mid + 1 } else { high = mid }
+            }
+            if low > 0 { previous[index] = tails[low - 1] }
+            if low == tails.count { tails.append(index) } else { tails[low] = index }
+        }
+        var keep = tails.last
+        var moves: [PlaylistMove] = []
+        var successor: String?
+        for index in order.indices.reversed() {
+            let id = ids[order[index]]
+            if index == keep {
+                keep = previous[index]
+            } else {
+                moves.append(PlaylistMove(setVideoId: id, before: successor))
+            }
+            successor = id
+        }
+        return moves
+    }
 }

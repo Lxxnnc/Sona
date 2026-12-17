@@ -1,6 +1,7 @@
 import AudioCache
 import BitChordCore
 import Combine
+import Downloads
 import Foundation
 import PlaybackPolicy
 import Sources
@@ -50,6 +51,59 @@ final class OfflineBackup {
         if PlaybackSourceFactory.isLocalDeviceTrack(song) { return nil }
         if let key = SourceRegistry.parseTrackKey(song.videoId) { return AudioCacheKey.source(key.configId, track: key.trackId).trackID }
         return song.videoId.isEmpty ? nil : song.videoId
+    }
+
+    /// Recheck the cache at worker time. The displayed copy may have been evicted or replaced.
+    func downloadSource(for song: Song) async throws -> DownloadManager.CachedAudio? {
+        guard let cache, let id = Self.trackID(of: song) else { return nil }
+        let pinned = isPinned(song.videoId)
+        let atmos = atmosAllowed()
+        do {
+            // Renditions are sorted by length. Prefer the largest playable whole recording.
+            for reader in await cache.exportReaders(ofTrack: id) {
+                try Task.checkCancellation()
+                guard reader.key.rendition != "download",
+                      PlaybackSourceFactory.playsOffDisk(reader.key, pinned: pinned, atmosAllowed: atmos) else { continue }
+                let ext: String
+                switch AudioContentType.sniff(await reader.read(at: 0, count: 16)) {
+                case AudioContentType.mpeg4Audio, AudioContentType.mpeg4: ext = "m4a"
+                case AudioContentType.flac: ext = "flac"
+                case AudioContentType.wave: ext = "wav"
+                case AudioContentType.mp3: ext = "mp3"
+                case AudioContentType.aac: ext = "aac"
+                default: continue
+                }
+                return (ext, reader.size, { url in try await Self.copyAudio(reader, to: url) })
+            }
+            return nil
+        } catch {
+            DebugLog.d("AudioCache", "Cancelled cached rendition lookup")
+            throw error
+        }
+    }
+
+    /// Keep memory bounded for lossless files. A hole or eviction invalidates the whole copy.
+    private nonisolated static func copyAudio(_ reader: AudioCacheReader, to url: URL) async throws -> Bool {
+        do {
+            let file = try FileHandle(forWritingTo: url)
+            var closed = false
+            defer { if !closed { try? file.close() } }
+            var offset: Int64 = 0
+            while offset < reader.size {
+                try Task.checkCancellation()
+                let count = Int(min(512 * 1024, reader.size - offset))
+                let chunk = await reader.read(at: offset, count: count)
+                guard chunk.count == count else { return false }
+                try file.write(contentsOf: chunk)
+                offset += Int64(count)
+            }
+            try file.close()
+            closed = true
+            return true
+        } catch {
+            if !(error is CancellationError) { DebugLog.e("AudioCache", "Failed to copy cached audio", error: error) }
+            throw error
+        }
     }
 
     /// Remembers tracks the cache is about to hold: the one that started, and the ones read ahead.

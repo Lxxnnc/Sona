@@ -81,6 +81,7 @@ public final class CanvasClipCache: Sendable {
         guard let primary = candidates.first else {
             return URL(string: "about:blank")!
         }
+        if primary.isFileURL { return primary }
         if primary.isCanvasHLS { return primary }
         if let cached = localFile(for: primary) { return cached }
         do {
@@ -105,6 +106,10 @@ public final class CanvasClipCache: Sendable {
     ) async -> URL? {
         // The fallback rendition gets its turn when the primary can't be had, as on the player.
         for url in artwork.playbackURLs where !Task.isCancelled {
+            if url.isFileURL {
+                if FileManager.default.fileExists(atPath: url.path) { return url }
+                continue
+            }
             if url.isCanvasHLS {
                 let key = url.appendingPathExtension("mp4")
                 if let cached = localFile(for: key) { return cached }
@@ -122,6 +127,10 @@ public final class CanvasClipCache: Sendable {
     /// clip is on disk.
     public func cachedLocalClip(for artwork: CanvasArtwork) -> URL? {
         for url in artwork.playbackURLs {
+            if url.isFileURL {
+                if FileManager.default.fileExists(atPath: url.path) { return url }
+                continue
+            }
             if let cached = localFile(for: url.isCanvasHLS ? url.appendingPathExtension("mp4") : url) { return cached }
         }
         return nil

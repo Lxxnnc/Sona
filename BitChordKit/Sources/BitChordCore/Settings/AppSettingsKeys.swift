@@ -15,6 +15,7 @@ extension AppSettings {
         case youtubePremiumAudio = "youtube_premium_audio"
         case youtubeAudioCodec = "youtube_audio_codec"
         case wifiOnlyDownloads = "wifi_only_downloads"
+        case downloadCanvas = "download_canvas"
         case keepLikedDownloaded = "keep_liked_downloaded"
         case autoSyncPlaylists = "auto_sync_playlists"
         case syncedPlaylistIds = "synced_playlist_ids"
@@ -24,7 +25,9 @@ extension AppSettings {
         case smartFadeEnabled = "smart_fade_enabled"
         case automixPerformanceMode = "automix_performance_mode"
         case skipSilence = "skip_silence"
+        case hapticFeedbackEnabled = "haptic_feedback_enabled"
         case sleepTimerFadeOut = "sleep_timer_fade_out"
+        case bluetoothAutoPlay = "auto_play_on_bluetooth_connection"
         case loudnessNormalization = "loudness_normalization"
         case loudnessOffOnSpeaker = "loudness_off_on_speaker"
         case dolbyAtmos = "dolby_atmos"
@@ -57,15 +60,29 @@ extension AppSettings {
 
         // Appearance and player
         case themeMode = "theme_mode"
+        case appFont = "app_font"
+        case playerTheme = "player_theme"
+        case disableBlendEffects = "disable_blend_effects"
+        case showListenTogetherButton = "show_listen_together_button"
         case showNerdStats = "show_nerd_stats"
         case reduceAnimation = "reduce_animation"
         case reduceDynamicBlur = "reduce_dynamic_blur"
         case hideVolumeBar = "hide_volume_bar"
+        case hidePlayerHandle = "hide_player_handle"
+        case keepScreenOn = "keep_screen_on"
         case hideStatusBarInPlayer = "hide_status_bar_in_player"
         case showQueueHistory = "show_queue_history"
         case hideSongStatus = "hide_song_status"
         case hideTopPicks = "hide_top_picks"
+        case homeLayout = "home_layout"
+        case homeSpeedDial = "home_speed_dial"
+        case hideHomeChips = "hide_home_chips"
+        case hideRecents = "hide_recents"
+        case hideHomeVideos = "hide_home_videos"
+        case hideHomeMoods = "hide_home_moods"
+        case squareVideoThumbnails = "square_video_thumbnails"
         case fullBleedArtwork = "full_bleed_artwork"
+        case fullBleedDetailArtwork = "full_bleed_detail_artwork"
         case showTotalDuration = "show_total_duration"
         case legacyMeshGradient = "legacy_mesh_gradient"
         case lastPlayerScreen = "last_player_screen"
@@ -73,6 +90,9 @@ extension AppSettings {
 
         // Canvas
         case animatedCanvas = "animated_canvas"
+        case disableArtistVideo = "disable_artist_video"
+        case signatureAPIEnabled = "signature_api_enabled"
+        case signatureAPIURL = "signature_api_url"
         case canvasOverCellular = "canvas_over_cellular"
         case spotifyCanvasAutoHide = "spotify_canvas_auto_hide"
         case prioritizeSpotifyCanvas = "prioritize_spotify_canvas"
@@ -106,6 +126,7 @@ extension AppSettings {
         case homeRecentsViewType = "home_recents_view_type"
         case pinnedPlaylists = "pinned_playlists"
         case searchHistory = "search_history"
+        case searchVideoIDs = "search_video_ids"
         case addonSearchHistory = "addon_search_history"
 
         // Network libraries (passwords are credentials, not here)
@@ -147,6 +168,9 @@ extension AppSettings {
         case discordInfoDismissed = "discord_info_dismissed"
 
         // Device-local
+        case appAnalyticsChoice = "app_analytics_choice"
+        case appAnalyticsID = "app_analytics_id"
+        case appAnalyticsReported = "app_analytics_reported"
         case lastVersionCode = "last_version_code"
         case keepDiagnosticLog = "keep_diagnostic_log"
         case localMusicFolderBookmark = "local_music_folder_bookmark"
@@ -167,14 +191,16 @@ extension AppSettings {
                 return .long
             case .playbackSpeed, .equalizerBalance, .scrobbleDelayPercent:
                 return .float
-            case .audioQualityLegacy, .audioQualityWifi, .audioQualityCellular, .downloadQuality,
+            case .appAnalyticsChoice, .appAnalyticsID,
+                 .audioQualityLegacy, .audioQualityWifi, .audioQualityCellular, .downloadQuality,
                  .youtubeAudioCodec, .directSourceStream, .automixPerformanceMode, .equalizerMode, .equalizerBands, .themeMode,
+                 .appFont, .playerTheme,
                  .lastPlayerScreen, .translationLanguage, .lyricsSources, .lyricsSourcesSeen,
                  .lyricsSourceOrder, .localMusicSort, .downloadedMusicSort, .localMusicOrder,
                  .downloadedMusicOrder, .cachedMusicSort, .cachedMusicOrder, .cachedMusicViewType, .librarySort,
                  .detailSongSorts, .localMusicViewType, .downloadedMusicViewType,
-                 .homeRecentsViewType, .pinnedPlaylists, .syncedPlaylistIds, .searchHistory,
-                 .addonSearchHistory, .webdavUrl,
+                 .homeLayout, .homeRecentsViewType, .pinnedPlaylists, .syncedPlaylistIds, .searchHistory,
+                 .searchVideoIDs, .addonSearchHistory, .webdavUrl, .signatureAPIURL,
                  .webdavUsername, .smbHost, .smbShare, .smbBasePath, .smbUsername, .lastfmUsername,
                  .lastfmEndpoint, .discordUsername, .discordName, .discordAvatar, .discordStatus,
                  .discordActivityType, .discordActivityName, .discordButton1Text,
@@ -189,7 +215,8 @@ extension AppSettings {
         /// overwritten by an import (Android's `DEVICE_LOCAL`).
         var isDeviceLocal: Bool {
             switch self {
-            case .lastVersionCode, .keepDiagnosticLog,
+            case .appAnalyticsChoice, .appAnalyticsID, .appAnalyticsReported,
+                 .lastVersionCode, .keepDiagnosticLog, .signatureAPIEnabled, .signatureAPIURL,
                  .localMusicFolderBookmark, .localMusicFolderName, .localMusicMediaLibraryEnabled:
                 return true
             default:
@@ -207,7 +234,6 @@ extension AppSettings {
         case listenBrainzToken = "listenbrainz_token"
         case spotifySpdcToken = "spotify_spdc_token"
         case paxSenixApiKey = "paxsenix_api_key"
-        case spicyLyricsApiKey = "spicy_lyrics_api_key"
         case discordToken = "discord_token"
         case webdavPassword = "webdav_password"
         case smbPassword = "smb_password"

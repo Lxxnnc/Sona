@@ -96,6 +96,7 @@ public final class LocalMusicImporter {
     /// ringtones hide.
     public func importItems(at urls: [URL]) async -> LocalImportResult {
         var result = LocalImportResult()
+        var recovered: [String: String] = [:]
         for url in urls {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -104,14 +105,16 @@ public final class LocalMusicImporter {
                 result.skipped.append(.init(name: url.lastPathComponent, reason: "Couldn't be opened"))
                 continue
             }
-            if isDirectory.boolValue {
-                for file in Self.audioFiles(in: url) {
-                    _ = await importFile(file, fromFolder: true, into: &result)
+            let root = isDirectory.boolValue ? url : nil
+            let files = root.map(Self.audioFiles(in:)) ?? [url]
+            for file in files {
+                if let id = await importFile(file, root: root, into: &result),
+                   library.records[id]?.sourceFolder == nil, recovered[id] == nil {
+                    recovered[id] = Self.sourceFolder(of: file, root: root)
                 }
-            } else {
-                _ = await importFile(url, fromFolder: false, into: &result)
             }
         }
+        library.updateImportFolders(recovered)
         return result
     }
 
@@ -128,8 +131,25 @@ public final class LocalMusicImporter {
         return files.sorted { $0.path(percentEncoded: false) < $1.path(percentEncoded: false) }
     }
 
+    /// Keep only user-visible folder names, never a provider's absolute path or temporary Inbox.
+    nonisolated static func sourceFolder(of file: URL, root: URL?) -> String? {
+        let parent = file.deletingLastPathComponent()
+        if let root {
+            let components = parent.pathComponents
+            let base = root.pathComponents
+            guard components.starts(with: base), base.count > 1 else { return nil }
+            return components.dropFirst(base.count - 1).joined(separator: "/")
+        }
+        let name = parent.lastPathComponent
+        guard !name.isEmpty, name != "/", name != "Inbox", name != "tmp",
+              UUID(uuidString: name) == nil, !name.hasPrefix("NSIRD_") else { return nil }
+        return name
+    }
+
     @discardableResult
-    func importFile(_ source: URL, fromFolder: Bool, into result: inout LocalImportResult) async -> String? {
+    func importFile(_ source: URL, root: URL?, into result: inout LocalImportResult) async -> String? {
+        let fromFolder = root != nil
+        let folder = Self.sourceFolder(of: source, root: root)
         let name = source.lastPathComponent
         guard LocalMediaFilter.isPlayableAudioFileName(name) else {
             if !fromFolder { result.skipped.append(.init(name: name, reason: "Can't be played on this device")) }
@@ -187,7 +207,8 @@ public final class LocalMusicImporter {
             albumName: tags.album,
             path: path,
             dateAddedSeconds: Int64(Date().timeIntervalSince1970),
-            origin: .imported
+            origin: .imported,
+            sourceFolder: folder
         )
         library.rememberImported(record)
         if let song = library.song(for: id) {

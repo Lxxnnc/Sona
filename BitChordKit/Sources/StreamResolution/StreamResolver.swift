@@ -23,6 +23,8 @@ public actor StreamResolver {
         /// Whether signed-in authenticated clients (`webRemix`, `mweb`) should be walked ahead of
         /// anonymous clients for YouTube Premium streams.
         public var preferAuthenticatedClients: @Sendable () -> Bool = { false }
+        /// The host app can supply localized guidance for the current account.
+        public var ageRestrictionMessage: (@Sendable (_ signedIn: Bool) -> String)?
         /// Preferred codec when picking a YouTube playback format (`auto`, `opus`, or `aac`).
         public var preferredAudioCodec: @Sendable () -> YouTubeAudioCodec = { .auto }
         /// `hl` for requests (Android: `Innertube.currentLanguage`).
@@ -182,10 +184,15 @@ public actor StreamResolver {
     /// anonymous get a fresh hearing. The visitor id goes too, as Android's did with the cookie:
     /// it belonged to the session that just left.
     public func onSessionChanged() async {
-        await extractor.onSessionChanged()
-        await visitorData.invalidate()
+        // Release old waiters with a retryable failure. A new request must use the new account.
+        for walk in inFlight.values {
+            walk.fulfil(.failure(StreamResolutionError.noPlayableStream(detail: "YouTube account changed")))
+        }
+        inFlight.removeAll()
         unplayable.removeAll()
         recent.removeAll()
+        await extractor.onSessionChanged()
+        await visitorData.invalidate()
     }
 
     /// Drops remembered resolved stream URLs so the next resolve asks fresh under updated routing.
@@ -262,10 +269,15 @@ public actor StreamResolver {
                            about: videoId)
                 if verdict == .refused { await extractor.noteProbe(profileId: found.profileId, ok: false) }
                 skip.insert(found.profileId)
-            case .exhausted(_, let anyOffered, let detail):
+            case .exhausted(let permanent, let anyOffered, let detail):
                 if anyOffered { offered = true }
                 if let warmingUp, let stream = await waitOut(warmingUp, videoId: videoId, started: started) {
                     return try Self.validatedDownloadStream(stream, requireM4a: requireM4a)
+                }
+                if let permanent, !offered {
+                    let reason = await restrictionMessage(permanent)
+                    TrackLog.w(Self.logCategory, "YouTube download: \(reason)", about: videoId)
+                    throw StreamResolutionError.permanentlyUnplayable(reason: reason)
                 }
                 streamLog.warning("no downloadable copy of \(videoId, privacy: .public): \(detail, privacy: .public)")
                 return try downloadFailure(offered: offered)
@@ -292,6 +304,14 @@ public actor StreamResolver {
 
     // MARK: - Walk
 
+    private func restrictionMessage(_ reason: PermanentReason) async -> String {
+        let signedIn = await auth?.streamAuthSession() != nil
+        if reason == .ageRestricted, let message = configuration.ageRestrictionMessage {
+            return message(signedIn)
+        }
+        return reason.message(signedIn: signedIn)
+    }
+
     private func coalescedResolve(_ videoId: String) async throws -> ResolvedYouTubeStream {
         if let running = inFlight[videoId] { return try await running.value() }
         let walk = SharedWalk<ResolvedYouTubeStream>()
@@ -306,9 +326,14 @@ public actor StreamResolver {
                 // Remembered by the walk itself, before it stops being in flight, so no caller
                 // can slip between the two and start a second walk — and a result nobody is
                 // waiting for any more (read-ahead the queue moved past) still warms the cache.
+                guard self.inFlight[videoId] === walk else { return }
                 self.remember(stream)
                 result = .success(stream)
             } catch {
+                guard self.inFlight[videoId] === walk else { return }
+                if case StreamResolutionError.permanentlyUnplayable(let reason) = error {
+                    self.rememberUnplayable(videoId, reason: reason)
+                }
                 result = .failure(error)
             }
             self.finishWalk(videoId, walk: walk)
@@ -377,12 +402,10 @@ public actor StreamResolver {
                 // An unreachable probe (timeout, dropped connection) says nothing about the client.
                 if verdict == .refused { await extractor.noteProbe(profileId: found.profileId, ok: false) }
                 skip.insert(found.profileId)
-            case .exhausted(let permanent, _, let detail):
+            case .exhausted(let permanent, let offered, let detail):
                 if let warmingUp, let stream = await waitOut(warmingUp, videoId: videoId, started: started) { return stream }
-                if let permanent, !sawStream {
-                    let signedIn = await auth?.streamAuthSession() != nil
-                    let reason = permanent.message(signedIn: signedIn)
-                    rememberUnplayable(videoId, reason: reason)
+                if let permanent, !sawStream, !offered {
+                    let reason = await restrictionMessage(permanent)
                     streamLog.warning("\(videoId, privacy: .public) is not playable: \(reason, privacy: .public); not asking again for \(Int(self.configuration.unplayableTTL / 60)) minutes")
                     throw StreamResolutionError.permanentlyUnplayable(reason: reason)
                 }

@@ -2,6 +2,7 @@ import BitChordCore
 import Foundation
 import InnerTube
 import Lyrics
+import Playback
 import PlaybackQueue
 import Sources
 import StreamResolution
@@ -36,6 +37,12 @@ struct InnerTubeStreamAuth: StreamAuthProvider {
 struct YouTubeStreamResolving: StreamResolving {
     let resolver: StreamResolver
 
+    /// Only a confirmed restriction should stop the engine's automatic retry loop.
+    private struct RestrictedPlayback: PermanentPlaybackError, LocalizedError {
+        let verdict: String
+        var errorDescription: String? { verdict }
+    }
+
     func resolveStream(for song: Song, request: StreamRequest) async throws -> ResolvedStream {
         switch request.purpose {
         case .download:
@@ -46,7 +53,11 @@ struct YouTubeStreamResolving: StreamResolving {
         case .playback:
             // The playback ceiling is read by the resolver itself through its configuration
             // (`playbackCeilingKbps`), which follows the same per-network setting.
-            return Self.resolved(try await resolver.resolve(song.videoId))
+            do {
+                return Self.resolved(try await resolver.resolve(song.videoId))
+            } catch StreamResolutionError.permanentlyUnplayable(let reason) {
+                throw RestrictedPlayback(verdict: reason)
+            }
         }
     }
 

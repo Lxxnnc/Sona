@@ -35,6 +35,8 @@ public final class AudioPlayerEngine {
         public var remoteCommandCenter: RemoteCommandRegistering?
         /// Fetches lock-screen artwork.
         public var artworkSession: URLSession
+        /// Join the full player's cached or in-flight image load when preparing a portrait.
+        public var playerCoverData: (@Sendable (URL) async -> Data?)?
         public var skipSilencePolicy: SkipSilencePolicy
         /// Decode each track ahead with `AVAssetReader` to find silent spans before the playhead
         /// reaches them. Off leaves skip silence to the tap's live detector alone.
@@ -52,6 +54,7 @@ public final class AudioPlayerEngine {
             nowPlayingPublisher: NowPlayingPublishing? = nil,
             remoteCommandCenter: RemoteCommandRegistering? = nil,
             artworkSession: URLSession = BitChordHTTP.session,
+            playerCoverData: (@Sendable (URL) async -> Data?)? = nil,
             skipSilencePolicy: SkipSilencePolicy = .standard,
             scansAheadForSilence: Bool = true,
             positionUpdateInterval: TimeInterval = 0.25,
@@ -62,6 +65,7 @@ public final class AudioPlayerEngine {
             self.nowPlayingPublisher = nowPlayingPublisher
             self.remoteCommandCenter = remoteCommandCenter
             self.artworkSession = artworkSession
+            self.playerCoverData = playerCoverData
             self.skipSilencePolicy = skipSilencePolicy
             self.scansAheadForSilence = scansAheadForSilence
             self.positionUpdateInterval = positionUpdateInterval
@@ -187,6 +191,19 @@ public final class AudioPlayerEngine {
         }
     }
 
+    /// Allow a locally composed still portrait when the phone supports tall artwork.
+    public enum PortraitStyle: Sendable { case disabled, still, ambient }
+
+    @ObservationIgnored public var portraitStyle: PortraitStyle = .disabled {
+        didSet {
+            guard oldValue != portraitStyle else { return }
+            #if os(iOS)
+            artwork.clearUpcoming()
+            #endif
+            publishNowPlaying()
+        }
+    }
+
     /// The item's animated covers for the lock screen (``NowPlayingAnimatedArtwork``): the app
     /// resolves its clips (Canvas on Wi-Fi terms; a square and a 3:4 tall one when the provider
     /// has both) and hands them in; the builder places each under the system's animated-artwork
@@ -209,6 +226,8 @@ public final class AudioPlayerEngine {
     /// Told of every audio-session event after the engine has acted on it, so a host that follows
     /// something else (Listen Together) can tell a pause the user asked for from one the system did.
     @ObservationIgnored public var onAudioSessionEvent: ((AudioSessionEvent) -> Void)?
+    /// Ask the host for the current preference and party state at connection time.
+    @ObservationIgnored public var shouldResumeOnBluetooth: (@MainActor () -> Bool)?
 
     // MARK: - Internals
 
@@ -230,6 +249,8 @@ public final class AudioPlayerEngine {
     @ObservationIgnored var audioSession: AudioSessionControlling?
     #endif
     @ObservationIgnored var resumeAfterInterruption = false
+    /// Only queue restoration and losing an active output allow a Bluetooth resume.
+    @ObservationIgnored var canResumeOnBluetooth = false
 
     @ObservationIgnored public internal(set) var isLoadingItem = false
     /// The item opened last and when it was asked for, until its first audio is logged: the one
@@ -288,7 +309,7 @@ public final class AudioPlayerEngine {
         deckB = PlaybackDeck(id: .b, processor: processors[.b])
         active = deckA
         standby = deckB
-        artwork = NowPlayingArtworkLoader(session: configuration.artworkSession)
+        artwork = NowPlayingArtworkLoader(session: configuration.artworkSession, playerCoverData: configuration.playerCoverData)
         nowPlaying = configuration.nowPlayingPublisher
             ?? (configuration.integratesWithSystem ? SystemNowPlayingCenter() : nil)
         remoteCommands = configuration.remoteCommandCenter
@@ -387,9 +408,6 @@ public final class AudioPlayerEngine {
 
     // MARK: - Transport
 
-    /// Makes `item` current, at `start` seconds. `playWhenReady` nil keeps the current intent; pass
-    /// false to restore a queue on launch without starting it. If `item` is the preloaded next
-    /// item, it starts at once from the preloaded copy.
     private func ensureRemoteCommandsActive() {
         guard !remoteCommandsActive, let remoteCommands else { return }
         remoteCommandsActive = true
@@ -398,6 +416,14 @@ public final class AudioPlayerEngine {
         }
     }
 
+    /// Restore the saved position without starting playback, even with headphones already connected.
+    public func restore(_ item: PlayableItem, startingAt start: TimeInterval) {
+        load(item, startingAt: start, playWhenReady: false)
+        canResumeOnBluetooth = true
+    }
+
+    /// Makes `item` current at `start` seconds. A nil play intent keeps the current transport
+    /// state. If the item is already preloaded, it starts from that copy.
     public func load(_ item: PlayableItem, startingAt start: TimeInterval = 0, playWhenReady play: Bool? = nil) {
         if play == true || playWhenReady {
             ensureRemoteCommandsActive()
@@ -678,6 +704,7 @@ public final class AudioPlayerEngine {
     }
 
     func setPlayWhenReady(_ value: Bool) {
+        canResumeOnBluetooth = false
         playWhenReady = value
         #if os(iOS)
         if value { audioSession?.activate() }

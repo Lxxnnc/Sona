@@ -131,6 +131,76 @@ extension View {
     }
 }
 
+extension DownloadStore {
+    /// Resolve only finished tracks inside Downloads, never a cache fragment or a linked file.
+    func exportAudio(_ record: SavedTrackRecord) throws -> (url: URL, type: UTType) {
+        let url = url(forRelativePath: record.path)
+        guard record.origin == .download,
+              url.resolvingSymlinksInPath().deletingLastPathComponent().standardizedFileURL
+                == tracksDirectory.resolvingSymlinksInPath().standardizedFileURL else {
+            throw CocoaError(.fileReadNoSuchFile)
+        }
+        let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+        guard values.isRegularFile == true, values.isSymbolicLink != true, (values.fileSize ?? 0) > 0,
+              let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .audio) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return (url, type)
+    }
+}
+
+struct DownloadExportBatch: Identifiable, Sendable {
+    let id = UUID()
+    let urls: [URL]
+
+    /// Check the whole selection off the main actor before presenting Files.
+    nonisolated init(records: [SavedTrackRecord], store: DownloadStore) throws {
+        var seen = Set<String>()
+        urls = try records.compactMap { record in
+            try Task.checkCancellation()
+            guard seen.insert(record.path).inserted else { return nil }
+            return try store.exportAudio(record).url
+        }
+    }
+}
+
+/// Files copies the originals directly, including mixed formats, without staging a second library.
+struct DownloadExportPicker: UIViewControllerRepresentable {
+    let urls: [URL]
+    let onSaved: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    init(urls: [URL], onSaved: @escaping () -> Void) {
+        self.urls = urls
+        self.onSaved = onSaved
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forExporting: urls, asCopy: true)
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let parent: DownloadExportPicker
+
+        init(parent: DownloadExportPicker) { self.parent = parent }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            if !urls.isEmpty { parent.onSaved() }
+            parent.dismiss()
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            parent.dismiss()
+        }
+    }
+}
+
 private struct LocalMusicFolderLinker: ViewModifier {
     @Binding var isPresented: Bool
     @Environment(AppModel.self) private var model

@@ -228,7 +228,8 @@ enum PlayabilityVerdict: Equatable {
         let lower = text.lowercased()
 
         if lower.contains("not a bot") { return .botCheck }
-        if lower.contains("confirm your age") || lower.contains("age-restricted") || lower.contains("age restricted")
+        if code == "AGE_CHECK_REQUIRED" || code == "AGE_VERIFICATION_REQUIRED"
+            || lower.contains("confirm your age") || lower.contains("age-restricted") || lower.contains("age restricted")
             || lower.contains("inappropriate for some users") {
             return .permanent(.ageRestricted)
         }

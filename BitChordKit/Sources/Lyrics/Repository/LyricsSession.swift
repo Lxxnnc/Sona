@@ -18,6 +18,10 @@ public final class LyricsSession {
     /// the file itself — what the file records is the lyrics, not which service they came
     /// from months ago.
     public private(set) var source: LyricsSource?
+    public var spicyCredit: SpicyLyricsCredit? {
+        source == .spicyLyrics ? results[.spicyLyrics]?.spicyCredit : nil
+    }
+    public var allowsExport: Bool { source != .spicyLyrics }
     /// Whether the lookup for the current track has finished. `lines` alone can't tell
     /// "still looking" from "looked, found nothing" — both are nil — and the player needs
     /// that distinction to say "Lyrics not available" only once it actually means it.
@@ -33,7 +37,7 @@ public final class LyricsSession {
     private struct LoadKey: Equatable {
         let videoId: String
         let sources: Set<LyricsSource>
-        let spicyLyricsApiKey: String
+        let betterLyricsExpiry: Date?
     }
 
     /// What the loaded lyrics are for: the track *and* the settings that chose them, so
@@ -69,7 +73,7 @@ public final class LyricsSession {
     /// re-trigger that carries the duration is never dropped as a duplicate.
     public func load(_ track: LyricsTrack, preferences: LyricsPreferences) {
         let sources = preferences.activeSources
-        let key = LoadKey(videoId: track.videoId, sources: sources, spicyLyricsApiKey: preferences.spicyLyricsApiKey)
+        let key = LoadKey(videoId: track.videoId, sources: sources, betterLyricsExpiry: BetterLyricsConnection.shared.expiresAt)
         if loadedFor == key { return }
         // Nothing is matched when no source is on, so a missing duration is no reason to wait.
         if track.localFileURL == nil && track.durationMs <= 0 && !sources.isEmpty { return }
@@ -138,6 +142,10 @@ public final class LyricsSession {
     /// untouched or previously missed providers ask online.
     public func selectProvider(_ source: LyricsSource) {
         guard let track = currentTrack else { return }
+        // The picker may finish connecting before the player's settings observer runs.
+        if source == .spicyLyrics, loadedFor?.betterLyricsExpiry != BetterLyricsConnection.shared.expiresAt {
+            load(track, preferences: currentPreferences)
+        }
         switch providerStates[source] ?? .notFetched {
         case .found:
             selectedSource = source
@@ -147,6 +155,12 @@ public final class LyricsSession {
             selectedSource = source
         case .notFetched, .notFound:
             selectedSource = source
+            // After verification the automatic lookup can still be identifying the song.
+            // Its pending Spicy Lyrics request will honour this selection when it finishes.
+            if source == .spicyLyrics, !isChecked, track.localFileURL == nil,
+               currentPreferences.activeSources.contains(source), providerStates[source] == .notFetched {
+                return
+            }
             fetch(source, for: track, generation: generation)
         }
     }
@@ -160,7 +174,6 @@ public final class LyricsSession {
                 sources: [source],
                 order: [source],
                 prioritizeSyllableSync: false,
-                spicyLyricsApiKey: currentPreferences.spicyLyricsApiKey,
                 onEvent: onEvent
             )
             if let self, self.generation == generation { self.manualLookups[source] = nil }

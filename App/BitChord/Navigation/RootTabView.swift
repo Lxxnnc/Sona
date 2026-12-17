@@ -165,7 +165,7 @@ struct RootTabView: View {
     }
 
     private var requestedSongItem: Song? {
-        guard !router.nowPlaying.isPresented, case .songActions(let song) = router.sheet else { return nil }
+        guard !router.nowPlaying.isPresented, case .songActions(let song, _) = router.sheet else { return nil }
         return song
     }
 
@@ -428,6 +428,14 @@ struct RootTabView: View {
             router.present(.profileSwitcher)
         case .signIn: router.present(.googleSignIn)
         case .library: router.selectedTab = .library
+        case .spotify:
+            router.selectedTab = .library
+            router.open(.spotify)
+        case .spotifyImport:
+            router.selectedTab = .library
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            router.present(.spotifyImport)
         case nil:
             if let settingsTarget = SettingsDebugLaunch.take() {
                 try? await Task.sleep(for: .milliseconds(350))
@@ -625,6 +633,8 @@ struct RouteDestination: View {
             ListenTogetherScreen()
         case .replay:
             ReplayScreen()
+        case .spotify:
+            SpotifyLibraryScreen()
         case .libraryShowAll(let browseId, let title):
             LibraryShowAllScreen(browseId: browseId, title: title)
         }
@@ -640,7 +650,7 @@ struct SheetDestination: View {
 
     var body: some View {
         switch sheet {
-        case .songActions(let song):
+        case .songActions(let song, _):
             SongActionsSheet(song: song)
         case .browseActions(let item):
             BrowseActionsSheet(item: item)
@@ -650,12 +660,15 @@ struct SheetDestination: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.hidden)
                 .presentationBackground(Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .black : .white }))
+        case .spotifyImport:
+            SpotifyImportSheet()
+                .presentationDetents([.large])
+                .presentationDragIndicator(.hidden)
+                .presentationBackground(Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .black : .white }))
         case .editPlaylist(let playlist, let listener):
             EditPlaylistSheet(playlist: playlist, listener: listener)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.hidden)
-        case .reorderPlaylist(let item):
-            PlaylistReorderSheet(item: item)
         case .downloadManager:
             DownloadManagerSheet()
         case .lyricsSources:

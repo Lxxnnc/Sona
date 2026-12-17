@@ -28,6 +28,7 @@ public final class SearchHistory {
 
     @ObservationIgnored private let defaults: UserDefaults
     private static var storageKey: String { AppSettings.Key.searchHistory.rawValue }
+    private static var videoIDsKey: String { AppSettings.Key.searchVideoIDs.rawValue }
     private static var addonStorageKey: String { AppSettings.Key.addonSearchHistory.rawValue }
 
     public init(defaults: UserDefaults = .standard) {
@@ -38,7 +39,14 @@ public final class SearchHistory {
     /// Re-reads both lists from storage. An unreadable list reads as empty.
     public func reload() {
         if let json = defaults.string(forKey: Self.storageKey), let data = json.data(using: .utf8) {
-            recent = (try? JSONDecoder().decode([SearchHistoryEntity].self, from: data)) ?? []
+            var entries = (try? JSONDecoder().decode([SearchHistoryEntity].self, from: data)) ?? []
+            if let ids = defaults.string(forKey: Self.videoIDsKey)?.data(using: .utf8),
+               let videos = try? JSONDecoder().decode(Set<String>.self, from: ids) {
+                for index in entries.indices where entries[index].entityType == .track {
+                    entries[index].isVideo = videos.contains(entries[index].id)
+                }
+            }
+            recent = entries
         } else {
             recent = []
         }
@@ -86,6 +94,13 @@ public final class SearchHistory {
             return
         }
         defaults.set(json, forKey: Self.storageKey)
+        // Android rejects unknown fields in search_history. Keep only the current list's video IDs.
+        let videos = entries.filter(\.isVideo).map(\.id)
+        if !videos.isEmpty, let ids = try? JSONEncoder().encode(videos) {
+            defaults.set(String(decoding: ids, as: UTF8.self), forKey: Self.videoIDsKey)
+        } else {
+            defaults.removeObject(forKey: Self.videoIDsKey)
+        }
     }
 
     private func saveAddon(_ queries: [String]) {

@@ -252,7 +252,7 @@ struct DownloadManagerRow: View {
                         .foregroundStyle(failed ? Color.red : .white)
                 }
             }
-            .frame(width: 48, height: 48)
+            .trackThumbnailFrame(isVideo: item.song.isVideo, height: 48)
             .padding(.top, failed ? 2 : 0)
             .accessibilityHidden(true)
 

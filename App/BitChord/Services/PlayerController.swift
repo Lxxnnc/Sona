@@ -35,12 +35,40 @@ struct QueueNotice: Identifiable, Hashable {
     var symbol: String?
 }
 
-/// Snapshot captured before a queue removal or Clear so the listener can undo it in one tap.
-struct QueueUndoState: Identifiable, Equatable {
-    let id = UUID()
-    let message: String
-    let songs: [Song]
+/// Only the removals are reversed. Keep live metadata and any newly loaded AutoPlay tail.
+struct QueueUndoState: Identifiable {
+    let notice: QueueNotice
+    let removed: IndexSet
+    let original: [Song]
     let currentIndex: Int
+    var id: UUID { notice.id }
+
+    /// A skip, reorder or another manual edit invalidates the old row positions.
+    func matches(_ state: PlaybackQueueState) -> Bool {
+        guard state.currentIndex == currentIndex - removed.count(in: 0..<currentIndex) else { return false }
+        var live = 0
+        for index in original.indices where !removed.contains(index) {
+            guard state.songs.indices.contains(live) else { return false }
+            let before = original[index]
+            let after = state.songs[live]
+            guard before.queueEntryId == after.queueEntryId, before.queueTier == after.queueTier,
+                  before.queueEntryId != nil || before.videoId == after.videoId else { return false }
+            live += 1
+        }
+        return state.songs.dropFirst(live).allSatisfy { $0.queueTier == .autoplay }
+    }
+
+    func restoring(in songs: [Song]) -> [Song] {
+        var live = songs.makeIterator()
+        var result: [Song] = []
+        result.reserveCapacity(songs.count + removed.count)
+        for index in original.indices {
+            if removed.contains(index) { result.append(original[index]) }
+            else if let song = live.next() { result.append(song) }
+        }
+        while let extra = live.next() { result.append(extra) }
+        return result
+    }
 }
 
 /// Told about playback as it happens: scrobbling, Discord, Replay, YouTube history, the widget.
@@ -82,6 +110,7 @@ final class PlayerController {
     @ObservationIgnored let settings: AppSettings
     @ObservationIgnored let sources: PlaybackSourceFactory
     @ObservationIgnored let likeState: LikeState
+    @ObservationIgnored var localPlaylistStore: () -> LocalPlaylistStore? = { nil }
     @ObservationIgnored let processors: [AudioDSPProcessor]
     /// Sends a rating to YouTube Music; nil keeps likes on the device (signed out, tests).
     @ObservationIgnored var rate: (@Sendable (String, LikeStatus) async throws -> Void)?
@@ -116,7 +145,11 @@ final class PlayerController {
     /// The latest queue action's notice, for the toast above the mini player.
     var notice: QueueNotice?
     /// Latest removable queue edit snapshot surfaced in QueuePanel with an Undo button.
-    private(set) var queueUndo: QueueUndoState?
+    private var pendingQueueUndo: QueueUndoState?
+    var queueUndo: QueueUndoState? {
+        guard let undo = pendingQueueUndo, !controlsLocked, undo.matches(queue.state) else { return nil }
+        return undo
+    }
     @ObservationIgnored private var queueUndoTask: Task<Void, Never>?
     /// A version swap (song ↔ video, revert, upgrade) is under way.
     private(set) var isSwappingVersion = false
@@ -188,6 +221,11 @@ final class PlayerController {
         queue.queueLabel = L10n.queue
         queue.onCurrentItemChange = { [weak self] change in self?.queueDidChangeItem(change) }
         engine.delegate = self
+        engine.shouldResumeOnBluetooth = { [weak self] in
+            guard let self else { return false }
+            return self.settings.bluetoothAutoPlay && self.currentSong != nil &&
+                !self.isInParty && !self.isSwappingVersion
+        }
         engine.sourceRecovery = { [weak self, sources] item, reason in
             if let self, await self.fellBackToYouTube(item, reason: reason) { return nil }
             return await sources.recoveredSource(for: item, reason: reason)
@@ -276,6 +314,12 @@ final class PlayerController {
     }
     var isSmartMixInProgress: Bool { engine.isSmartMixInProgress }
 
+    var playbackRestriction: String? {
+        guard let error = engine.lastError, error.isPermanent, error.itemID == engine.currentItem?.id,
+              !engine.isPlaying, !engine.isLoadingItem else { return nil }
+        return error.message
+    }
+
     var pipelineStatus: PipelineStatus {
         guard currentSong != nil, engine.currentItem != nil else { return .idle }
         if let error = engine.lastError, !engine.isPlaying, engine.lastError?.itemID == engine.currentItem?.id {
@@ -295,6 +339,9 @@ final class PlayerController {
     /// The like status of `song` (the current track by default), as this device last knew it.
     func likeStatus(of song: Song? = nil) -> LikeStatus {
         guard let song = song ?? currentSong else { return .indifferent }
+        if LocalPlaylistStore.isDeviceSong(song) {
+            return localPlaylistStore()?.likedDeviceIDs.contains(song.videoId) == true ? .like : .indifferent
+        }
         return likeState.status(for: song.videoId) ?? .indifferent
     }
 
@@ -374,9 +421,9 @@ final class PlayerController {
     /// A swipe right on a row already inside Queue: promotes Context/AutoPlay rows into `Next in queue`
     /// without leaving a duplicate row behind, or queues a fresh copy from History.
     @discardableResult
-    func promoteFromSwipe(at index: Int) -> QueueEditResult {
-        let result = queue.promoteInQueue(at: index)
-        announce(result, next: settings.swipeToPlayNext)
+    func promoteFromSwipe(at index: Int, next: Bool) -> QueueEditResult {
+        let result = queue.promoteInQueue(at: index, next: next)
+        announce(result, next: next)
         return result
     }
 
@@ -388,73 +435,63 @@ final class PlayerController {
 
     @discardableResult
     func remove(at index: Int) -> QueueEditResult {
-        let snapshot = queue.state.songs
-        let snapshotIndex = queue.state.currentIndex
-        let removedTitle = snapshot.indices.contains(index) ? snapshot[index].title : nil
-        let result = refusalNotice(queue.removeFromQueue(at: index))
-        if result == .done {
-            recordQueueUndo(
-                message: removedTitle.map { "Removed \($0)" } ?? L10n.removeFromQueue,
-                songs: snapshot,
-                currentIndex: snapshotIndex
-            )
-        }
-        return result
+        guard songs.indices.contains(index) else { return .ignored }
+        return remove(at: IndexSet(integer: index))
     }
 
     @discardableResult
     func remove(at indices: IndexSet) -> QueueEditResult {
-        let snapshot = queue.state.songs
-        let snapshotIndex = queue.state.currentIndex
-        let validCount = indices.count { snapshot.indices.contains($0) }
-        let singleTitle = validCount == 1 ? indices.first.flatMap { snapshot.indices.contains($0) ? snapshot[$0].title : nil } : nil
-        let result = refusalNotice(queue.removeFromQueue(at: indices))
-        if result == .done {
-            let message = singleTitle.map { "Removed \($0)" } ?? "Removed \(validCount) \(validCount == 1 ? "song" : "songs")"
-            recordQueueUndo(message: message, songs: snapshot, currentIndex: snapshotIndex)
-        }
-        return result
+        let valid = indices.intersection(IndexSet(songs.indices))
+        guard let first = valid.first, !valid.contains(currentIndex) else { return .ignored }
+        let message = valid.count == 1
+            ? String(format: L10n.tr("queue_removed_song"), locale: LanguageBundle.locale, songs[first].title)
+            : String(format: L10n.tr("queue_removed_count"), locale: LanguageBundle.locale, valid.count)
+        return removeEntries(valid, message: message)
     }
 
     @discardableResult
     func clearQueue() -> QueueEditResult {
-        let snapshot = queue.state.songs
-        let snapshotIndex = queue.state.currentIndex
-        let clearedCount = QueueCoordinator.userQueueIndicesToClear(timeline: snapshot, currentIndex: snapshotIndex).count
-        let result = refusalNotice(queue.clearUserQueue())
-        if result == .done {
-            let message = clearedCount > 0
-                ? "Cleared \(clearedCount) \(clearedCount == 1 ? "song" : "songs")"
-                : "Cleared queue"
-            recordQueueUndo(message: message, songs: snapshot, currentIndex: snapshotIndex)
-        }
-        return result
+        let indices = QueueCoordinator.userQueueIndicesToClear(timeline: songs, currentIndex: currentIndex)
+        return removeEntries(IndexSet(indices), message: L10n.tr("queue_cleared"))
     }
 
     @discardableResult
     func undoQueueEdit() -> QueueEditResult {
         guard let undo = queueUndo else { return .ignored }
         dismissQueueUndo()
-        return refusalNotice(queue.restoreTimeline(undo.songs, currentIndex: undo.currentIndex))
+        return refusalNotice(queue.restoreTimeline(undo.restoring(in: songs), currentIndex: undo.currentIndex))
     }
 
     func dismissQueueUndo() {
         queueUndoTask?.cancel()
         queueUndoTask = nil
-        queueUndo = nil
+        pendingQueueUndo = nil
     }
 
-    private func recordQueueUndo(message: String, songs: [Song], currentIndex: Int) {
-        queueUndoTask?.cancel()
-        let entry = QueueUndoState(message: message, songs: songs, currentIndex: currentIndex)
-        queueUndo = entry
-        let entryId = entry.id
+    private func removeEntries(_ indices: IndexSet, message: String) -> QueueEditResult {
+        guard !indices.isEmpty else { return .ignored }
+        let entry = QueueUndoState(
+            notice: QueueNotice(message: message, symbol: "arrow.uturn.backward.circle.fill"),
+            removed: indices, original: songs, currentIndex: currentIndex
+        )
+        let result = refusalNotice(queue.removeFromQueue(at: indices))
+        guard result == .done else { return result }
+        dismissQueueUndo()
+        pendingQueueUndo = entry
+        let id = entry.id
         queueUndoTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(5))
-            guard !Task.isCancelled, let self, self.queueUndo?.id == entryId else { return }
-            self.queueUndo = nil
+            do {
+                try await Task.sleep(for: .seconds(5))
+            } catch is CancellationError {
+                return
+            } catch {
+                DebugLog.w("Queue", "Undo timeout interrupted", error: error)
+            }
+            guard !Task.isCancelled, let self, self.pendingQueueUndo?.id == id else { return }
+            self.pendingQueueUndo = nil
             self.queueUndoTask = nil
         }
+        return result
     }
 
     // MARK: - Transport
@@ -582,6 +619,12 @@ final class PlayerController {
     @discardableResult
     func toggleLike(_ song: Song? = nil) -> LikeStatus {
         guard let song = song ?? currentSong else { return .indifferent }
+        if LocalPlaylistStore.isDeviceSong(song) {
+            if localPlaylistStore()?.toggleDeviceLike(song) != true {
+                notice = QueueNotice(message: L10n.tr("playlist_save_failed"), symbol: nil)
+            }
+            return likeStatus(of: song)
+        }
         let next: LikeStatus = likeStatus(of: song) == .like ? .indifferent : .like
         setLike(next, for: song)
         return next
@@ -591,11 +634,23 @@ final class PlayerController {
     @discardableResult
     func toggleDislike(_ song: Song? = nil) -> LikeStatus {
         guard let song = song ?? currentSong else { return .indifferent }
+        guard !LocalPlaylistStore.isDeviceSong(song) else { return likeStatus(of: song) }
         let previous = likeStatus(of: song)
         let next: LikeStatus = previous == .dislike ? .indifferent : .dislike
         setLike(next, for: song)
         queue.dislikeToggled(previousStatus: previous, videoId: song.videoId)
         return next
+    }
+
+    /// The picker and the heart both write the same playlist. Publish only committed changes.
+    func deviceLikesChanged(_ ids: Set<String>) {
+        guard let song = currentSong, ids.contains(song.videoId), LocalPlaylistStore.isDeviceSong(song) else { return }
+        publishFeedback(likeStatus(of: song), for: song)
+    }
+
+    private func publishFeedback(_ status: LikeStatus, for song: Song) {
+        engine.setFeedback(status)
+        observers.values.forEach { $0.playback(didChangeLike: status, song: song) }
     }
 
     private func setLike(_ status: LikeStatus, for song: Song) {
@@ -604,8 +659,7 @@ final class PlayerController {
             onSongLiked?(song)
         }
         if song.videoId == currentSong?.videoId {
-            engine.setFeedback(status)
-            observers.values.forEach { $0.playback(didChangeLike: status, song: song) }
+            publishFeedback(status, for: song)
         }
         guard let rate else { return }
         let videoId = song.videoId
@@ -979,6 +1033,7 @@ final class PlayerController {
     // MARK: - Queue → engine
 
     private func queueDidChangeItem(_ change: QueueItemChange) {
+        if pendingQueueUndo != nil { dismissQueueUndo() }
         transportGeneration &+= 1
         guard let song = change.song else {
             engine.stop()
@@ -1017,8 +1072,12 @@ final class PlayerController {
         }
         if engineBase != itemID { currentStream = nil }
         let start = TimeInterval(max(change.startPositionMs, 0)) / 1_000
-        let play = change.reason == .restored ? false : playWhenReady
-        engine.load(sources.item(for: song), startingAt: start, playWhenReady: play)
+        let item = sources.item(for: song)
+        if change.reason == .restored {
+            engine.restore(item, startingAt: start)
+        } else {
+            engine.load(item, startingAt: start, playWhenReady: playWhenReady)
+        }
     }
 
     private func bindQueue() {
@@ -1344,6 +1403,9 @@ extension PlayerController: AudioPlayerEngineDelegate {
         // Filed under the track, so its pasted log says why it stopped.
         TrackLog.w("Player", "playback failed (\(willRetry ? "retrying" : "giving up")): \(error.message)",
                    about: song(forEngineItemID: error.itemID)?.videoId ?? TrackLog.currentTrack)
+        if error.isPermanent, error.itemID == engine.currentItem?.id {
+            notice = QueueNotice(message: error.message, symbol: AppSymbol.error)
+        }
         // Read now: the engine's own retry captured the same playhead a moment ago.
         failedAt = (error.itemID, engine.position)
     }
@@ -1376,29 +1438,30 @@ extension PlayerController: AudioPlayerEngineDelegate {
         queue.sleepTimer?.cancel()
     }
 
-    /// Lock screen, Control Center, AirPods, CarPlay. Next/previous go through the queue; the heart
-    /// rates the track; transport is held while a Listen Together host has control.
+    /// Give feedback at the command source. Observing playback state would also buzz on
+    /// automatic transitions, repeats and interruptions, and duplicate in-app button feedback.
     func handleRemoteCommand(_ command: RemoteCommand) -> RemoteCommandResult {
         guard currentSong != nil else { return .noActionableNowPlayingItem }
         switch command {
         case .nextTrack:
-            return next() ? .success : (controlsLocked ? .commandFailed : .noSuchContent)
+            guard next() else { return controlsLocked ? .commandFailed : .noSuchContent }
+            Haptics.shared.play(.skipNext)
+            return .success
         case .previousTrack:
-            return previous() ? .success : (controlsLocked ? .commandFailed : .noSuchContent)
+            guard previous() else { return controlsLocked ? .commandFailed : .noSuchContent }
+            Haptics.shared.play(.skipPrevious)
+            return .success
         case .like:
             toggleLike()
             return .success
         case .dislike:
             toggleDislike()
             return .success
-        case .play:
-            play()
-            return .success
-        case .pause:
-            pause()
-            return .success
-        case .togglePlayPause:
-            togglePlayPause()
+        case .play, .pause, .stop, .togglePlayPause:
+            let wantsPlay = command == .play || (command == .togglePlayPause && !playWhenReady)
+            let changed = wantsPlay != playWhenReady
+            if wantsPlay { play() } else { pause() }
+            if changed { Haptics.shared.play(wantsPlay ? .resume : .pause) }
             return .success
         case .changePlaybackPosition(let seconds):
             guard !controlsLocked else { return .commandFailed }
@@ -1414,9 +1477,6 @@ extension PlayerController: AudioPlayerEngineDelegate {
             return .success
         case .changePlaybackRate(let rate):
             setSpeed(rate)
-            return .success
-        case .stop:
-            pause()
             return .success
         }
     }

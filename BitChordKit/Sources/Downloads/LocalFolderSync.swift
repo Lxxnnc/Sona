@@ -113,18 +113,19 @@ public final class LocalFolderSync {
         var indexDirty = false
         let importer = LocalMusicImporter(library: library)
         var importOutcome = LocalImportResult()
+        var linkedFolders: [String: String] = [:]
 
         for file in discovered {
+            let id: String
             if let known = index[file.relativeKey],
                known.size == file.size,
                known.modifiedMillis == file.modifiedMillis,
                let path = library.saved[known.videoId],
                library.store.exists(relativePath: path) {
-                continue
-            }
-
-            let importedId = await importer.importFile(file.url, fromFolder: true, into: &importOutcome)
-            if let importedId {
+                id = known.videoId
+            } else {
+                guard let importedId = await importer.importFile(file.url, root: folderURL, into: &importOutcome) else { continue }
+                id = importedId
                 index[file.relativeKey] = ScannedFile(
                     size: file.size,
                     modifiedMillis: file.modifiedMillis,
@@ -132,8 +133,13 @@ public final class LocalFolderSync {
                 )
                 indexDirty = true
             }
+            // Imports deduplicate by content. Keep the first path in the sorted scan for identical copies.
+            if linkedFolders[id] == nil {
+                linkedFolders[id] = LocalMusicImporter.sourceFolder(of: file.url, root: folderURL)
+            }
         }
 
+        library.updateImportFolders(linkedFolders)
         if indexDirty {
             saveIndex(index)
         }

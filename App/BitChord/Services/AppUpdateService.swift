@@ -10,7 +10,7 @@ private let updateServiceLog = Logger(subsystem: "com.music.bitchord", category:
 struct GitHubRelease: Decodable, Equatable {
     let tagName: String
     let name: String
-    let body: String
+    let body: String?
     let htmlURL: String
     let assets: [GitHubAsset]
 
@@ -18,6 +18,112 @@ struct GitHubRelease: Decodable, Equatable {
         case tagName = "tag_name"
         case htmlURL = "html_url"
         case name, body, assets
+    }
+}
+
+/// Separates the reader-facing parts of a GitHub release from packaging and contributor details.
+struct UpdateReleaseNotes {
+    struct Group {
+        var title: String
+        var items: [String] = []
+        var isWarning: Bool {
+            title.range(of: #"(?i)^(known issues?|important|breaking changes?|before (you )?updating)\b"#,
+                        options: .regularExpression) != nil
+        }
+    }
+
+    let groups: [Group]
+    let warnings: [Group]
+    let highlights: [String]
+
+    var hasMore: Bool {
+        groups.flatMap(\.items) != highlights || highlights.contains { $0.count > 110 }
+            || warnings.contains { $0.items.contains { Self.firstSentence($0) != $0 } }
+    }
+
+    init(_ body: String?) {
+        let parsed = Self.groups(from: body ?? "")
+        let topics = parsed.filter { !$0.isWarning }
+        groups = topics
+        warnings = parsed.filter(\.isWarning)
+        // Keep the author's order when they supply a concise overview.
+        if let summary = topics.first(where: { ["highlights", "what’s new", "what's new"].contains($0.title.lowercased()) }) {
+            highlights = Array(summary.items.prefix(4))
+            return
+        }
+
+        // Older releases mix setup steps and technical detail with changes. Sample each topic
+        // before filling spare places, keeping questions and their answers together in Show all.
+        let choices = topics.map { topic in topic.items.compactMap(Self.highlight) }
+        var preview = Array(choices.compactMap(\.first).prefix(3))
+        for line in choices.joined() {
+            guard preview.count < 3 else { break }
+            if !preview.contains(line) { preview.append(line) }
+        }
+        highlights = preview.isEmpty ? Array(topics.flatMap(\.items).prefix(2)) : preview
+    }
+
+    private static func highlight(_ text: String) -> String? {
+        var sentence = firstSentence(text)
+        guard !sentence.hasSuffix("?"), !sentence.hasSuffix(":"), !sentence.contains("→"),
+              sentence.range(of: #"(?i)\b(api key|fallback|commit|refactor|implementation)\b"#,
+                             options: .regularExpression) == nil else { return nil }
+        if sentence.count > 110,
+           let nextAction = sentence.range(of: #", (set|choose|enable|disable|customize|adjust|switch|manage|search|sort)\b"#,
+                                           options: .regularExpression) {
+            sentence = String(sentence[..<nextAction.lowerBound]) + "."
+        }
+        return sentence.count <= 110 ? sentence : nil
+    }
+
+    static func firstSentence(_ text: String) -> String {
+        var sentence = text
+        text.enumerateSubstrings(in: text.startIndex..<text.endIndex, options: .bySentences) { value, _, _, stop in
+            sentence = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? text
+            stop = true
+        }
+        return sentence
+    }
+
+    private static func groups(from body: String) -> [Group] {
+        guard !body.isEmpty else { return [] }
+        do {
+            let document = try AttributedString(markdown: body)
+            var groups = [Group(title: "")]
+            var skipSection = false
+            // Read paragraphs as units so nested bullets, emphasis and links never expose markup.
+            for (intent, range) in document.runs[\.presentationIntent] {
+                guard let kind = intent?.components.first?.kind else { continue }
+                let line = clean(String(document[range].characters))
+                switch kind {
+                case .header:
+                    skipSection = line.range(of: #"(?i)^(ipa\b|sha-?256|checksums?|download( links?)?|install(ation)?|how to install|assets|credits|contributors|new contributors|technical details|full changelog)\b"#,
+                                             options: .regularExpression) != nil
+                    let versionTitle = line.range(of: #"(?i)^(BitChord\b|changes in\b|release\b|v?\d+\.\d+)"#,
+                                                  options: .regularExpression) != nil
+                    groups.append(Group(title: versionTitle ? "" : line))
+                case .paragraph:
+                    guard !skipSection, !line.isEmpty,
+                          line.range(of: #"(?i)^(download\b.*\.ipa|sign the ipa|full changelog|thanks to|sha-?256|[0-9a-f]{64}\b)"#,
+                                     options: .regularExpression) == nil else { continue }
+                    groups[groups.count - 1].items.append(line)
+                default:
+                    continue
+                }
+            }
+            return groups.filter { !$0.items.isEmpty }
+        } catch {
+            updateServiceLog.warning("Could not parse update notes: \(error.localizedDescription)")
+            return []
+        }
+    }
+
+    private static func clean(_ text: String) -> String {
+        text.replacingOccurrences(of: #"(?i)\s+thanks to @.*$"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"(?i)\s*(?:\([0-9a-f]{7,40}\)|\(?#\d+\)?|https?://\S+)"#,
+                                  with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 

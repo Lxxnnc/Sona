@@ -87,6 +87,9 @@ actor InnerTubeStreamExtractor {
         let authSession = await auth?.streamAuthSession()
         let ruledOut = excludedClients(for: videoId).union(skip)
         var permanent: [PermanentReason] = []
+        var signedInAnswered = false
+        var signedInPlayable = false
+        var prioritizedSession = false
         var answers = 0
         var offered = false
         var refreshedVisitorData = false
@@ -128,7 +131,11 @@ actor InnerTubeStreamExtractor {
             }
             answers += 1
             timeouts = 0
-            switch PlayabilityVerdict.classify(response.playabilityStatus) {
+            let verdict = PlayabilityVerdict.classify(response.playabilityStatus)
+            if authSession != nil, profile.sendsAuth, response.playabilityStatus != nil, verdict != .botCheck {
+                signedInAnswered = true
+            }
+            switch verdict {
             case .botCheck:
                 details.append("\(profile.id): bot check")
                 if !refreshedVisitorData {
@@ -142,7 +149,16 @@ actor InnerTubeStreamExtractor {
             case .permanent(let reason):
                 details.append("\(profile.id): \(reason)")
                 permanent.append(reason)
+                // An anonymous age prompt is a reason to ask the active account immediately.
+                // Include temporarily benched account clients, respecting this track's exclusions.
+                if reason == .ageRestricted, authSession != nil, !profile.sendsAuth, !prioritizedSession {
+                    prioritizedSession = true
+                    let tried = Set(queue.prefix(index + 1).map(\.id))
+                    let remaining = catalog.filter { $0.sendsAuth && !tried.contains($0.id) && !ruledOut.contains($0.id) }
+                    queue = Array(queue.prefix(index + 1)) + remaining + queue.dropFirst(index + 1).filter { !$0.sendsAuth }
+                }
             case .playable:
+                if authSession != nil, profile.sendsAuth { signedInPlayable = true }
                 let formats = response.audioFormats
                 if selection.offersContainer(formats) { offered = true }
                 guard let format = selection.pick(from: formats) else {
@@ -160,8 +176,14 @@ actor InnerTubeStreamExtractor {
             }
             index += 1
         }
+        var reason = Self.verdict(permanent, answers: answers)
+        // A timeout or failed account request can't establish the listener's eligibility.
+        if reason == .ageRestricted, authSession != nil, (!signedInAnswered || signedInPlayable),
+           catalog.contains(where: { $0.sendsAuth }) {
+            reason = nil
+        }
         return .exhausted(
-            permanent: Self.verdict(permanent, answers: answers), offered: offered,
+            permanent: reason, offered: offered,
             detail: details.isEmpty ? "no client to ask" : details.joined(separator: "; ")
         )
     }

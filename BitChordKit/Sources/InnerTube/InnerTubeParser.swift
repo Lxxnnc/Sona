@@ -199,10 +199,15 @@ public enum InnerTubeParser {
 
     // MARK: - Home feed
 
+    /// Quick Picks and Explore also consume this response shape and keep their audio-only defaults.
     static func parseHome(_ response: InnerTubeJSON) -> [HomeShelf] {
+        parseHome(response, includeVideos: false)
+    }
+
+    static func parseHome(_ response: InnerTubeJSON, includeVideos: Bool) -> [HomeShelf] {
         sectionListContents(response).compactMap { section in
-            if let carousel = section.o("musicCarouselShelfRenderer"), let shelf = carouselShelf(carousel) { return shelf }
-            if let plain = section.o("musicShelfRenderer") { return plainShelf(plain) }
+            if let carousel = section.o("musicCarouselShelfRenderer"), let shelf = carouselShelf(carousel, includeVideos: includeVideos) { return shelf }
+            if let plain = section.o("musicShelfRenderer") { return plainShelf(plain, includeVideos: includeVideos) }
             return nil
         }
     }
@@ -221,10 +226,28 @@ public enum InnerTubeParser {
         return out
     }
 
-    /// `contents.singleColumnBrowseResultsRenderer.tabs[0].tabRenderer.content.sectionListRenderer.contents`.
-    private static func sectionListContents(_ response: InnerTubeJSON) -> [InnerTubeJSON] {
+    private static func sectionList(_ response: InnerTubeJSON) -> InnerTubeJSON? {
         response.o("contents").o("singleColumnBrowseResultsRenderer").a("tabs")?.first
-            .o("tabRenderer").o("content").o("sectionListRenderer").a("contents") ?? []
+            .o("tabRenderer").o("content").o("sectionListRenderer")
+    }
+
+    private static func sectionListContents(_ response: InnerTubeJSON) -> [InnerTubeJSON] {
+        sectionList(response).a("contents") ?? []
+    }
+
+    /// Ignore the unfiltered button and any chips that navigate away from Home.
+    static func parseHomeChips(_ response: InnerTubeJSON) -> [HomeChip] {
+        let chips = sectionList(response).o("header").o("chipCloudRenderer").a("chips") ?? []
+        var titles = Set<String>()
+        return chips.compactMap { chip in
+            guard let renderer = chip.o("chipCloudChipRenderer"),
+                  let endpoint = renderer.o("navigationEndpoint").o("browseEndpoint"),
+                  endpoint.s("browseId") == "FEmusic_home",
+                  let params = endpoint.s("params"), !params.isBlankText else { return nil }
+            let title = renderer.o("text").runs().trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty, titles.insert(title).inserted else { return nil }
+            return HomeChip(title: title, params: params)
+        }
     }
 
     /// The Moods & genres browse page is a set of navigation-button grids, not a normal carousel.
@@ -261,10 +284,10 @@ public enum InnerTubeParser {
             switch node {
             case .object(let object):
                 if let carousel = object["musicCarouselShelfRenderer"], case .object = carousel,
-                   let shelf = carouselShelf(carousel) {
+                   let shelf = carouselShelf(carousel, includeVideos: true) {
                     out.append(shelf)
                 }
-                if let plain = object["musicShelfRenderer"], case .object = plain, let shelf = plainShelf(plain) {
+                if let plain = object["musicShelfRenderer"], case .object = plain, let shelf = plainShelf(plain, includeVideos: true) {
                     out.append(shelf)
                 }
                 for value in object.values { walk(value) }
@@ -278,36 +301,45 @@ public enum InnerTubeParser {
         return out
     }
 
-    private static func carouselShelf(_ carousel: InnerTubeJSON) -> HomeShelf? {
+    private static func carouselShelf(_ carousel: InnerTubeJSON, includeVideos: Bool) -> HomeShelf? {
         let header = carousel.o("header").o("musicCarouselShelfBasicHeaderRenderer")
         let title = header.o("title").runs()
         let strapline = header.o("strapline").runs()
-        // Whole shelves like "Video charts" carry nothing but video compilations — each card would
-        // fail its own video check on the way to a dead-end page, so the shelf is dropped outright.
-        if Patterns.videoWord.containsMatch(in: title) { return nil }
-        let items: [ShelfItem] = (carousel.a("contents") ?? []).compactMap { item in
-            if let card = parseTwoRowItem(item.o("musicTwoRowItemRenderer")) { return card }
-            if let song = parseResponsiveListItem(item.o("musicResponsiveListItemRenderer")), !song.isVideo {
-                return ShelfItem(title: song.title, subtitle: song.artist, thumbnailUrl: song.thumbnailUrl, videoId: song.videoId, browseId: nil)
+        let videoChart = Patterns.videoWord.containsMatch(in: title)
+        if videoChart && !includeVideos { return nil }
+        let contents = carousel.a("contents") ?? []
+        var items: [ShelfItem] = contents.compactMap { item in
+            if let card = parseTwoRowItem(item.o("musicTwoRowItemRenderer"), includeVideos: includeVideos) { return card }
+            if let song = parseResponsiveListItem(item.o("musicResponsiveListItemRenderer")) {
+                guard includeVideos || !song.isVideo else { return nil }
+                return ShelfItem(title: song.title, subtitle: song.artist, thumbnailUrl: song.thumbnailUrl,
+                                 videoId: song.videoId, browseId: nil, isVideo: song.isVideo)
             }
             // A chart row with nothing to play — "Top artists" lists the artist alone, no track —
             // falls through parseResponsiveListItem (it demands a videoId) and used to drop the
             // whole shelf.
             return parseArtistRow(item.o("musicResponsiveListItemRenderer"))
         }
-        if items.isEmpty { return nil }
-        return HomeShelf(title: title.isBlankText ? "For you" : title, items: items, subtitle: strapline)
+        // Video charts can link to empty compilations. Only keep directly playable items.
+        if videoChart { items.removeAll { $0.videoId == nil } }
+        guard let first = items.first else { return nil }
+        let isList = (contents.first.o("musicResponsiveListItemRenderer") != nil && first.videoId != nil)
+            || title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "listen again"
+        let videoLayout = items.filter(\.isVideo).count * 2 > items.count
+        return HomeShelf(title: title.isBlankText ? "For you" : title, items: items, subtitle: strapline,
+                         layout: isList ? .list : (videoLayout ? .video : .cards))
     }
 
-    private static func plainShelf(_ shelf: InnerTubeJSON) -> HomeShelf? {
+    private static func plainShelf(_ shelf: InnerTubeJSON, includeVideos: Bool) -> HomeShelf? {
         let title = shelf.o("title").runs()
-        if Patterns.videoWord.containsMatch(in: title) { return nil }
+        if !includeVideos && Patterns.videoWord.containsMatch(in: title) { return nil }
         let items = (shelf.a("contents") ?? [])
             .compactMap { parseResponsiveListItem($0.o("musicResponsiveListItemRenderer")) }
-            .filter { !$0.isVideo }
-            .map { ShelfItem(title: $0.title, subtitle: $0.artist, thumbnailUrl: $0.thumbnailUrl, videoId: $0.videoId, browseId: nil) }
+            .filter { includeVideos || !$0.isVideo }
+            .map { ShelfItem(title: $0.title, subtitle: $0.artist, thumbnailUrl: $0.thumbnailUrl,
+                             videoId: $0.videoId, browseId: nil, isVideo: $0.isVideo) }
         if items.isEmpty { return nil }
-        return HomeShelf(title: title.isBlankText ? "For you" : title, items: items)
+        return HomeShelf(title: title.isBlankText ? "For you" : title, items: items, layout: .list)
     }
 
     // MARK: - Artist page
@@ -558,24 +590,27 @@ public enum InnerTubeParser {
     /// it sits in. ``collectSongsDeep(_:)`` has no notion of any of this, so a plain walk reads
     /// suggestions as songs the user added.
     ///
-    /// Returns nil off a page with nothing playlist-shaped in scope (an album, say, or a
-    /// continuation delivered as `onResponseReceivedActions`), so callers fall back to the generic
-    /// walk.
-    static func parsePlaylistShelf(_ root: InnerTubeJSON) -> PlaylistShelfPage? {
-        guard let scope = root.o("continuationContents")
+    /// The order editor also accepts appended page actions, retaining every entry ID.
+    static func parsePlaylistShelf(_ root: InnerTubeJSON, preservingEntries: Bool = false) -> PlaylistShelfPage? {
+        let continuation = root.o("continuationContents")
+        let appended = preservingEntries && continuation == nil
+            ? root.a("onResponseReceivedActions")?.lazy.compactMap { $0.o("appendContinuationItemsAction") }.first
+            : nil
+        guard let scope = continuation ?? appended
             ?? root.o("contents").o("twoColumnBrowseResultsRenderer").o("secondaryContents") else { return nil }
         let playlistScope = scope.o("musicPlaylistShelfContinuation")
+            ?? appended
             ?? collectRenderers(scope, "musicPlaylistShelfRenderer").first
         let suggestionShelves = collectRenderers(scope, "musicShelfRenderer")
             .filter { $0.o("title").runs() == "Suggestions" }
         if playlistScope == nil && suggestionShelves.isEmpty { return nil }
 
         let credit = pageCredit(root)
-        let songs = playlistScope.map { playlist in
+        let entries = playlistScope.map { playlist in
             collectRenderers(playlist, "musicResponsiveListItemRenderer")
                 .compactMap { parseResponsiveListItem($0, fallback: credit) }
-                .distinct(by: \.videoId)
         } ?? []
+        let songs = preservingEntries ? entries : entries.distinct(by: \.videoId)
         let known = Set(songs.map(\.videoId))
         let suggested = suggestionShelves
             .flatMap { collectRenderers($0, "musicResponsiveListItemRenderer") }
@@ -680,7 +715,8 @@ public enum InnerTubeParser {
         let credits = creditsOf(columns.flatMap {
             $0.o("musicResponsiveListItemFlexColumnRenderer").o("text").a("runs") ?? []
         })
-        let creditedArtists = artistNamesFromRuns(subtitleRuns)
+        let artists = artistReferences(in: subtitleRuns)
+        let creditedArtists = artists.isEmpty ? nil : artists.map(\.name).joined(separator: ", ")
 
         let thumbnails = renderer.o("thumbnail").o("musicThumbnailRenderer").o("thumbnail").a("thumbnails")
 
@@ -698,12 +734,15 @@ public enum InnerTubeParser {
             thumbnailUrl: thumbnails.bestThumbnail(),
             durationText: duration,
             artistId: credits.artistId ?? fallback.artistId,
+            artists: artists.isEmpty && credits.artistName == nil && artist == nil ? fallback.artists : artists,
             albumId: credits.albumId ?? fallback.albumId,
             albumName: credits.albumName ?? fallback.albumName,
             // The row type word is the clean signal when present ("All" tab); otherwise a
             // music-video upload gives itself away with widescreen art where a catalogue track has
             // square album cover art.
             isVideo: rowType == "video" || thumbnails.isNotSquare(),
+            isPodcast: rowType == "episode" || rowType == "podcast" || linksToPodcast(subtitleRuns)
+                || renderer.o("overlay").findString("musicVideoType") == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE",
             // Only playlist rows carry one; on an album or a search hit this is simply absent, which
             // is what makes "remove from playlist" offer itself exactly where it means something.
             setVideoId: renderer.o("playlistItemData").s("playlistSetVideoId"),
@@ -725,7 +764,8 @@ public enum InnerTubeParser {
         let duration = parts.last.flatMap { Patterns.duration.matches($0) ? $0 : nil }
         let rowType = parts.first { typeWords.contains($0.lowercased()) }?.lowercased()
         let credits = creditsOf(subtitleRuns)
-        let creditedArtists = artistNamesFromRuns(subtitleRuns)
+        let artists = artistReferences(in: subtitleRuns)
+        let creditedArtists = artists.isEmpty ? nil : artists.map(\.name).joined(separator: ", ")
         let artist = parts.first {
             !Patterns.duration.matches($0) && !typeWords.contains($0.lowercased()) && !Patterns.tally.matches($0)
         }
@@ -741,6 +781,7 @@ public enum InnerTubeParser {
             thumbnailUrl: thumbnails.bestThumbnail(),
             durationText: duration,
             artistId: credits.artistId,
+            artists: artists,
             albumId: credits.albumId,
             albumName: credits.albumName,
             isVideo: rowType == "video" || thumbnails.isNotSquare(),
@@ -812,6 +853,7 @@ public enum InnerTubeParser {
     struct Credits: Hashable, Sendable {
         var artistId: String?
         var artistName: String?
+        var artists: [ArtistCredit.Reference] = []
         var albumId: String?
         var albumName: String?
     }
@@ -836,7 +878,7 @@ public enum InnerTubeParser {
     /// Every name in the artist segment, including names without a browse link. YouTube alternates
     /// name and separator runs inside a bullet-delimited segment, but only some names are guaranteed
     /// to carry an artist endpoint.
-    private static func artistNamesFromRuns(_ runs: [InnerTubeJSON]) -> String? {
+    private static func artistReferences(in runs: [InnerTubeJSON]) -> [ArtistCredit.Reference] {
         var groups: [[InnerTubeJSON]] = [[]]
         for run in runs {
             if run.s("text")?.trimmedText == "•" {
@@ -847,13 +889,15 @@ public enum InnerTubeParser {
         }
         guard let artistGroup = groups.first(where: { group in
             group.contains { pageTypeOf($0.o("navigationEndpoint").o("browseEndpoint")).contains("ARTIST") }
-        }) else { return nil }
-        let names = artistGroup.enumerated().compactMap { index, run -> String? in
-            guard index % 2 == 0, let text = run.s("text")?.trimmedText, !text.isBlankText else { return nil }
-            return text
-        }.distinctElements()
-        let joined = names.joined(separator: ", ")
-        return joined.isBlankText ? nil : joined
+        }) else { return [] }
+        var seen = Set<String>()
+        return artistGroup.enumerated().compactMap { index, run in
+            let endpoint = run.o("navigationEndpoint").o("browseEndpoint")
+            let linked = pageTypeOf(endpoint).contains("ARTIST")
+            guard linked || index.isMultiple(of: 2), let name = run.s("text")?.trimmedText,
+                  !name.isBlankText, seen.insert(name).inserted else { return nil }
+            return ArtistCredit.Reference(name: name, browseId: linked ? endpoint.s("browseId") : nil)
+        }
     }
 
     /// Who a release page is billed to, off its own header.
@@ -878,8 +922,9 @@ public enum InnerTubeParser {
         if !parts.contains(where: { releaseWords.contains($0.lowercased()) }) { return Credits() }
 
         var credits = creditsOf(lines.flatMap { $0 })
-        if let creditedArtists = lines.lazy.compactMap({ artistNamesFromRuns($0) }).first {
-            credits.artistName = creditedArtists
+        if let artists = lines.lazy.map({ artistReferences(in: $0) }).first(where: { !$0.isEmpty }) {
+            credits.artists = artists
+            credits.artistName = artists.map(\.name).joined(separator: ", ")
             return credits
         }
         // An artist YouTube has no page for is named in the same line without a link to follow,
@@ -1029,6 +1074,13 @@ public enum InnerTubeParser {
 
     // MARK: - Watch queue
 
+    private static func linksToPodcast(_ runs: [InnerTubeJSON]) -> Bool {
+        runs.contains {
+            $0.o("navigationEndpoint").o("browseEndpoint").o("browseEndpointContextSupportedConfigs")
+                .o("browseEndpointContextMusicConfig").s("pageType")?.contains("PODCAST_SHOW") == true
+        }
+    }
+
     /// Tracks of a watch queue (`next` response) — the AutoPlay radio mix or station queue.
     static func parseWatchQueue(_ root: InnerTubeJSON, preferAudio: Bool = false) -> [Song] {
         var replacements: [String: InnerTubeJSON] = [:]
@@ -1083,11 +1135,14 @@ public enum InnerTubeParser {
                 thumbnailUrl: renderer.o("thumbnail").a("thumbnails").bestThumbnail(),
                 durationText: length.isBlankText ? nil : length,
                 artistId: credits.artistId,
+                artists: artistReferences(in: bylineRuns),
                 albumId: credits.albumId,
                 albumName: credits.albumName,
                 // A catalogue track is credited "Artist • Album • Year"; the matching music video is
                 // "Artist • 417M views • 2.4M likes".
-                isVideo: byline.contains { $0.range(of: "views", options: .caseInsensitive) != nil },
+                isVideo: byline.contains { $0.range(of: "views", options: .caseInsensitive) != nil }
+                    || ["MUSIC_VIDEO_TYPE_OMV", "MUSIC_VIDEO_TYPE_UGC"].contains(panelVideoType(renderer) ?? ""),
+                isPodcast: panelVideoType(renderer) == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" || linksToPodcast(bylineRuns),
                 isExplicit: hasExplicitBadge(renderer)
             )
             if byId.updateValue(song, forKey: videoId) == nil { order.append(videoId) }
@@ -1095,13 +1150,16 @@ public enum InnerTubeParser {
         return order.compactMap { byId[$0] }
     }
 
-    private static func isPanelAudioTrack(_ renderer: InnerTubeJSON) -> Bool {
-        let videoType = renderer.o("navigationEndpoint")
+    private static func panelVideoType(_ renderer: InnerTubeJSON) -> String? {
+        renderer.o("navigationEndpoint")
             .o("watchEndpoint")
             .o("watchEndpointMusicSupportedConfigs")
             .o("watchEndpointMusicConfig")
             .s("musicVideoType")
-        if let videoType {
+    }
+
+    private static func isPanelAudioTrack(_ renderer: InnerTubeJSON) -> Bool {
+        if let videoType = panelVideoType(renderer) {
             return videoType == "MUSIC_VIDEO_TYPE_ATV"
         }
         let byline = (renderer.o("longBylineText").a("runs") ?? []).map { $0.s("text") ?? "" }
@@ -1271,7 +1329,7 @@ public enum InnerTubeParser {
         }
     }
 
-    private static func parseTwoRowItem(_ renderer: InnerTubeJSON?) -> ShelfItem? {
+    private static func parseTwoRowItem(_ renderer: InnerTubeJSON?, includeVideos: Bool = false) -> ShelfItem? {
         guard let renderer else { return nil }
         let title = renderer.o("title").runs()
         if title.isBlankText { return nil }
@@ -1285,9 +1343,9 @@ public enum InnerTubeParser {
         let resolvedBrowseId = browseId.flatMap { $0.hasPrefix("MPED") ? nil : $0 }
         let thumbnails = renderer.o("thumbnailRenderer").o("musicThumbnailRenderer").o("thumbnail").a("thumbnails")
         let subtitle = renderer.o("subtitle").runs()
-        // A card with no browse target is a playable track; widescreen art on one of those means
-        // it's a music-video upload rather than the catalogue track — drop it.
-        if resolvedBrowseId == nil, videoId != nil, thumbnails.isNotSquare() { return nil }
+        let isVideo = resolvedBrowseId == nil && videoId != nil
+            && (thumbnails.isNotSquare() || renderer.s("aspectRatio")?.contains("16_9") == true)
+        if isVideo && !includeVideos { return nil }
         // An album/playlist billed as a video chart/compilation is the same dead-end as in
         // parseBrowseItem. A plain track card is exempt: a song can legitimately be titled "Video
         // Games" without being a music-video upload.
@@ -1297,7 +1355,8 @@ public enum InnerTubeParser {
            Patterns.videoWord.containsMatch(in: title) || Patterns.videoWord.containsMatch(in: subtitle) {
             return nil
         }
-        return ShelfItem(title: title, subtitle: subtitle, thumbnailUrl: thumbnails.bestThumbnail(), videoId: videoId, browseId: resolvedBrowseId)
+        return ShelfItem(title: title, subtitle: subtitle, thumbnailUrl: thumbnails.bestThumbnail(),
+                         videoId: videoId, browseId: resolvedBrowseId, isVideo: isVideo)
     }
 
     /// The credit out of a shelf card's subtitle, which reads "Song • Chelsea Wolfe" rather than just

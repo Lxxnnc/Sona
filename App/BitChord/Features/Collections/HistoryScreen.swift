@@ -27,9 +27,10 @@ struct HistoryScreen: View {
                 }
                 .listRowSeparator(.hidden)
             case .success(let songs):
+                let current = PlayingMatch.index(in: songs, current: player.currentSong)
                 // History is deduplicated by video ID. Keep row identity stable across removals.
                 ForEach(Array(songs.enumerated()), id: \.element.videoId) { index, song in
-                    CollectionsSongRow(song: song, swipeToQueue: false) {
+                    CollectionsSongRow(song: song, isCurrent: current == index, swipeToQueue: false) {
                         player.play(songs, startAt: index, source: QueueSource(title: L10n.history, type: .history))
                     } onMore: {
                         model.router.present(.songActions(song))

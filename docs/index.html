@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#000000">
+  <script defer src="/assets/analytics.js"></script>
+  <script defer src="/_vercel/insights/script.js"></script>
   <meta name="google-site-verification" content="AjaAzy3eTtG2NO2gTyLOd6_VNSmIWBGApRERF6C_yls" />
   <title>BitChord iOS — Open-Source YouTube Music Client for iPhone &amp; iPad (Lossless FLAC &amp; IPA)</title>
   <meta name="description" content="BitChord iOS is an open-source native SwiftUI YouTube Music client for iPhone and iPad with Hi-Res Lossless FLAC streaming, word-synced lyrics, AutoMix, Listen Together rooms, iOS Widgets, CarPlay, and Google Drive backup.">
@@ -54,7 +56,7 @@
       "applicationCategory": "MusicApplication",
       "url": "https://bitchord-ios.vercel.app/",
       "downloadUrl": "https://github.com/K007-K/BitChord/releases/latest",
-      "softwareVersion": "1.3.6",
+      "softwareVersion": "1.5.0",
       "license": "https://www.gnu.org/licenses/gpl-3.0.html",
       "image": "https://bitchord-ios.vercel.app/assets/og-card.png",
       "logo": "https://bitchord-ios.vercel.app/assets/bitchord-icon-192.png",
@@ -743,10 +745,6 @@
       transition: color 0.45s ease, opacity 0.45s ease;
     }
 
-    .lyric-line:hover {
-      color: rgba(255, 255, 255, 0.82);
-    }
-
     .lyric-line.past {
       color: rgba(255, 255, 255, 0.24);
     }
@@ -755,19 +753,27 @@
       color: rgba(255, 255, 255, 0.22);
     }
 
-    .lyric-line.active {
-      color: #ffffff;
+    @keyframes lyric-glow {
+      0% { color: rgb(255 255 255 / 44%); text-shadow: none; }
+      15% { color: white; text-shadow: 0 0 5px #fff9, 0 0 15px #ffcb87e6; }
+      75%, 100% { color: white; text-shadow: none; }
     }
 
-    .lyric-line .lit-word { color: #ffffff; }
-    .lyric-line .dim-word { color: rgba(255, 255, 255, 0.45); }
-    .lyric-line.past .lit-word,
-    .lyric-line.past .dim-word { color: inherit; }
+    @media (prefers-reduced-motion: no-preference) {
+      .lyric-line.active .lyric-letter {
+        animation: lyric-glow var(--glow-duration) ease-out var(--delay) both;
+      }
+
+      .lyrics-track.paused .lyric-letter {
+        animation-play-state: paused;
+      }
+    }
 
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       .hero-mesh-wrap .mesh-blob { animation: none !important; }
       .lyrics-track, .lyric-line { transition: none; }
+      .lyric-line.active { color: white; }
     }
 
     /* Integrations Strip + Reference Replay Showcase Box */
@@ -2238,7 +2244,7 @@
             </p>
 
             <div class="hero-ref-actions">
-              <a id="hero-download-btn" href="https://github.com/K007-K/BitChord/releases/download/v1.3.6/BitChord-v1.3.6.ipa" target="_blank" rel="noopener" class="btn-ref-white">
+              <a id="hero-download-btn" href="https://github.com/K007-K/BitChord/releases/download/v1.5.0/BitChord-v1.5.0.ipa" target="_blank" rel="noopener" class="btn-ref-white">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
                 </svg>
@@ -2255,7 +2261,7 @@
             </div>
 
             <p class="hero-ref-meta-1" id="hero-release-meta">
-              <strong>v1.3.6</strong> &middot; Sideload IPA &middot; In-app updater included
+              <strong>v1.5.0</strong> &middot; Sideload IPA &middot; In-app updater included
             </p>
             <p class="hero-ref-meta-2">
               Maintained by <span style="white-space:nowrap"><strong>Karthik (K007&#8209;K)</strong></span> &middot; <span style="white-space:nowrap">Original by <strong>kushagrasinghx</strong></span>
@@ -2298,9 +2304,7 @@
                   <div class="iphone-lyrics-viewport">
                     <div class="lyrics-track" id="lyrics-track">
                       <div class="lyric-line past" data-idx="0">ப-நி, ச-நி, ப-நி-த-ப, ம-க-ச</div>
-                      <div class="lyric-line active" data-idx="1">
-                        <span class="lit-word">Move to the rhythm</span> <span class="dim-word">of the beat-beat</span>
-                      </div>
+                      <div class="lyric-line active" data-idx="1">Move to the rhythm of the beat-beat</div>
                       <div class="lyric-line" data-idx="2">Move to the rhythm that-that'll dance all night</div>
                       <div class="lyric-line" data-idx="3">ம-ச-ரி-க, ச-ரி, ரி-க, ச-ரி</div>
                       <div class="lyric-line" data-idx="4">Move to the rhythm of the beat-beat</div>
@@ -2718,7 +2722,7 @@
             </div>
             <div class="feature-tip" id="tip-library" aria-hidden="true">
               <strong>Listen offline</strong>
-              <p>Turn on Keep Liked Songs Downloaded to save new favorites automatically, along with available artwork and lyrics.</p>
+              <p>Turn on Download animated Canvas in Settings &rarr; Downloads to save available animations with songs for offline playback.</p>
             </div>
           </div>
         </article>
@@ -2782,11 +2786,11 @@
             <button type="button" role="tab" id="tab-esign" aria-controls="install-esign" aria-selected="false">ESign</button>
           </div>
 
-          <a id="install-download-btn" href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="apple-install-cta">
+          <a id="install-download-btn" href="https://github.com/K007-K/BitChord/releases/download/v1.5.0/BitChord-v1.5.0.ipa" target="_blank" rel="noopener" class="apple-install-cta">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>
             </svg>
-            <span id="install-download-label">Download latest IPA</span>
+            <span id="install-download-label">Download v1.5.0 IPA</span>
           </a>
         </div>
 
@@ -3257,7 +3261,42 @@
       const clip = heroPhone.closest('.hero-phone-clip');
       const lines = Array.from(lyricsTrack.querySelectorAll('.lyric-line'));
       let currentIdx = 1;
-      let paused = false;
+
+      // Split by visible characters so Tamil vowel signs stay with their base letters.
+      const lineDuration = 2500;
+      const glowDuration = 420;
+      const firstLetterLead = 60;
+      lyricsTrack.style.setProperty('--glow-duration', `${glowDuration}ms`);
+      const segmenter = typeof Intl.Segmenter === 'function'
+        ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+        : null;
+      function prepareLetters(line) {
+        const text = line.textContent;
+        const parts = segmenter
+          ? Array.from(segmenter.segment(text), part => part.segment)
+          : text.match(/\P{M}\p{M}*/gu);
+        const count = parts.filter(part => part.trim()).length;
+        // The last glow finishes at 2.5 seconds. Spaces keep their normal wrap points.
+        const interval = (lineDuration - glowDuration + firstLetterLead) / Math.max(1, count - 1);
+        const label = document.createElement('span');
+        label.className = 'sr-only';
+        label.textContent = text;
+        const visual = document.createElement('span');
+        visual.setAttribute('aria-hidden', 'true');
+        let index = 0;
+        for (const part of parts) {
+          if (!part.trim()) {
+            visual.append(part);
+            continue;
+          }
+          const letter = document.createElement('span');
+          letter.className = 'lyric-letter';
+          letter.textContent = part;
+          letter.style.setProperty('--delay', `${index++ * interval - firstLetterLead}ms`);
+          visual.append(letter);
+        }
+        line.replaceChildren(label, visual);
+      }
 
       function renderLyrics() {
         lines.forEach((el, idx) => {
@@ -3278,8 +3317,15 @@
       }
 
       lines.forEach((el, idx) => {
+        prepareLetters(el);
         el.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (idx === currentIdx) {
+            for (const animation of el.getAnimations({ subtree: true })) {
+              if (animation.animationName === 'lyric-glow') animation.currentTime = 0;
+            }
+            return;
+          }
           currentIdx = idx;
           renderLyrics();
         });
@@ -3287,7 +3333,7 @@
 
       heroPhone.addEventListener('click', (e) => {
         if (e.target.closest('button, a, .lyric-line')) return;
-        paused = !paused;
+        lyricsTrack.classList.toggle('paused');
       });
 
       heartBtn?.addEventListener('click', (e) => {
@@ -3295,14 +3341,13 @@
         heartBtn.setAttribute('aria-pressed', heartBtn.classList.toggle('liked'));
       });
 
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        setInterval(() => {
-          if (paused) return;
-          currentIdx = (currentIdx + 1) % lines.length;
-          if (currentIdx === 0) currentIdx = 1;
-          renderLyrics();
-        }, 2500);
-      }
+      // Let the final character advance the preview so pausing also freezes the line clock.
+      lyricsTrack.addEventListener('animationend', (event) => {
+        if (event.animationName !== 'lyric-glow' || event.target.nextElementSibling) return;
+        if (!lines[currentIdx].contains(event.target)) return;
+        currentIdx = (currentIdx + 1) % lines.length || 1;
+        renderLyrics();
+      });
 
       renderLyrics();
       window.addEventListener('resize', renderLyrics, { passive: true });
@@ -3314,7 +3359,7 @@
           const relRes = await fetch('https://api.github.com/repos/K007-K/BitChord/releases/latest');
           if (!relRes.ok) return;
           const rel = await relRes.json();
-          const tag = rel.tag_name || 'v1.3.6';
+          const tag = rel.tag_name || 'v1.5.0';
           const ipa = (rel.assets || []).find((a) => a.name && a.name.toLowerCase().endsWith('.ipa'));
           const dlUrl = ipa ? ipa.browser_download_url : rel.html_url;
           const sizeMB = ipa && ipa.size ? `${(ipa.size / 1048576).toFixed(1)} MiB · Sideload IPA` : 'Sideload IPA';

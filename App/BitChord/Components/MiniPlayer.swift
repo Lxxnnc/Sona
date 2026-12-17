@@ -38,6 +38,9 @@ struct MiniPlayer: View {
     @Environment(PlayerController.self) private var player
     @Environment(AppRouter.self) private var router
     @Environment(AppSettings.self) private var settings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var reducedMotion: Bool { reduceMotion || settings.reduceAnimation }
 
     @State private var dragOffset: CGFloat = 0
     /// How far a pull has raised the bar (a rubber band on the finger's travel).
@@ -64,7 +67,7 @@ struct MiniPlayer: View {
 
         let row = HStack(spacing: isInline ? 8 : 10) {
             ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: artCorner)
-                .frame(width: artSize, height: artSize)
+                .trackThumbnailFrame(isVideo: song.isVideo, height: artSize)
                 .overlay(
                     RoundedRectangle(cornerRadius: artCorner, style: .continuous)
                         .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
@@ -77,18 +80,22 @@ struct MiniPlayer: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {
                     Text(song.title)
-                        .font(isInline ? .system(size: 13, weight: .semibold) : (inSystemAccessory ? .system(size: 14, weight: .semibold) : AppTheme.Typeface.title))
+                        .font(AppTheme.Typeface.styled(.system(size: isInline ? 13 : (inSystemAccessory ? 14 : 16)), .semibold))
                         .lineLimit(1)
                         .accessibilityIdentifier("miniPlayer.title")
                     if song.isExplicit == true {
                         Image(systemName: AppSymbol.explicit).font(AppFont.text(.caption2)).foregroundStyle(.secondary)
                     }
                 }
-                Text(song.artist)
-                    .font(isInline ? .system(size: 12) : (inSystemAccessory ? .system(size: 12.5) : AppTheme.Typeface.bodySmall))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .accessibilityIdentifier("miniPlayer.artist")
+                HStack(spacing: 5) {
+                    MiniPlayerQuality(isInline: isInline)
+                        .layoutPriority(1)
+                    Text(song.artist)
+                        .font(isInline ? .system(size: 12) : (inSystemAccessory ? .system(size: 12.5) : AppTheme.Typeface.bodySmall))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("miniPlayer.artist")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .trailingEdgeFade(active: isInline)
@@ -120,8 +127,8 @@ struct MiniPlayer: View {
             cancelDrag(cancelled)
         }
         .offset(y: -lift)
-        .scaleEffect(dragging && !settings.reduceAnimation ? 1.015 : 1.0)
-        .animation(settings.reduceAnimation ? nil : .spring(response: 0.28, dampingFraction: 0.72), value: dragging)
+        .scaleEffect(dragging && !reducedMotion ? 1.015 : 1.0)
+        .animation(reducedMotion ? nil : .spring(response: 0.28, dampingFraction: 0.72), value: dragging)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("miniPlayer")
         .accessibilityAction(named: Text(L10n.nowPlaying)) { router.nowPlaying.open() }
@@ -171,7 +178,7 @@ struct MiniPlayer: View {
                 .frame(width: 38, height: 38)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PlayerGlyphButtonStyle())
         .disabled(player.controlsLocked)
         .opacity(player.controlsLocked ? 0.3 : 1)
         .accessibilityLabel(L10n.widgetNext)
@@ -193,11 +200,11 @@ struct MiniPlayer: View {
             } label: {
                 Image(systemName: player.playWhenReady ? AppSymbol.pause : AppSymbol.play)
                     .font(.system(size: isInline ? 18 : 22, weight: .semibold))
-                    .contentTransition(.symbolEffect(.replace))
+                    .contentTransition(reducedMotion ? .identity : .symbolEffect(.replace))
                     .frame(width: slot, height: slot)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PlayerGlyphButtonStyle())
             .accessibilityLabel(player.playWhenReady ? L10n.pause : L10n.play)
             .accessibilityIdentifier("miniPlayer.playPause")
         }
@@ -228,7 +235,7 @@ struct MiniPlayer: View {
                 defer { axis = nil; slop = nil }
                 switch axis {
                 case .swipe:
-                    withAnimation(.spring(duration: 0.25)) { dragOffset = 0 }
+                    withAnimation(reducedMotion ? nil : .spring(duration: 0.25)) { dragOffset = 0 }
                     perform(MiniPlayerSwipe.action(
                         forTranslation: value.translation.width,
                         verticalTranslation: value.translation.height,
@@ -248,10 +255,10 @@ struct MiniPlayer: View {
         slop = nil
         switch cancelled {
         case .pull:
-            withAnimation(PlayerDockMotion.liftSpringBack) { lift = 0 }
+            withAnimation(reducedMotion ? nil : PlayerDockMotion.liftSpringBack) { lift = 0 }
             router.nowPlaying.abandonHold()
         case .swipe:
-            withAnimation(.spring(duration: 0.25)) { dragOffset = 0 }
+            withAnimation(reducedMotion ? nil : .spring(duration: 0.25)) { dragOffset = 0 }
         case .scroll:
             break
         }
@@ -259,7 +266,7 @@ struct MiniPlayer: View {
 
     private func endPull(_ value: DragGesture.Value) {
         let dock = router.nowPlaying
-        withAnimation(PlayerDockMotion.liftSpringBack) { lift = 0 }
+        withAnimation(reducedMotion ? nil : PlayerDockMotion.liftSpringBack) { lift = 0 }
         guard dock.isPresented else { return }
         let seconds = max(value.time.timeIntervalSince(slop?.began ?? value.time), 0.05)
         let release = PlayerDockMotion.pullRelease(
@@ -294,6 +301,35 @@ struct MiniPlayer: View {
             player.notice = QueueNotice(message: L10n.listenTogetherHostOnlyNotice, symbol: nil)
         case .none:
             break
+        }
+    }
+}
+
+/// Leave room for the artist when the system collapses the accessory or a translation runs long.
+private struct MiniPlayerQuality: View {
+    let isInline: Bool
+    @Environment(PlayerController.self) private var player
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        if let badge = PlayerQuality.badge(player: player, app: app), let label = badge.miniPlayerLabel {
+            HStack(spacing: isInline ? 1 : 3) {
+                PlayerQualityGlyph(badge: badge, compact: true)
+                if !isInline {
+                    Text(label)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                } else if badge == .hiResLossless {
+                    Image(systemName: "plus")
+                }
+            }
+            .font(.system(size: 10, weight: .semibold))
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(.primary.opacity(0.12), in: Capsule())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(badge.playerLabel)
+            .accessibilityIdentifier("miniPlayer.quality")
         }
     }
 }
