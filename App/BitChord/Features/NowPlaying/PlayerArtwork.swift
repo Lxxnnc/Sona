@@ -208,6 +208,9 @@ struct PlayerHeroBanner: View {
     var onCanvasFrame: ((ArtworkPixels) -> Void)?
     /// Where the picture sits in the banner, for the landscape player's adjustment.
     var framing = ArtworkFraming.identity
+    /// The banner is drawn a little larger than the screen's width fits, so the cover's subject is
+    /// not a small figure under the Dynamic Island.
+    private static let bannerZoom: CGFloat = 1.16
 
     var body: some View {
         // Overlays of a flexible clear base, so the filled picture can't size the banner.
@@ -218,6 +221,8 @@ struct PlayerHeroBanner: View {
                         .resizable()
                         .scaledToFill()
                         .framed(framing)
+                        .scaleEffect(Self.bannerZoom)
+                        .clipped()
                         .transition(.opacity)
                 }
             }
@@ -231,6 +236,8 @@ struct PlayerHeroBanner: View {
                         onFrame: onCanvasFrame
                     )
                     .framed(framing)
+                    .scaleEffect(Self.bannerZoom)
+                    .clipped()
                     .dockClipFade()
                 }
             }
