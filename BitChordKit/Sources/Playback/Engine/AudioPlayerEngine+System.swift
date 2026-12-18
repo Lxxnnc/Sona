@@ -48,7 +48,7 @@ extension AudioPlayerEngine {
         ))
         #if os(iOS)
         if #available(iOS 26.0, *) {
-            let needsPortrait = art != nil && !clips.contains { NowPlayingInfoBuilder.clipShape(of: $0.pixels) != nil }
+            let needsPortrait = storedArtworkOverride == nil && art != nil && !clips.contains { NowPlayingInfoBuilder.clipShape(of: $0.pixels) != nil }
             if let portrait = artwork.portrait(style: needsPortrait ? portraitStyle : .disabled) {
                 info[MPNowPlayingInfoProperty3x4AnimatedArtwork] = portrait
             }
