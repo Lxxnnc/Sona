@@ -8,8 +8,8 @@ import Theming
 /// An album or playlist page (ports ui/screens/DetailScreen.kt's release half, placed the way
 /// MainActivity.kt places it).
 ///
-/// The sleeve sits below the navigation bar or extends behind it in full-screen mode.
-/// Under the sleeve: title, credit,
+/// The sleeve is framed on a single flat artwork background color cleanly below the navigation
+/// bar (keeping full-bleed heroes strictly for Artist pages). Under the sleeve: title, credit,
 /// metadata line, and `[Shuffle | Play | + Library]` across one bar, while Search, Sort, and More
 /// live in the trailing navigation bar without the profile photo.
 struct AlbumPlaylistScreen: View {
@@ -19,7 +19,6 @@ struct AlbumPlaylistScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(PlayerController.self) private var player
     @Environment(AppSettings.self) private var settings
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @State private var opened = false
     @State private var loadedListener: String?
@@ -30,11 +29,9 @@ struct AlbumPlaylistScreen: View {
     @State private var trackList = ViewMemo<DetailTrackList.Input, DetailTrackList>()
     /// The album's looping clip over the sleeve, when its label published one.
     @State private var canvas: CanvasArtwork?
-    @State private var failedCover: String?
     @FocusState private var searchFocused: Bool
 
     private var store: CollectionsStore { CollectionsStore.shared(for: model) }
-    private var reordering: Bool { model.router.detailReorderingBrowseId == browseId }
     private var searching: Bool { model.router.detailSearchingBrowseId == browseId }
     private var reduceMotion: Bool { settings.reduceAnimation || systemReduceMotion }
 
@@ -59,15 +56,11 @@ struct AlbumPlaylistScreen: View {
                         .ignoresSafeArea()
                 }
                 GeometryReader { proxy in
-                    if reordering {
-                        PlaylistReorderView(page: page, palette: palette,
-                                            bottomInset: detailBottomInset(bottomInset: proxy.safeAreaInsets.bottom,
-                                                                          isPlaying: player.currentSong != nil))
-                            .toolbar(.hidden, for: .navigationBar)
-                    } else {
-                        content(page: page, palette: palette, size: proxy.size, topInset: proxy.safeAreaInsets.top,
-                                bottomInset: proxy.safeAreaInsets.bottom)
-                    }
+                    content(page: page, palette: palette, size: proxy.size, topInset: proxy.safeAreaInsets.top,
+                            bottomInset: proxy.safeAreaInsets.bottom)
+                        .overlay(alignment: .top) {
+                            DetailTopBarFadeScrim(bar: bar, palette: palette, topInset: proxy.safeAreaInsets.top)
+                        }
                 }
                 // Named outside the scroll view: named on it, the space scrolls with the content and the
                 // header's reading never moves.
@@ -77,12 +70,7 @@ struct AlbumPlaylistScreen: View {
         }
         .modifier(DetailBar(state: bar, title: page.title, showsSystemBackground: false))
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: page.thumbnailUrl) { failedCover = nil }
-        .onChange(of: SpotifyBrowse.playlistId(from: browseId) == nil ? nil : model.spotifyAccount.sessionID) {
-            dismiss()
-        }
         .onDisappear {
-            if reordering { model.router.detailReorderingBrowseId = nil }
             if model.router.detailSearchingBrowseId == browseId {
                 model.router.detailSearchingBrowseId = nil
             }
@@ -148,11 +136,8 @@ struct AlbumPlaylistScreen: View {
                         trackRows(page: page, palette: palette, queue: tracks.rows, numbers: tracks.numbers, downloadedTint: downloadedTint)
                         if !suggested.isEmpty {
                             DetailSectionHeading(title: L10n.suggested, palette: palette)
-                            let current = PlayingMatch.index(in: suggested, current: player.currentSong)
-                            ForEach(IndexedSong.list(suggested)) { entry in
-                                let index = entry.index
-                                let song = entry.song
-                                SuggestedSongRow(song: song, isCurrent: current == index, palette: palette) {
+                            ForEach(Array(suggested.enumerated()), id: \.element.videoId) { index, song in
+                                SuggestedSongRow(song: song, palette: palette) {
                                     player.play(suggested, startAt: index, source: source(page))
                                 } onMore: {
                                     openSongMenu(song, page: page)
@@ -184,8 +169,9 @@ struct AlbumPlaylistScreen: View {
                     return
                 }
                 guard !Task.isCancelled, searching else { return }
+                let viewport = size.height + topInset + bottomInset
                 let topClearance = topInset + 58
-                let fraction = viewportHeight > 56 ? min(0.45, max(0, topClearance / (viewportHeight - 56))) : 0
+                let fraction = viewport > 56 ? min(0.45, max(0, topClearance / (viewport - 56))) : 0
                 withAnimation(reduceMotion ? .linear(duration: 0.12) : .easeInOut(duration: 0.28)) {
                     reader.scrollTo("search", anchor: UnitPoint(x: 0.5, y: fraction))
                 }
@@ -197,9 +183,6 @@ struct AlbumPlaylistScreen: View {
                 guard !Task.isCancelled, searching else { return }
                 searchFocused = true
             }
-        }
-        .overlay(alignment: .top) {
-            DetailTopBarFadeScrim(bar: bar, palette: palette, topInset: topInset, fullBleed: fullBleed)
         }
     }
 
@@ -218,17 +201,7 @@ struct AlbumPlaylistScreen: View {
         // A browse card's subtitle sometimes omits the artist; the tracks know who it is.
         let credit = lines.credit.isEmpty ? (songs.first?.artist ?? "") : lines.credit
         let artist = songs.first
-        let overlap: CGFloat = fullBleed ? 44 : 0
-        let artwork = ArtworkImage(page.thumbnailUrl, pixels: fullBleed ? ArtworkSize.player : ArtworkSize.header,
-                                   cornerRadius: 0, onLoadFailure: { failedCover = page.thumbnailUrl })
-            .frame(width: sleeveSize, height: sleeveSize)
-            .overlay {
-                if let canvas {
-                    PlayerCanvasView(canvas: canvas, isPlaying: true)
-                        .accessibilityIdentifier("detail.canvas")
-                }
-            }
-            .background(palette.elevatedColor)
+        let sleeveShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         return VStack(spacing: 0) {
             if fullBleed {
                 // The art and its clip are drawn behind, full width; this only holds the room.
@@ -291,10 +264,7 @@ struct AlbumPlaylistScreen: View {
             }
         }
         // Hysteresis prevents rapid toggling at the scroll threshold (e.g. during search scroll).
-        .onGeometryChange(for: CGFloat.self, of: { geometry in
-            let inset = fullBleed ? topInset + 56 + overlap : 0
-            return -geometry.frame(in: .named("detail")).minY + inset - sleeveSize
-        }) { offset in
+        .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named("detail")).minY }) { minY in
             guard sleeveSize > 0 else { return }
             let scrolledOffset = -minY
             let limit = fullBleed ? artHeight - 70 : sleeveSize
@@ -305,16 +275,6 @@ struct AlbumPlaylistScreen: View {
             }
         }
     }
-
-    /// Fade the still and the canvas together over the bottom 42% of the square.
-    private static let coverFade = LinearGradient(
-        stops: (0...16).map { index in
-            let t = Double(index) / 16
-            let opacity = 1 - t * t * t * (t * (6 * t - 15) + 10)
-            return Gradient.Stop(color: .black.opacity(opacity), location: 0.58 + 0.42 * t)
-        },
-        startPoint: .top, endPoint: .bottom
-    )
 
     @ViewBuilder
     private func creditLine(_ credit: String, artist: Song?, palette: ArtworkPalette) -> some View {
@@ -338,23 +298,14 @@ struct AlbumPlaylistScreen: View {
     /// or `[Wide White ▶ Play | Glass Shuffle]` when the release is already local on-device.
     private func actionRow(page: DetailPage, songs: [Song]) -> some View {
         let library = store.service.isSignedIn ? page.library : nil
-        let isLocal = LocalBrowseID.isLocal(browseId) || SpotifyBrowse.playlistId(from: browseId) != nil
-        let playable = SpotifySongMarker.playableSongs(in: songs)
+        let isLocal = LocalBrowseID.isLocal(browseId)
         return HStack(spacing: 14) {
             if isLocal {
                 PlayPill(expanded: true, size: 50) {
-                    if playable.isEmpty {
-                        store.notify(L10n.spotifyMatchingTracks, AppSymbol.musicNote)
-                    } else {
-                        player.play(playable, startAt: 0, source: source(page))
-                    }
+                    player.play(songs, startAt: 0, source: source(page))
                 }
                 DetailSecondaryPill(symbol: AppSymbol.shuffle, label: L10n.shuffle, size: 50, identifier: "detail.shuffle") {
-                    if playable.isEmpty {
-                        store.notify(L10n.spotifyMatchingTracks, AppSymbol.musicNote)
-                    } else {
-                        player.shufflePlay(playable, source: source(page))
-                    }
+                    player.shufflePlay(songs, source: source(page))
                 }
             } else {
                 CircleIconButton(symbol: AppSymbol.shuffle, label: L10n.shuffle, size: 50, haptic: .resume, identifier: "detail.shuffle") {
@@ -386,54 +337,28 @@ struct AlbumPlaylistScreen: View {
         case .loading:
             ForEach(0..<8, id: \.self) { _ in SongRowSkeleton() }
         case .error(let message):
-            if SpotifyBrowse.playlistId(from: browseId) != nil {
-                MessageState(message: message, actionLabel: L10n.retry, action: {
-                    Task { await store.openPage(browseId, seed: seed, type: type) }
-                }, textColor: palette.onBackgroundVariantColor)
-            } else {
-                MessageState(message: message, textColor: palette.onBackgroundVariantColor)
-            }
+            MessageState(message: message, textColor: palette.onBackgroundVariantColor)
         case .success(let all):
             // Every row on an album carries the same sleeve, so an album numbers its rows instead.
             let numbered = page.type == .album
             if queue.isEmpty && !all.isEmpty {
                 MessageState(message: L10n.nothingMatches(query), textColor: palette.onBackgroundVariantColor)
             }
-            // Keep the tapped occurrence when unavailable tracks have been filtered out.
-            let playableIndices = queue.indices.filter { !SpotifySongMarker.isUnplayable(queue[$0]) }
-            let playableQueue = playableIndices.map { queue[$0] }
-            let active = PlayingMatch.index(in: playableQueue, current: player.currentSong,
-                                            preferredIndex: player.currentSong?.playbackSourceId == browseId ? player.currentIndex : nil)
-            let current = active.map { playableIndices[$0] }
             ForEach(IndexedSong.list(queue)) { entry in
                 let song = entry.song
-                let isPending = SpotifySongMarker.isPending(song)
-                let isMissing = SpotifySongMarker.isMissing(song)
-                let isUnplayable = isPending || isMissing
                 CollectionsSongRow(
                     song: numbered ? song : song.withFallbackArtwork(page.thumbnailUrl),
-                    isCurrent: current == entry.index,
                     // The track's place on the release, not in what a filter or sort left.
                     trackNumber: numbered ? numbers[song.videoId] : nil,
                     subtitleColor: palette.onBackgroundVariantColor,
                     titleColor: palette.onBackgroundColor,
                     downloadedTint: downloadedTint,
-                    activeTint: palette.accentColor,
-                    swipeToQueue: !isUnplayable
+                    activeTint: palette.accentColor
                 ) {
-                    if isPending {
-                        store.notify(L10n.spotifyMatchingTracks, AppSymbol.musicNote)
-                    } else if isMissing {
-                        store.notify(L10n.spotifyTrackUnavailable, nil)
-                    } else if let targetIndex = playableIndices.firstIndex(of: entry.index) {
-                        player.play(playableQueue, startAt: targetIndex, source: source(page))
-                    }
+                    player.play(queue, startAt: entry.index, source: source(page))
                 } onMore: {
-                    if !isUnplayable {
-                        openSongMenu(song, page: page)
-                    }
+                    openSongMenu(song, page: page)
                 }
-                .opacity(isMissing ? 0.45 : (isPending ? 0.72 : 1.0))
                 // An album's rows are numbered and draw no cover.
                 .prefetchingCovers(after: entry.index, in: numbered ? [] : queue) {
                     [$0.withFallbackArtwork(page.thumbnailUrl).thumbnailUrl]
@@ -564,12 +489,11 @@ struct DetailBar: ViewModifier {
     }
 }
 
-/// Keep status icons readable over bright artwork, then strengthen the fade for the scrolled title.
+/// Soft top-edge fade under the transparent navigation bar once scrolled past the sleeve.
 private struct DetailTopBarFadeScrim: View {
     let bar: DetailBarState
     let palette: ArtworkPalette
     let topInset: CGFloat
-    let fullBleed: Bool
 
     var body: some View {
         let dark = palette.background.luminance < 0.5
@@ -585,7 +509,7 @@ private struct DetailTopBarFadeScrim: View {
         )
         .frame(height: topInset + 58)
         .ignoresSafeArea(edges: .top)
-        .opacity(bar.scrolled ? 1 : (fullBleed ? 0.55 : 0))
+        .opacity(bar.scrolled ? 1 : 0)
         .animation(.easeInOut(duration: 0.22), value: bar.scrolled)
         .allowsHitTesting(false)
         .accessibilityHidden(true)

@@ -10,29 +10,6 @@ import SwiftUI
 // player is drawn in white alphas over its artwork-coloured backdrop whatever the app's theme, as
 // on Android and in Apple Music.
 
-/// Apply additive artwork color only to the foreground, leaving glass and button states intact.
-private struct ArtworkInk: ViewModifier {
-    @Environment(AppSettings.self) private var settings: AppSettings?
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.colorScheme) private var scheme
-    let darkMenu: Bool
-
-    func body(content: Content) -> some View {
-        let blend = settings?.disableBlendEffects == false && !reduceTransparency && contrast != .increased
-            && (!darkMenu || scheme == .dark)
-        content
-            .opacity(blend ? 0.88 : 1)
-            .blendMode(blend ? .plusLighter : .normal)
-    }
-}
-
-extension View {
-    func artworkInk(darkMenu: Bool = false) -> some View {
-        modifier(ArtworkInk(darkMenu: darkMenu))
-    }
-}
-
 // MARK: - Thin slider
 
 /// A hairline capsule with no thumb that thickens under the finger and settles back on release.
@@ -176,11 +153,8 @@ struct PlayerScrubberView: View {
                     Spacer()
                     Text(duration > 0 ? trailing : "--:--")
                 }
-                .font(AppTheme.Typeface.styled(.caption, .medium).monospacedDigit())
+                .font(.caption.weight(.medium).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.55))
-                .artworkInk()
-                // Reserve the pill's vertical padding while the decoder is still measuring.
-                .padding(.vertical, 2)
                 if let badge {
                     PlayerQualityBadgeView(badge: badge)
                         .padding(.horizontal, 44)
@@ -208,81 +182,26 @@ struct PlayerScrubberView: View {
     }
 }
 
-/// Mirrored filled D shapes with the gap kept clear on glass.
-private struct DolbyBadge: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        for side in [CGFloat(1), -1] {
-            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-                CGPoint(x: rect.midX + side * (x - 0.5) * rect.width, y: rect.minY + y * rect.height)
-            }
-            path.move(to: point(0, 0))
-            path.addLine(to: point(0.15, 0))
-            path.addCurve(to: point(0.433, 0.5), control1: point(0.305, 0), control2: point(0.433, 0.225))
-            path.addCurve(to: point(0.15, 1), control1: point(0.433, 0.775), control2: point(0.305, 1))
-            path.addLine(to: point(0, 1))
-            path.closeSubpath()
-        }
-        return path
-    }
-}
-
-struct PlayerQualityGlyph: View {
-    let badge: PlaybackQualityBadge
-    var compact = false
-
-    var body: some View {
-        Group {
-            switch badge {
-            case .dolbyAtmos:
-                DolbyBadge().frame(width: compact ? 10 : 13, height: compact ? 7 : 9)
-            case .lossless, .hiResLossless, .upgrading:
-                Image("ic_lossless")
-                    .resizable()
-                    .frame(width: 15, height: 8)
-            case .highQuality, .mediumQuality, .dataSaver:
-                Image(systemName: "headphones").font(.caption2.weight(.semibold))
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-/// Keep the pulse local to the pending badge so playback ticks don't restart the animation.
+/// "Lossless", "Hi-Res Lossless", "Dolby Atmos" shimmer — confirmed, not claimed; the rest are
+/// plain labels.
 struct PlayerQualityBadgeView: View {
     let badge: PlaybackQualityBadge
-    @Environment(AppSettings.self) private var settings
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if badge.isUpgrading && !settings.reduceAnimation && !reduceMotion {
-            pill.phaseAnimator([false, true]) { content, dimmed in
-                content.opacity(dimmed ? 0.45 : 1)
-            } animation: { _ in .easeInOut(duration: 0.9) }
-        } else {
-            pill
-        }
-    }
-
-    private var pill: some View {
         HStack(spacing: 4) {
             Image(systemName: badge.playerSymbol)
                 .font(AppFont.text(.caption2, weight: .semibold))
                 .foregroundStyle(.white.opacity(badge.shimmers ? 0.7 : 0.45))
             if badge.shimmers {
-                PlayerShimmerText(text: badge.playerLabel, font: .caption.weight(.semibold), baseAlpha: 0.78)
+                PlayerShimmerText(text: badge.playerLabel, font: .caption.weight(.semibold))
             } else {
                 Text(badge.playerLabel)
                     .font(AppFont.text(.caption, weight: .medium))
                     .foregroundStyle(.white.opacity(0.45))
             }
         }
-        .foregroundStyle(.white.opacity(badge == .highQuality ? 0.7 : 0.9))
         .lineLimit(1)
         .minimumScaleFactor(0.8)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 2)
-        .background(.white.opacity(0.1), in: Capsule())
         .accessibilityElement(children: .combine)
     }
 }
@@ -294,14 +213,13 @@ struct PlayerShimmerText: View {
     var baseAlpha: Double = 0.55
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(AppSettings.self) private var settings
 
     var body: some View {
         Text(text)
             .font(font)
             .foregroundStyle(.white.opacity(baseAlpha))
             .overlay {
-                if !reduceMotion && !settings.reduceAnimation {
+                if !reduceMotion {
                     TimelineView(.animation) { context in
                         GeometryReader { proxy in
                             let width = proxy.size.width
@@ -391,7 +309,6 @@ struct PlayerTransportRow: View {
         }
         .buttonStyle(PlayerGlyphButtonStyle())
         .foregroundStyle(.white)
-        .artworkInk()
         .animation(.easeOut(duration: 0.2), value: previousEnabled)
         .animation(.easeOut(duration: 0.2), value: nextEnabled)
     }
@@ -399,19 +316,15 @@ struct PlayerTransportRow: View {
 
 /// A glyph that dips when pressed, with a soft disc behind it, as Apple Music's transport does.
 struct PlayerGlyphButtonStyle: ButtonStyle {
-    @Environment(AppSettings.self) private var settings
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     func makeBody(configuration: Configuration) -> some View {
-        let animate = !settings.reduceAnimation && !reduceMotion
         configuration.label
             .background(
                 Circle()
-                    .fill(.foreground.opacity(configuration.isPressed ? 0.12 : 0))
+                    .fill(Color.white.opacity(configuration.isPressed ? 0.12 : 0))
                     .padding(6)
             )
-            .scaleEffect(animate && configuration.isPressed ? 0.86 : 1)
-            .animation(animate ? .spring(response: 0.3, dampingFraction: 0.6) : nil, value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.86 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
             .contentShape(Rectangle())
     }
 }
@@ -439,7 +352,6 @@ struct PlayerVolumeRow: View {
         }
         .font(AppFont.text(.footnote))
         .foregroundStyle(.white.opacity(0.55))
-        .artworkInk()
         .accessibilityElement(children: .contain)
     }
 }
@@ -639,7 +551,6 @@ struct PlayerCircleGlyph: View {
             .font(AppFont.sized(16, weight: .semibold))
             .contentTransition(.symbolEffect(.replace))
             .foregroundStyle(.white)
-            .artworkInk()
             .frame(width: 34, height: 34)
             .background {
                 if #available(iOS 26.0, *) {
@@ -683,9 +594,10 @@ struct PlayerTapThrottle {
 
 // MARK: - Lyrics / output / queue row
 
-/// Output stays available in both layouts while Queue shows the playback controls inline.
+/// The row both layouts end on: lyrics, a capsule, the queue. The capsule is where the sound goes
+/// (output and party) normally, and how the queue plays (shuffle, repeat, AutoPlay) while the
+/// queue is up — that's when those are what you're about to reach for.
 struct PlayerActionRow: View {
-    @Environment(AppSettings.self) private var settings
     let panes: PlayerPaneState
     var shuffleEnabled: Bool
     var repeatMode: RepeatMode
@@ -698,24 +610,9 @@ struct PlayerActionRow: View {
     var onToggleAutoplay: () -> Void
     var onOpenOutput: () -> Void
     var onParty: () -> Void
-    var controlsLocked = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var modeBadge: QueueModeIcon? {
-        if repeatMode == .one { return .repeatOne }
-        if shuffleEnabled { return .shuffle }
-        if repeatMode == .all { return .repeatAll }
-        return nil
-    }
-
-    private var queueStatus: String {
-        guard !panes.queueOpen else { return "" }
-        var labels: [String] = []
-        if shuffleEnabled { labels.append(L10n.shuffleOn) }
-        if repeatMode != .off { labels.append(PlayerRepeatText.label(repeatMode)) }
-        if autoplayEnabled { labels.append(L10n.autoplayOn) }
-        return labels.joined(separator: ", ")
-    }
+    @State private var shuffleTaps = PlayerTapThrottle(window: PlayerTapThrottle.shuffle)
+    @State private var autoplayTaps = PlayerTapThrottle(window: PlayerTapThrottle.autoplay)
 
     var body: some View {
         HStack {
@@ -726,59 +623,53 @@ struct PlayerActionRow: View {
             }
             .accessibilityIdentifier("nowPlaying.lyrics")
             Spacer(minLength: 8)
-            if settings.showListenTogetherButton || party.inParty {
-                outputPill
-            } else {
-                BottomGlyph(symbol: "headphones", label: L10n.audioOutput) {
-                    Haptics.shared.play(.tap)
-                    onOpenOutput()
+            ZStack {
+                if panes.queueOpen {
+                    queueModes.transition(.opacity.combined(with: .scale(scale: 0.96)))
+                } else {
+                    outputPill.transition(.opacity.combined(with: .scale(scale: 0.96)))
                 }
-                .accessibilityIdentifier("nowPlaying.output")
             }
+            .animation(.spring(response: 0.3, dampingFraction: 0.82), value: panes.queueOpen)
             Spacer(minLength: 8)
             BottomGlyph(symbol: AppSymbol.queue, highlighted: panes.queueOpen, label: L10n.upNext) {
                 Haptics.shared.play(panes.queueOpen ? .tap : .expand)
                 onToggleQueue()
             }
-            .overlay {
-                ZStack {
-                    if !panes.queueOpen, let modeBadge { badge(modeBadge, bottom: false) }
-                    if !panes.queueOpen, autoplayEnabled { badge(.autoplay, bottom: true) }
-                }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-                .animation(.easeInOut(duration: 0.18), value: panes.queueOpen)
-                .animation(.easeInOut(duration: 0.18), value: modeBadge)
-                .animation(.easeInOut(duration: 0.18), value: autoplayEnabled)
-                .transaction { transaction in
-                    if reduceMotion || settings.reduceAnimation {
-                        transaction.animation = nil
-                        transaction.disablesAnimations = true
-                    }
-                }
-            }
-            .accessibilityValue(queueStatus)
-            .accessibilityActions {
-                if !controlsLocked && !panes.queueOpen {
-                    Button(shuffleEnabled ? L10n.shuffleOff : L10n.shuffleOn, action: onToggleShuffle)
-                    Button(PlayerRepeatText.nextLabel(repeatMode), action: onCycleRepeat)
-                    Button(autoplayEnabled ? L10n.autoplayOff : L10n.autoplayOn, action: onToggleAutoplay)
-                }
-            }
             .accessibilityIdentifier("nowPlaying.queue")
         }
     }
 
-    private func badge(_ icon: QueueModeIcon, bottom: Bool) -> some View {
-        icon
-            .frame(width: 15, height: 15)
-            .foregroundStyle(.white)
-            .frame(width: 17, height: 17)
-            .background(Color.black.opacity(0.55), in: Circle())
-            .overlay(Circle().strokeBorder(.white.opacity(0.28), lineWidth: 0.5))
-            .id(icon)
-            .transition(.opacity.combined(with: .scale(scale: 0.8)))
-            .offset(x: 14, y: bottom ? 12 : -12)
+    private var queueModes: some View {
+        Pill {
+            PillSegment(symbol: AppSymbol.shuffle, highlighted: shuffleEnabled, width: 52,
+                        label: shuffleEnabled ? L10n.shuffleOn : L10n.shuffleOff) {
+                guard shuffleTaps.allow() else { return }
+                Haptics.shared.play(shuffleEnabled ? .toggleOff : .toggleOn)
+                onToggleShuffle()
+            }
+            .accessibilityIdentifier("nowPlaying.shuffle")
+            PillDivider()
+            PillSegment(symbol: repeatMode == .one ? AppSymbol.repeatOne : AppSymbol.repeatAll,
+                        highlighted: repeatMode != .off, width: 52, label: PlayerRepeatText.label(repeatMode)) {
+                // Three states, so the buzz tracks the edges of the cycle.
+                switch repeatMode {
+                case .off: Haptics.shared.play(.toggleOn)
+                case .one: Haptics.shared.play(.toggleOff)
+                case .all: Haptics.shared.play(.select)
+                }
+                onCycleRepeat()
+            }
+            .accessibilityIdentifier("nowPlaying.repeat")
+            PillDivider()
+            PillSegment(symbol: AppSymbol.infinity, highlighted: autoplayEnabled, width: 52,
+                        label: autoplayEnabled ? L10n.autoplayOn : L10n.autoplayOff) {
+                guard autoplayTaps.allow() else { return }
+                Haptics.shared.play(autoplayEnabled ? .toggleOff : .toggleOn)
+                onToggleAutoplay()
+            }
+            .accessibilityIdentifier("nowPlaying.autoplay")
+        }
     }
 
     private var outputPill: some View {
@@ -800,14 +691,6 @@ struct PlayerActionRow: View {
 }
 
 enum PlayerRepeatText {
-    static func nextLabel(_ mode: RepeatMode) -> String {
-        switch mode {
-        case .off: L10n.repeatAll
-        case .all: L10n.repeatOne
-        case .one: L10n.repeatOff
-        }
-    }
-
     static func label(_ mode: RepeatMode) -> String {
         switch mode {
         case .off: return L10n.repeatOff
@@ -828,7 +711,6 @@ private struct BottomGlyph: View {
             Image(systemName: symbol)
                 .font(AppFont.sized(21, weight: .medium))
                 .foregroundStyle(.white.opacity(highlighted ? 1 : 0.78))
-                .artworkInk()
                 .frame(width: 44, height: 44)
                 .background {
                     if highlighted {
@@ -912,7 +794,6 @@ private struct PillSegment: View {
                 }
             }
             .foregroundStyle(.white.opacity(highlighted ? 1 : 0.75))
-            .artworkInk()
             .frame(width: width, height: 44)
             .background(Color.white.opacity(highlighted ? 0.14 : 0))
             .contentShape(Rectangle())
@@ -965,7 +846,6 @@ struct PlayerOutputCaption: View {
                     Text(party.inParty ? party.jamName : outputName)
                         .font(AppFont.text(.caption2))
                         .foregroundStyle(.white.opacity(0.55))
-                        .artworkInk()
                 }
             }
             .lineLimit(1)
@@ -980,51 +860,10 @@ struct PlayerOutputCaption: View {
 
 // MARK: - Marquee
 
-/// Keep punctuation outside the buttons. A linked band name may itself contain a comma or "&".
-struct PlayerArtistSegment {
-    let text: String
-    let artist: ArtistCredit.Reference?
-
-    static func line(for song: Song) -> [Self] {
-        let text = song.artist
-        var parts: [Self] = []
-        var cursor = text.startIndex
-        func append(_ range: Range<String.Index>, id: String?) {
-            if cursor < range.lowerBound {
-                parts.append(Self(text: String(text[cursor..<range.lowerBound]), artist: nil))
-            }
-            let name = String(text[range])
-            parts.append(Self(text: name, artist: .init(name: name, browseId: id)))
-            cursor = range.upperBound
-        }
-
-        // Source runs carry the original identities, even when a joiner is a localized word.
-        for credit in song.artists where !credit.name.isEmpty {
-            if let range = text.range(of: credit.name, options: .caseInsensitive, range: cursor..<text.endIndex) {
-                append(range, id: credit.browseId)
-            }
-        }
-        if parts.isEmpty {
-            // Plain bylines and older saved queues only have a page ID for the lead artist.
-            let separator = #/\s*[,，•·・、]\s*|\s+[&＆]\s+/#
-            var start = text.startIndex
-            func appendName(until end: String.Index) {
-                let name = text[start..<end].trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !name.isEmpty, let range = text.range(of: name, range: start..<end) else { return }
-                append(range, id: parts.isEmpty && song.artists.isEmpty ? song.artistId : nil)
-            }
-            for cut in text.matches(of: separator) {
-                appendName(until: cut.range.lowerBound)
-                start = cut.range.upperBound
-            }
-            appendName(until: text.endIndex)
-        }
-        if cursor < text.endIndex { parts.append(Self(text: String(text[cursor...]), artist: nil)) }
-        return parts
-    }
-}
-
-/// Draw two copies of an overflowing line so its text and tap targets scroll as one.
+/// One line of text that scrolls in place, only when it is too long to show whole: drawn twice
+/// with a gap and crawled one copy-plus-gap leftwards, so the trailing copy lands exactly where the
+/// first started and the reset can't be seen. A pass waits `startDelay`, crawls, then rests five
+/// seconds. With `enabled` off (or Reduce Motion on) it is a plain truncated line.
 struct PlayerMarqueeText: View {
     let text: String
     var font: Font
@@ -1032,8 +871,6 @@ struct PlayerMarqueeText: View {
     var enabled = true
     var startDelay: TimeInterval = 0
     var onOverflowChange: (Bool) -> Void = { _ in }
-    var credits: [PlayerArtistSegment] = []
-    var onArtist: ((ArtistCredit.Reference) -> Void)?
 
     static let pointsPerSecond: CGFloat = 26
     static let gap: CGFloat = 48
@@ -1041,88 +878,102 @@ struct PlayerMarqueeText: View {
     static let artistStagger: TimeInterval = 3
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(AppSettings.self) private var settings
     @State private var textWidth: CGFloat = 0
     @State private var boxWidth: CGFloat = 0
-    @State private var started = Date()
+    @State private var offset: CGFloat = 0
 
     private var overflowing: Bool { textWidth > boxWidth + 0.5 && boxWidth > 0 }
-    private var scrolls: Bool { enabled && !reduceMotion && !settings.reduceAnimation && overflowing }
+    private var scrolls: Bool { enabled && !reduceMotion && overflowing }
 
     var body: some View {
-        let moving = scrolls
-        let origin = started
         let travel = textWidth + Self.gap
+        let moved = max(0, -offset)
+        let remaining = max(0, travel - moved)
+        let leadingFade = scrolls ? min(max(min(moved, remaining) / 14, 0), 1) : 0
+        let fadeTrailing = overflowing && (scrolls || enabled == false || reduceMotion)
+
         Text(text)
             .font(font)
             .lineLimit(1)
             .hidden()
             .overlay(alignment: .leading) {
-                TimelineView(.animation(paused: !moving)) { context in
-                    let elapsed = max(0, context.date.timeIntervalSince(origin) - startDelay)
-                    let duration = Double(travel / Self.pointsPerSecond)
-                    let phase = elapsed.truncatingRemainder(dividingBy: duration + Self.rest)
-                    let moved = moving && phase < duration ? CGFloat(phase) * Self.pointsPerSecond : 0
-                    HStack(spacing: Self.gap) {
-                        line
-                        if moving { line }
-                    }
-                    .fixedSize()
-                    .offset(x: -moved)
-                    .frame(width: boxWidth, alignment: .leading)
-                    .mask { fade(moved: moved, travel: travel) }
+                HStack(spacing: Self.gap) {
+                    line
+                    if scrolls { line }
+                }
+                .fixedSize()
+                .offset(x: scrolls ? offset : 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .opacity(scrolls ? 1 : 0)
+            }
+            .overlay(alignment: .leading) {
+                if !scrolls {
+                    Text(text)
+                        .font(font)
+                        .foregroundStyle(color)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 }
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boxWidth = $0 }
+            .mask {
+                if fadeTrailing {
+                    HStack(spacing: 0) {
+                        if leadingFade > 0.01 {
+                            LinearGradient(
+                                colors: [.black.opacity(1 - leadingFade), .black],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                            .frame(width: 12)
+                        }
+                        Rectangle().fill(.black)
+                        LinearGradient(
+                            colors: [.black, .clear],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: 18)
+                    }
+                } else {
+                    Rectangle().fill(.black)
+                }
+            }
             .background {
-                line.fixedSize().hidden().allowsHitTesting(false)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
+                GeometryReader { proxy in
+                    Color.clear.onAppear { boxWidth = proxy.size.width }
+                        .onChange(of: proxy.size.width) { _, width in boxWidth = width }
+                }
+            }
+            .background {
+                Text(text).font(font).lineLimit(1).fixedSize().hidden()
+                    .background(GeometryReader { proxy in
+                        Color.clear.onAppear { textWidth = proxy.size.width }
+                            .onChange(of: proxy.size.width) { _, width in textWidth = width }
+                    })
             }
             .clipped()
-            .contentShape(Rectangle())
-            .accessibilityRepresentation {
-                if onArtist != nil { line } else { Text(text) }
-            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(text)
             .onChange(of: overflowing, initial: true) { _, value in onOverflowChange(value) }
-            .onChange(of: "\(text)|\(moving)|\(textWidth)|\(startDelay)") { _, _ in started = Date() }
-    }
-
-    @ViewBuilder
-    private var line: some View {
-        if let onArtist {
-            HStack(spacing: 0) {
-                ForEach(Array(credits.enumerated()), id: \.offset) { index, segment in
-                    if let artist = segment.artist {
-                        Button { onArtist(artist) } label: {
-                            Text(verbatim: segment.text).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(.isLink)
-                        .accessibilityIdentifier(index == 0 ? "nowPlaying.artist" : "nowPlaying.artist.\(index)")
-                    } else {
-                        Text(verbatim: segment.text).accessibilityHidden(true)
-                    }
+            .task(id: "\(text)|\(scrolls)|\(textWidth)|\(startDelay)") {
+                offset = 0
+                guard scrolls else { return }
+                let travel = textWidth + Self.gap
+                let duration = max(Double(travel / Self.pointsPerSecond), 0.4)
+                try? await Task.sleep(for: .seconds(startDelay))
+                while !Task.isCancelled {
+                    withAnimation(.linear(duration: duration)) { offset = -travel }
+                    try? await Task.sleep(for: .seconds(duration))
+                    guard !Task.isCancelled else { return }
+                    var instant = Transaction()
+                    instant.disablesAnimations = true
+                    withTransaction(instant) { offset = 0 }
+                    try? await Task.sleep(for: .seconds(Self.rest))
                 }
             }
-            .font(font).foregroundStyle(color).lineLimit(1)
-        } else {
-            Text(text).font(font).foregroundStyle(color).lineLimit(1)
-        }
     }
 
-    @ViewBuilder
-    private func fade(moved: CGFloat, travel: CGFloat) -> some View {
-        if overflowing {
-            let leading = min(max(min(moved, travel - moved) / 14, 0), 1)
-            HStack(spacing: 0) {
-                LinearGradient(colors: [.black.opacity(1 - leading), .black], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: 12)
-                Rectangle().fill(.black)
-                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: 18)
-            }
-        } else {
-            Rectangle().fill(.black)
-        }
+    private var line: some View {
+        Text(text).font(font).foregroundStyle(color).lineLimit(1).fixedSize()
     }
 }

@@ -57,7 +57,6 @@ struct LyricsProviderSheet: View {
     /// fetched" and taps are inert, since there is no track to look up.
     @State private var detachedSession = LyricsSession()
     @State private var requested: LyricsSource?
-    @State private var connecting = false
     /// 19 sp on Android, so it grows with the reader's text size like the rows under it.
     @ScaledMetric(relativeTo: .title3) private var titleSize: CGFloat = 19
 
@@ -81,13 +80,7 @@ struct LyricsProviderSheet: View {
                             state: session.providerStates[source] ?? .notFetched,
                             current: source == session.source
                         )
-                        LyricsProviderRow(row: row) {
-                            if source == .spicyLyrics && !BetterLyricsConnection.shared.isConnected {
-                                connecting = true
-                            } else {
-                                select(row)
-                            }
-                        }
+                        LyricsProviderRow(row: row) { select(row) }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -99,12 +92,6 @@ struct LyricsProviderSheet: View {
         .environment(\.colorScheme, .dark)
         .presentationDragIndicator(.visible)
         .presentationBackground { PlayerDrawerBackground() }
-        .sheet(isPresented: $connecting, onDismiss: {
-            guard BetterLyricsConnection.shared.isConnected else { return }
-            requested = .spicyLyrics
-            session.selectProvider(.spicyLyrics)
-            if session.source == .spicyLyrics { dismiss() }
-        }) { BetterLyricsVerification() }
         .onChange(of: session.source) { _, source in
             if let requested, source == requested { dismiss() }
         }
@@ -124,7 +111,6 @@ struct LyricsProviderSheet: View {
 private struct LyricsProviderRow: View {
     let row: LyricsProviderRowState
     let action: () -> Void
-    private var needsConnection: Bool { row.source == .spicyLyrics && !BetterLyricsConnection.shared.isConnected }
 
     var body: some View {
         Button {
@@ -136,7 +122,7 @@ private struct LyricsProviderRow: View {
             HStack(spacing: 13) {
                 ZStack {
                     Circle().fill(.white.opacity(row.current ? 0.16 : 0.08))
-                    switch needsConnection ? .search : row.mark {
+                    switch row.mark {
                     case .spinner:
                         ProgressView().controlSize(.small).tint(.white.opacity(0.8))
                     case .check:
@@ -166,7 +152,7 @@ private struct LyricsProviderRow: View {
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if !needsConnection && row.state == .notFound {
+                if row.state == .notFound {
                     Image(systemName: "arrow.clockwise")
                         .font(AppFont.text(.caption, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.45))

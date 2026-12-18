@@ -64,7 +64,6 @@ struct TopPicksShelf: View {
     @ViewBuilder
     private func pickRow(index: Int, pick: TopPick, cardWidth: CGFloat) -> some View {
         let text = cardText(for: pick)
-        let useStillPortrait = pick.kind == .featuredArtist && settings.disableArtistVideo
         TopPickCardView(
             pick: pick,
             eyebrow: text.eyebrow,
@@ -74,7 +73,7 @@ struct TopPicksShelf: View {
             animate: animateMotion,
             animateCanvas: index == 0 && animateMotion && canAnimateCanvas,
             pausedForScroll: pausedForScroll,
-            canvas: useStillPortrait ? nil : canvases[pick.id]
+            canvas: canvases[pick.id]
         )
         .heldContextTrigger(
             enabled: pick.kind == .latestRelease,
@@ -300,7 +299,6 @@ private struct TopPickCardView: View {
 
 /// Seven core Apple Music mood stations rendered after the lead Home shelf (`FindYourMoodShelf`).
 struct FindYourMoodShelf: View {
-    let moods: [TopPickMood]
     let onMoodTap: (TopPickMood, String) -> Void
     let onShowAll: () -> Void
 
@@ -320,7 +318,7 @@ struct FindYourMoodShelf: View {
             )
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: BrowseMetrics.cardSpacing) {
-                    ForEach(moods) { mood in
+                    ForEach(TopPickMood.coreMoods) { mood in
                         MoodTileCard(mood: mood, width: BrowseMetrics.shelfCardWidth) {
                             Haptics.shared.play(.tap)
                             onMoodTap(mood, BrowseStrings.moodTitle(mood))
@@ -330,7 +328,6 @@ struct FindYourMoodShelf: View {
                 .padding(.horizontal, BrowseMetrics.gutter)
             }
             .scrollClipDisabled()
-            .id(moods) // Start at the leading edge whenever Home shuffles this row.
         }
         .padding(.bottom, BrowseMetrics.shelfBottom)
     }

@@ -106,7 +106,9 @@ struct LandscapePlayer: View {
             Button {
                 router.nowPlaying.close()
             } label: {
-                PlayerHandle()
+                Capsule()
+                    .fill(Color.white.opacity(0.7))
+                    .frame(width: 38, height: 5)
                     .frame(width: 88, height: 20)
                     .contentShape(Rectangle())
             }

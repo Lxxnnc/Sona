@@ -1,7 +1,6 @@
 import BitChordCore
 import Lyrics
 import SwiftUI
-import WebKit
 
 /// The rules behind the sources list (LyricsSourcesDialog.kt's `onToggle` / `toggleable`).
 enum LyricsSourceSelection {
@@ -42,9 +41,8 @@ enum LyricsSourceSelection {
 struct LyricsSourcesSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppSettings.self) private var settings
-    @State private var connecting = false
-    @State private var confirmingDisconnect = false
-    private let connection = BetterLyricsConnection.shared
+    @State private var editingSpicyKey = false
+    @State private var spicyKeyDraft = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -79,7 +77,7 @@ struct LyricsSourcesSheet: View {
             .accessibilityIdentifier("lyricsSources.list")
 
             Divider()
-            betterLyricsRow
+            spicyApiKeyRow
             Divider()
             syllableSyncRow
             Divider()
@@ -92,10 +90,21 @@ struct LyricsSourcesSheet: View {
             AlertActionRow(label: L10n.done, emphasised: true) { dismiss() }
                 .accessibilityIdentifier("lyricsSources.done")
         }
-        .sheet(isPresented: $connecting) { BetterLyricsVerification() }
-        .confirmationDialog(L10n.betterLyricsDisconnect, isPresented: $confirmingDisconnect) {
-            Button(L10n.disconnect, role: .destructive) { connection.disconnect() }
+        .alert(L10n.spicyLyricsApiKey, isPresented: $editingSpicyKey) {
+            SecureField(L10n.spicyLyricsApiKeyPlaceholder, text: $spicyKeyDraft)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button(L10n.save) {
+                settings.setSpicyLyricsApiKey(spicyKeyDraft)
+            }
+            if !settings.spicyLyricsApiKey.isEmpty {
+                Button(L10n.clear, role: .destructive) {
+                    settings.setSpicyLyricsApiKey("")
+                }
+            }
             Button(L10n.cancel, role: .cancel) {}
+        } message: {
+            Text("api.spicylyrics.org")
         }
         .presentationDetents([.large])
         .presentationBackground(.regularMaterial)
@@ -143,11 +152,11 @@ struct LyricsSourcesSheet: View {
         .accessibilityIdentifier("lyricsSources.\(source.rawValue)")
     }
 
-    private var betterLyricsRow: some View {
-        let configured = connection.isConnected
+    private var spicyApiKeyRow: some View {
+        let configured = !settings.spicyLyricsApiKey.isEmpty
         return Button {
-            if configured { confirmingDisconnect = true }
-            else { connecting = true }
+            spicyKeyDraft = settings.spicyLyricsApiKey
+            editingSpicyKey = true
         } label: {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -170,7 +179,7 @@ struct LyricsSourcesSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(AlertRowButtonStyle())
-        .accessibilityIdentifier("lyricsSources.betterLyrics")
+        .accessibilityIdentifier("lyricsSources.spicyApiKey")
     }
 
     /// Not a source to ask or not, but a rule about what to do once one has answered — so a row
@@ -231,164 +240,5 @@ struct AlertRowButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(configuration.isPressed ? Color.primary.opacity(0.09) : .clear)
-    }
-}
-
-// MARK: - BetterLyrics verification
-
-struct BetterLyricsVerification: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var attempt = UUID()
-    @State private var challenge: String?
-    @State private var failed = false
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    Text(L10n.betterLyricsHelp)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    if failed || BetterLyricsConnection.challengeURL == nil {
-                        Text(L10n.betterLyricsFailed)
-                        Button(L10n.retry) {
-                            challenge = nil
-                            failed = false
-                            attempt = UUID()
-                        }
-                        .buttonStyle(.bordered)
-                    } else if challenge != nil {
-                        ProgressView(L10n.betterLyricsVerifying)
-                    } else if let url = BetterLyricsConnection.challengeURL {
-                        ProgressView(L10n.betterLyricsVerifying)
-                        BetterLyricsChallenge(url: url) { [attempt] token in
-                            guard self.attempt == attempt, challenge == nil, !failed else { return }
-                            if let token { challenge = token }
-                            else { failed = true }
-                        }
-                        .id(attempt)
-                        .frame(maxWidth: .infinity, minHeight: 220)
-                        .task(id: attempt) {
-                            // A blocked widget script can leave the host page loaded but silent.
-                            do {
-                                try await Task.sleep(for: .seconds(120))
-                                if challenge == nil { failed = true }
-                            } catch is CancellationError {
-                                return
-                            } catch {
-                                DebugLog.w("BetterLyrics", "Verification timer failed")
-                                failed = true
-                            }
-                        }
-                    }
-                }
-                .multilineTextAlignment(.center)
-                .padding(.vertical, 24)
-                .padding(.horizontal, 10)
-            }
-            .navigationTitle(L10n.betterLyricsConnect)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel) { dismiss() }
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
-        .presentationBackground(.regularMaterial)
-        .task(id: challenge) {
-            guard let challenge else { return }
-            do {
-                try await BetterLyricsConnection.shared.connect(challenge: challenge)
-                dismiss()
-            } catch {
-                guard !Task.isCancelled else { return }
-                failed = true
-            }
-        }
-    }
-}
-
-/// Only the hosted BetterLyrics challenge can deliver its result to the native sheet.
-private struct BetterLyricsChallenge: UIViewRepresentable {
-    let url: URL
-    let finish: (String?) -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator(url: url, finish: finish) }
-
-    func makeUIView(context: Context) -> WKWebView {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        let bridge = config.userContentController
-        bridge.add(context.coordinator, contentWorld: .defaultClient, name: "betterLyrics")
-        // The hosted page posts to its parent, which is itself when loaded at the top level.
-        let script = """
-        window.addEventListener('message', event => {
-            if (event.source !== window || event.origin !== location.origin) return;
-            const data = event.data;
-            if (!data || !['turnstile-token', 'turnstile-error', 'turnstile-timeout', 'turnstile-expired'].includes(data.type)) return;
-            window.webkit.messageHandlers.betterLyrics.postMessage(data.type === 'turnstile-token' ? data.token : '');
-        });
-        document.addEventListener('DOMContentLoaded', () => {
-            const meta = document.createElement('meta');
-            meta.name = 'viewport';
-            meta.content = 'width=device-width, initial-scale=1';
-            document.head.appendChild(meta);
-            document.body.style.display = 'flex';
-            document.body.style.justifyContent = 'center';
-        });
-        """
-        bridge.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart,
-                                          forMainFrameOnly: true, in: .defaultClient))
-        let view = WKWebView(frame: .zero, configuration: config)
-        view.navigationDelegate = context.coordinator
-        view.isOpaque = false
-        view.scrollView.backgroundColor = .clear
-        view.load(URLRequest(url: url, timeoutInterval: 30))
-        return view
-    }
-
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
-
-    static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
-        view.navigationDelegate = nil
-        view.configuration.userContentController.removeScriptMessageHandler(forName: "betterLyrics", contentWorld: .defaultClient)
-        view.stopLoading()
-    }
-
-    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
-        let url: URL
-        let finish: (String?) -> Void
-
-        init(url: URL, finish: @escaping (String?) -> Void) {
-            self.url = url
-            self.finish = finish
-        }
-
-        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-                     decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
-            if action.targetFrame?.isMainFrame == false || action.request.url == url {
-                decisionHandler(.allow)
-            } else {
-                decisionHandler(.cancel)
-            }
-        }
-
-        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-            let origin = message.frameInfo.securityOrigin
-            guard message.frameInfo.isMainFrame, origin.protocol == "https", origin.host == url.host,
-                  message.webView?.url == url, let value = message.body as? String else { return }
-            finish(value.isEmpty ? nil : value)
-        }
-
-        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            finish(nil)
-        }
-
-        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            finish(nil)
-        }
-
-        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { finish(nil) }
     }
 }

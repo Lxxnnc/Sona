@@ -17,8 +17,6 @@ struct AudioPipelineSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-    @Environment(AppSettings.self) private var settings
 
     var body: some View {
         VStack(spacing: 0) {
@@ -36,10 +34,17 @@ struct AudioPipelineSheet: View {
             .padding(.vertical, 19)
             Divider().overlay(Color.white.opacity(0.12))
             ScrollView {
-                PipelineStages(
-                    stages: pipeline.stages,
-                    flowing: isPlaying && scenePhase == .active && !reduceMotion && !settings.reduceAnimation
-                )
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(pipeline.stages.enumerated()), id: \.element.id) { index, stage in
+                        StageView(
+                            stage: stage,
+                            index: index,
+                            isLast: index == pipeline.stages.count - 1,
+                            flowing: isPlaying && !reduceMotion,
+                            count: pipeline.stages.count
+                        )
+                    }
+                }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 16)
             }
@@ -71,58 +76,12 @@ struct AudioPipelineSheet: View {
     }
 }
 
-/// All stages use one clock and the measured distance between the first and last icons.
-private struct PipelineStages: View {
-    let stages: [AudioPipeline.Stage]
-    let flowing: Bool
-    @State private var centers: [AudioPipeline.StageKind: CGFloat] = [:]
-    @State private var started = Date()
-    @Namespace private var lane
-
-    var body: some View {
-        let origin = started
-        let first = centers[.trackInfo] ?? 0
-        let last = centers[.outputDevice] ?? 0
-        let running = flowing && last > first
-        TimelineView(.animation(paused: !running)) { context in
-            let elapsed = max(0, context.date.timeIntervalSince(origin))
-            let phase = elapsed.truncatingRemainder(dividingBy: 2.4) / 2.4
-            let pulse = first + (last - first) * min(1, phase / 0.85)
-            let visibility = running ? min(1, max(0, (0.95 - phase) / 0.10)) : 0
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(stages) { stage in
-                    let distance = abs(pulse - (centers[stage.kind] ?? 0))
-                    let glow = distance < 24 ? visibility * (0.5 + 0.5 * cos(.pi * distance / 24)) : 0
-                    StageView(stage: stage, glow: glow)
-                        .equatable()
-                        .padding(.bottom, stage.kind == .outputDevice ? 0 : 18)
-                        .onGeometryChange(for: CGFloat.self) { proxy in
-                            proxy.frame(in: .named(lane)).minY + 12
-                        } action: { y in
-                            centers[stage.kind] = y
-                        }
-                }
-            }
-            .coordinateSpace(name: lane)
-            .background(alignment: .topLeading) {
-                if last > first {
-                    SignalBus(pulse: pulse - first, visibility: visibility, flowing: running)
-                        .frame(width: 24, height: last - first)
-                        .offset(y: first)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
-        }
-        .onChange(of: flowing) { _, active in
-            if active { started = Date() }
-        }
-    }
-}
-
-private struct StageView: View, Equatable {
+private struct StageView: View {
     let stage: AudioPipeline.Stage
-    let glow: Double
+    let index: Int
+    let isLast: Bool
+    let flowing: Bool
+    let count: Int
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
@@ -138,7 +97,7 @@ private struct StageView: View, Equatable {
                         .frame(width: 6)
                         .frame(maxHeight: .infinity)
                 }
-                .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 6) {
                 Text(stage.kind.playerTitle)
                     .font(AppFont.text(.headline))
@@ -158,61 +117,46 @@ private struct StageView: View, Equatable {
                     .accessibilityElement(children: .combine)
                 }
             }
+            .padding(.bottom, isLast ? 0 : 18)
         }
     }
 }
 
-private struct StageReadings: View {
-    let rows: [AudioPipeline.Row]
-
-    var body: some View {
-        ForEach(rows, id: \.self) { row in
-            HStack(alignment: .firstTextBaseline) {
-                Text(PlayerPipelineWording.label(row.label))
-                    .foregroundStyle(.white.opacity(0.6))
-                Spacer(minLength: 12)
-                Text(row.value)
-                    .foregroundStyle(.white.opacity(0.92))
-                    .multilineTextAlignment(.trailing)
-            }
-            .font(.subheadline)
-            .accessibilityElement(children: .combine)
-        }
-    }
-}
-
-/// The opaque node faces mask the bus as the pulse crosses each stage.
+/// The line between two stage nodes, with the pulse passing through it in turn: one sweep down
+/// the whole chain every 2.4 s, each segment taking its share.
 private struct SignalBus: View {
-    let pulse: CGFloat
-    let visibility: Double
+    let segment: Int
+    let segments: Int
     let flowing: Bool
 
     var body: some View {
-        ZStack(alignment: .top) {
-            Rectangle()
-                .fill(.white.opacity(flowing ? 0.28 : 0.18))
-                .frame(width: 2)
-                .shadow(color: .white.opacity(flowing ? 0.20 : 0), radius: 2)
-            if visibility > 0 {
-                LinearGradient(stops: [
-                    .init(color: .clear, location: 0),
-                    .init(color: .white.opacity(0.45), location: 0.50),
-                    .init(color: .white.opacity(0.98), location: 0.86),
-                    .init(color: .clear, location: 1)
-                ], startPoint: .top, endPoint: .bottom)
-                .frame(width: 2.25, height: 46)
-                .shadow(color: .white.opacity(0.55), radius: 3)
-                .opacity(visibility)
-                .offset(y: pulse - 38)
-                Circle()
-                    .fill(.white)
-                    .frame(width: 3.5, height: 3.5)
-                    .shadow(color: .white, radius: 4)
-                    .opacity(visibility)
-                    .offset(y: pulse - 1.75)
+        TimelineView(.animation(paused: !flowing)) { context in
+            GeometryReader { proxy in
+                let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4
+                let span = 0.85 / Double(max(segments, 1))
+                let local = (phase - Double(segment) * span) / span
+                ZStack(alignment: .top) {
+                    Rectangle()
+                        .fill(Color.white.opacity(flowing ? 0.28 : 0.18))
+                        .frame(width: 2)
+                        .frame(maxWidth: .infinity)
+                    if flowing, local >= 0, local <= 1 {
+                        let y = proxy.size.height * local
+                        LinearGradient(colors: [.clear, .white.opacity(0.95)], startPoint: .top, endPoint: .bottom)
+                            .frame(width: 2.5, height: 38)
+                            .offset(y: y - 38)
+                            .frame(maxWidth: .infinity)
+                        Circle()
+                            .fill(Color.white)
+                            .frame(width: 4, height: 4)
+                            .shadow(color: .white.opacity(0.7), radius: 4)
+                            .offset(y: y - 2)
+                    }
+                }
+                .frame(height: proxy.size.height, alignment: .top)
+                .clipped()
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .clipped()
+        .accessibilityHidden(true)
     }
 }

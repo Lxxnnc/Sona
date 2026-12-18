@@ -8,7 +8,6 @@ import Theming
 // DownloadedBadge (ui/screens/HomeScreen.kt, ui/components/Common.kt).
 
 /// Theme.kt's type scale as text styles, so every Collections screen follows Dynamic Type.
-@MainActor
 enum CollectionsType {
     /// displayLarge — the Library title, an artist's name.
     static let display = AppFont.text(.largeTitle, weight: .heavy)
@@ -121,7 +120,6 @@ struct CollectionsSectionHeader: View {
 /// a gradient tile with the folder's glyph — then the title (with a pin when pinned) and subtitle.
 struct LibraryShelfCard: View {
     let item: ShelfItem
-    let isCurrent: Bool
     var width: CGFloat? = CollectionsMetrics.shelfCardWidth
     var isPinned = false
 
@@ -131,7 +129,6 @@ struct LibraryShelfCard: View {
                 .aspectRatio(1, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
-                .playingOverlay(isCurrent)
             HStack(spacing: 4) {
                 if isPinned {
                     Image(systemName: "pin.fill")
@@ -153,7 +150,6 @@ struct LibraryShelfCard: View {
         .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityValue(isCurrent ? L10n.nowPlaying : "")
     }
 
     @ViewBuilder
@@ -202,7 +198,6 @@ private struct FolderTile: View {
 struct NewShelfCard: View {
     let label: String
     let subtitle: String
-    var symbol: String = AppSymbol.plus
     var width: CGFloat? = CollectionsMetrics.shelfCardWidth
     let action: () -> Void
 
