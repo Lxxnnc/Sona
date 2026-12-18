@@ -25,9 +25,18 @@ extension AudioPlayerEngine {
             publisher.publishPlaybackState(isPlaying: false, hasItem: false)
             return
         }
-        artwork.load(item.artworkURL) { [weak self] _ in self?.publishNowPlaying() }
+        artwork.load(item.artworkURL,
+                     preferredURL: portraitStyle == .disabled ? nil : item.song?.artworkURL(at: ArtworkSize.player)) { [weak self] _ in
+            self?.publishNowPlaying()
+        }
         let art = storedArtworkOverride ?? (artwork.loadedURL == item.artworkURL ? artwork.artwork : nil)
-        let info = NowPlayingInfoBuilder.info(.init(
+        // The system re-reads the preview only behind a changed artworkID, and the id already counted
+        // the cover it was resolved with, so the first offer must not go out while the still cover is
+        // still loading. The load's own re-publish lands it. A cover the app drew itself (the Messages
+        // lock screen) replaces the clips.
+        let clips = storedArtworkOverride != nil ? [] : ((art != nil || item.artworkURL == nil || artwork.failedURL == item.artworkURL)
+            ? storedAnimatedArtworks.filter { $0.itemID == nil || $0.itemID == item.id } : [])
+        var info = NowPlayingInfoBuilder.info(.init(
             item: item,
             position: max(position - heardLag(), 0),
             duration: duration,
@@ -35,14 +44,7 @@ extension AudioPlayerEngine {
             rate: rate,
             subtitleOverride: nowPlayingSubtitle,
             artwork: art,
-            // The system re-reads the preview only behind a changed artworkID, and the id
-            // already counted the cover it was resolved with — so the first offer to the system
-            // must not go out while the still cover is still loading: that would lock a nil
-            // preview behind an id that never changes. The load's own re-publish below lands it
-            // the moment the still is there. A track with no cover, or whose cover failed to load,
-            // has no still left to wait for.
-            animatedArtworks: storedArtworkOverride != nil ? [] : (art != nil || item.artworkURL == nil || artwork.failedURL == item.artworkURL)
-                ? storedAnimatedArtworks.filter { $0.itemID == nil || $0.itemID == item.id } : []
+            animatedArtworks: clips
         ))
         #if os(iOS)
         if #available(iOS 26.0, *) {
