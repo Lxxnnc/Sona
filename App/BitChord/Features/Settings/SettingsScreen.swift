@@ -591,7 +591,7 @@ struct SettingsScreen: View {
                         subtitle: AppAccent.shared.hex == nil ? "Default" : "Custom") {
                 router.present(.accentColor)
             }
-        case .appFont:
+        case .sonaFont:
             SettingsRow(symbol: "textformat", title: "Font",
                         subtitle: SonaFont.savedChoice == .imported ? (SonaFont.savedFamily ?? "My font") : SonaFont.savedChoice.title) {
                 router.present(.appFont)

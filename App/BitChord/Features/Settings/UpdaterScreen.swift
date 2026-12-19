@@ -89,22 +89,8 @@ struct UpdaterScreen: View {
 
     var body: some View {
         List {
-            // Current version header
-            Section {
-                HStack(spacing: 14) {
-                    Image(systemName: "arrow.down.app.fill")
-                        .font(SonaFont.sized(32))
-                        .foregroundStyle(.tint)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("BitChord")
-                            .font(SonaFont.text(.headline))
-                        Text("Installed: v\(currentVersion)")
-                            .font(SonaFont.text(.subheadline))
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                }
-                .padding(.vertical, 4)
+            if !showingRelease {
+                installedVersion
             }
 
             // State-driven body
@@ -135,10 +121,10 @@ struct UpdaterScreen: View {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("You're up to date", systemImage: "checkmark.seal.fill")
-                            .font(SonaFont.text(.headline))
+                            .font(.headline)
                             .foregroundStyle(.green)
                         Text("v\(version) is the latest release.")
-                            .font(SonaFont.text(.subheadline))
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
@@ -154,33 +140,17 @@ struct UpdaterScreen: View {
             case .updateAvailable(let release, let asset):
                 releaseHeaderSection(release: release, asset: asset)
                 if let asset {
-                    Section {
-                        Button {
-                            Task { await startDownload(release: release, asset: asset) }
-                        } label: {
-                            Label("Download IPA", systemImage: "arrow.down.circle.fill")
-                                .font(SonaFont.text(.headline))
-                        }
-                        ForEach(DirectInstaller.allCases) { installer in
-                            if let directURL = installer.installURL(for: asset.browserDownloadURL) {
-                                Button {
-                                    UIApplication.shared.open(directURL)
-                                } label: {
+                    let installers = DirectInstaller.allCases.compactMap { installer in
+                        installer.installURL(for: asset.browserDownloadURL).map { (installer, $0) }
+                    }
+                    if !installers.isEmpty {
+                        Section {
+                            ForEach(installers, id: \.0.id) { installer, url in
+                                Button { UIApplication.shared.open(url) } label: {
                                     Label(installer.label, systemImage: installer.symbol)
                                 }
                             }
                         }
-                    } footer: {
-                        Text("Downloads and verifies the IPA, then opens it in eSign or Files. Direct install buttons appear when TrollStore, AltStore, or SideStore is detected.")
-                    }
-                } else if let url = URL(string: release.htmlURL.isEmpty ? releasesPageURL : release.htmlURL) {
-                    Section {
-                        Link(destination: url) {
-                            Label("Open Release on GitHub", systemImage: "arrow.up.right")
-                                .font(SonaFont.text(.headline))
-                        }
-                    } footer: {
-                        Text("No IPA asset is attached to this release yet.")
                     }
                 }
                 ReleaseNotesSection(notes: UpdateReleaseNotes(release.body), url: releaseURL(for: release))
@@ -227,10 +197,10 @@ struct UpdaterScreen: View {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("Download Complete", systemImage: "checkmark.circle.fill")
-                            .font(SonaFont.text(.headline))
+                            .font(.headline)
                             .foregroundStyle(.green)
                         Text("Verified \(asset.name) (\(formatBytes(asset.size))). Tap below to install with eSign or open in Files.")
-                            .font(SonaFont.text(.subheadline))
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
@@ -240,7 +210,7 @@ struct UpdaterScreen: View {
                         openInInstaller(url: url)
                     } label: {
                         Label("Open in eSign / Files", systemImage: "arrow.up.forward.app.fill")
-                            .font(SonaFont.text(.headline))
+                            .font(.headline)
                     }
                     ShareLink(item: url) {
                         Label("Share / Save IPA", systemImage: "square.and.arrow.up")
@@ -265,10 +235,10 @@ struct UpdaterScreen: View {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("Something went wrong", systemImage: "exclamationmark.triangle.fill")
-                            .font(SonaFont.text(.headline))
+                            .font(.headline)
                             .foregroundStyle(.orange)
                         Text(message)
-                            .font(SonaFont.text(.caption))
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
@@ -303,35 +273,81 @@ struct UpdaterScreen: View {
 
     // MARK: - Subviews
 
-    @ViewBuilder
-    private func releaseHeaderSection(release: GitHubRelease, asset: GitHubAsset?) -> some View {
-        Section(header: Text("New Version Available")) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(release.name.isEmpty ? release.tagName : release.name)
-                    .font(SonaFont.text(.headline))
-                HStack(spacing: 8) {
-                    Text("Installed: v\(currentVersion)")
-                    if let asset, asset.size > 0 {
-                        Text("·")
-                        Text(formatBytes(asset.size))
-                    }
+    private var showingRelease: Bool {
+        if case .updateAvailable = state { return true }
+        return false
+    }
+
+    private var installedVersion: some View {
+        Section {
+            HStack(spacing: 14) {
+                appIcon
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("BitChord").font(.headline)
+                    Text("Installed: v\(currentVersion)").font(.subheadline).foregroundStyle(.secondary)
                 }
-                .font(SonaFont.text(.caption))
-                .foregroundStyle(.secondary)
             }
             .padding(.vertical, 4)
         }
     }
 
-    @ViewBuilder
-    private func releaseNotesSection(body: String) -> some View {
-        let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty {
-            Section(header: Text("What's New")) {
-                Text(Self.formattedNotes(trimmed))
-                    .font(SonaFont.text(.subheadline))
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 4)
+    private var appIcon: some View {
+        Image(AppIconChoice(alternateName: UIApplication.shared.alternateIconName).preview)
+            .resizable()
+            .scaledToFit()
+            .frame(width: 56, height: 56)
+            .accessibilityHidden(true)
+    }
+
+    private func releaseURL(for release: GitHubRelease) -> URL? {
+        if let url = URL(string: release.htmlURL), url.scheme == "https" { return url }
+        return URL(string: releasesPageURL)
+    }
+
+    private func releaseHeaderSection(release: GitHubRelease, asset: GitHubAsset?) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let version = release.tagName.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
+        return Section {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 14) {
+                    appIcon
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("BitChord v\(version)")
+                            .font(.title2.bold())
+                            .accessibilityAddTraits(.isHeader)
+                        Text("Installed: v\(currentVersion)")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if let asset {
+                    Button {
+                        Task { await startDownload(release: release, asset: asset) }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "arrow.down.circle.fill").accessibilityHidden(true)
+                            Text(L10n.downloadNow)
+                            if asset.size > 0 {
+                                Text("· \(formatBytes(asset.size))")
+                                    .font(.subheadline)
+                                    .monospacedDigit()
+                            }
+                        }
+                        .font(.headline)
+                        .foregroundStyle(Color(uiColor: .systemBackground))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 14)
+                        .frame(maxWidth: .infinity)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .background(Color(uiColor: .label), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("updater.download")
+                } else {
+                    Text("No IPA asset is attached to this release yet.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)

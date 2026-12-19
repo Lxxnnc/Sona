@@ -143,7 +143,6 @@ struct NowPlayingScreen: View {
                 allowed: canvasAllowed,
                 spotifyFirst: settings.prioritizeSpotifyCanvas,
                 spotifyDisabled: settings.disableSpotifyCanvas,
-                saved: app.currentCanvas.saved.artwork(for: player.currentSong),
                 lookup: app.canvas
             )
         }
@@ -475,6 +474,8 @@ private struct PortraitPlayer: View {
 
     // MARK: Geometry
 
+    @AppStorage("shaderPlayerID") private var shaderPlayerID = ""
+
     private var fillsWindow: Bool { NowPlayingLayout.fillsWindow(width: size.width) }
 
     // Keep the full-bleed cutoff independent of the room available for tablet artwork.
@@ -533,6 +534,18 @@ private struct PortraitPlayer: View {
                 case .simple:
                     EmptyView()
                 }
+            }
+            if fillsWindow, main, !shaderPlayerID.isEmpty {
+                PlayerShaderBackdrop(
+                    shaderID: shaderPlayerID,
+                    artwork: model.artwork.image,
+                    trackID: song.videoId,
+                    isPlaying: player.isPlaying,
+                    position: player.engine.position,
+                    duration: player.duration,
+                    accent: AppAccent.shared.color
+                )
+                .allowsHitTesting(false)
             }
             // Wide portrait windows keep the same blur behind the centered sleeve, lyrics and queue.
             PlayerArtworkBlurBackdrop(url: url, palettes: app.palettes)
@@ -634,6 +647,7 @@ private struct PortraitPlayer: View {
                         .docked(open: rect, shape: ArtworkShape(corner: main ? 8 : 6, castsShadow: image != nil), pose: pose)
                         .animation(reduceAnimation ? nil : .spring(response: 0.55, dampingFraction: 0.62), value: player.playWhenReady)
                         .transition(.opacity)
+                        .opacity(main && ShaderCoverPolicy.hidesCard(shaderID: shaderPlayerID) ? 0 : 1)
                         .allowsHitTesting(false)
                     }
                     ArtworkFootOverlay(

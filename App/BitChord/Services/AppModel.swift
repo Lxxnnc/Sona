@@ -1,4 +1,3 @@
-import Sing
 import AudioCache
 import AudioDSP
 import Automix
@@ -20,6 +19,7 @@ import PlaybackPolicy
 import PlaybackQueue
 import Replay
 import SwiftUI
+import Sing
 import Sources
 import StreamResolution
 import Theming
@@ -125,7 +125,6 @@ final class AppModel {
     /// whether or not Now Playing is open. Follows the player from ``start()`` like
     /// ``currentLyrics`` does.
     @ObservationIgnored private(set) lazy var currentCanvas = CurrentTrackCanvas(app: self)
-    @ObservationIgnored private(set) lazy var lockMessages = LockMessages()
 
     /// Lyrics for a download's tags.
     @ObservationIgnored private lazy var downloadLyrics: DownloadLyricsProvider = { [lyrics, settings] song in
@@ -165,6 +164,7 @@ final class AppModel {
     /// Downloads: a background URLSession plus the library in Application Support. Created on
     /// first use, and at the latest shortly after launch (``start()``), before iOS can ask about
     /// finished background transfers.
+    @ObservationIgnored private(set) lazy var lockMessages = LockMessages()
     @ObservationIgnored private var downloadsInitialized = false
     @ObservationIgnored private(set) lazy var downloads: DownloadManager = {
         downloadsInitialized = true
@@ -177,6 +177,11 @@ final class AppModel {
             lyricsProvider: downloadLyrics,
             refusalHandler: { url, status in await resolver.onPlaybackRefused(url: url, statusCode: status) }
         )
+        manager.onSaved = { [weak self] song in
+            guard DownloadedCanvas.isEnabled, let self else { return }
+            let spotifyFirst = self.settings.prioritizeSpotifyCanvas
+            Task { await DownloadedCanvas.save(for: song, using: self.canvas, spotifyFirst: spotifyFirst) }
+        }
         manager.cachedAudio = { [offlineBackup] song in
             try await offlineBackup.downloadSource(for: song)
         }
@@ -188,11 +193,6 @@ final class AppModel {
         }
         // An add-on's DASH stream arrives as a converted playlist on this device (`bitchord-hls://`).
         manager.localPlaylist = { SourceManifestFiles.standard.playlistText(for: $0) }
-        manager.onSaved = { [weak self] song in
-            guard DownloadedCanvas.isEnabled, let self else { return }
-            let spotifyFirst = self.settings.prioritizeSpotifyCanvas
-            Task { await DownloadedCanvas.save(for: song, using: self.canvas, spotifyFirst: spotifyFirst) }
-        }
         manager.isForeground = { [weak self] in self?.isInForeground ?? false }
         manager.beginBackgroundTask = { name, expirationHandler in
             let tokenBox = LockedValue<UIBackgroundTaskIdentifier>(.invalid)
@@ -425,10 +425,6 @@ final class AppModel {
         // cache fetches them once and keeps them.
         sources.segmented = SegmentedSources(session: BitChordHTTP.session) { SourceManifestFiles.standard.playlistText(for: $0) }
         sources.isUnmetered = { [network] in network.status.isOnline && network.status.isMetered != true }
-        _ = EffectsRuntime.shared
-        let singControl = SingRuntime.shared.control
-        engine.heardLag = { singControl.isDelaying ? SingControl.delaySeconds : 0 }
-        SingRuntime.shared.onHeardChange = { [weak engine] in engine?.refreshNowPlaying() }
         player = PlayerController(engine: engine, queue: queue, settings: settings, sources: sources, likeState: likeState, processors: processors)
         sources.isPlaying = { [weak player = self.player] videoId in player?.currentSong?.videoId == videoId }
         // A couple of seconds of sound: the track playing has its start before anything ahead is looked up.
@@ -499,6 +495,11 @@ final class AppModel {
         }
         player.versionFinder = { [weak self] song in await self?.otherVersion(of: song) }
         engine.transitionPlanner = automix
+        _ = EffectsRuntime.shared
+        let singControl = SingRuntime.shared.control
+        engine.heardLag = { singControl.isDelaying ? SingControl.delaySeconds : 0 }
+        SingRuntime.shared.onHeardChange = { [weak engine] in engine?.refreshNowPlaying() }
+        lockMessages.follow(app: self)
         player.automix = automix
         player.qualityUpgrades = qualityUpgrades
         qualityUpgrades.follow(ceiling)
@@ -631,7 +632,21 @@ final class AppModel {
         // And the lock screen's animated cover is resolved on the same trigger, for the
         // `MPMediaItemAnimatedArtwork` the engine publishes.
         currentCanvas.follow(app: self)
-        lockMessages.follow(app: self)
+        // A change of style also refreshes the portrait queued for the next skip.
+        let warmCovers = { [player, artworkWarmer] in
+            let queue = player.queueState
+            let next = queue.nextIndex.flatMap { queue.songs.indices.contains($0) ? queue.songs[$0] : nil }
+            artworkWarmer.schedule(PlayerArtworkWarmer.neighbours(in: queue), next: next, engine: player.engine)
+        }
+        trackers.append(ChangeTracker.track({ [settings] in
+            guard settings.fullBleedArtwork, CurrentTrackCanvas.systemTallSkip() == nil else {
+                return AudioPlayerEngine.PortraitStyle.disabled
+            }
+            return settings.reduceAnimation ? .still : .ambient
+        }) { [player] style in
+            player.engine.portraitStyle = style
+            warmCovers()
+        })
         // The covers a skip lands on are warmed while this track plays.
         trackers.append(ChangeTracker.track({ [player] in
             let queue = player.queueState
