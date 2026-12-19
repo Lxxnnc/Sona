@@ -326,6 +326,11 @@ private struct PortraitPlayer: View {
     @Namespace private var namespace
 
     @State private var sleeveFrame: CGRect = .zero
+    @AppStorage(LyricsCoverBackdrop.key) private var lyricsCover = false
+    /// True while the player switches between its main page and a panel: the animated cover stands
+    /// still and the lyrics wait, so only the header moves.
+    @State private var paneSwitching = false
+    @State private var lyricsReady = true
     @State private var deckBase: CGFloat = 300
     /// The deck is still sliding away: Android's `mounted` in `SlidingPlayerDeck`.
     @State private var deckMounted = false
@@ -353,7 +358,7 @@ private struct PortraitPlayer: View {
                     image: artworkImage,
                     canvas: main ? model.canvas.canvas : nil,
                     isPlaying: player.isPlaying,
-                    pausedForTransition: moving || model.sheet != nil,
+                    pausedForTransition: moving || model.sheet != nil || paneSwitching,
                     onCanvasRendered: { model.canvas.rendered = $0 },
                     onCanvasFrame: canvasFrameHandler(main: main)
                 )
@@ -447,6 +452,18 @@ private struct PortraitPlayer: View {
             }
             try? await Task.sleep(for: .seconds(NowPlayingMotion.collapseDuration))
             if !Task.isCancelled { deckMounted = false }
+        }
+        .onChange(of: model.panes.pane) { _, pane in
+            // The header travels first; the lyrics are built and faded in once it has landed.
+            paneSwitching = true
+            lyricsReady = pane != .lyrics
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(NowPlayingMotion.collapseDuration + 0.05))
+                withAnimation(.easeOut(duration: 0.22)) {
+                    paneSwitching = false
+                    lyricsReady = true
+                }
+            }
         }
         .task(id: model.lyricsControlsIdleKey) {
             await model.hideLyricsControlsWhenIdle()
@@ -552,11 +569,11 @@ private struct PortraitPlayer: View {
                 .opacity(main && fillsWindow && settings.playerTheme != .simple ? 0 : 1)
                 .animation(.easeInOut(duration: 0.36), value: main)
 
-            if !main, model.panes.lyricsOpen, let canvas = model.canvas.canvas, !settings.reduceDynamicBlur {
+            if !main, lyricsCover, model.panes.lyricsOpen, let canvas = model.canvas.canvas, !settings.reduceDynamicBlur {
                 PlayerCanvasBlurBackdrop(
                     canvas: canvas.lyricsBackdropCanvas,
                     isPlaying: player.isPlaying,
-                    pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil,
+                    pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil || paneSwitching,
                     blurRadius: CGFloat(settings.lyricsCanvasBlurRadius)
                 )
                 .transition(.opacity.animation(.easeInOut(duration: 0.36)))
@@ -635,12 +652,12 @@ private struct PortraitPlayer: View {
                     if !(main && hero) {
                         let sleeveCanvas = main
                             ? model.canvas.canvas
-                            : (model.panes.lyricsOpen ? model.canvas.canvas?.squareCoverArtwork : nil)
+                            : (model.panes.lyricsOpen && lyricsCover ? model.canvas.canvas?.squareCoverArtwork : nil)
                         PlayerSleeve(
                             image: image,
                             canvas: sleeveCanvas,
                             isPlaying: player.isPlaying,
-                            pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil,
+                            pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil || paneSwitching,
                             onCanvasRendered: { model.canvas.rendered = $0 },
                             onCanvasFrame: canvasFrameHandler(main: main)
                         )
@@ -703,10 +720,13 @@ private struct PortraitPlayer: View {
             .gesture(dismissDrag)
             Group {
                 if model.panes.lyricsOpen {
+                  if lyricsReady {
                     // Only the portrait player puts its deck away; the landscape one leaves the
                     // panel the defaults, controls always up, as Android's side panel does.
                     LyricsPanel()
                         .environment(\.lyricsPanelChrome, model.lyricsPanelChrome)
+                        .transition(.opacity.animation(.easeOut(duration: 0.22)))
+                  }
                 } else {
                     QueuePanel()
                         .padding(.top, 8)

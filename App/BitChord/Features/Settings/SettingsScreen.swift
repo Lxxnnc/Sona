@@ -577,6 +577,8 @@ struct SettingsScreen: View {
             }
         case .downloadCovers:
             DownloadCoversToggle()
+        case .lyricsCover:
+            LyricsCoverBackdropToggle()
         case .lockMessages:
             LockMessagesToggle()
         case .artistBackup:

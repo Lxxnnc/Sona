@@ -56,7 +56,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
          fullScreenCoverArt, fullScreenDetailCover, showTotalDuration, playerTheme,
          animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur, disableArtistVideo,
          artistSignatures, signatureAPIURL, syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage,
-         sing, effects, accentColor, sonaFont, shaders, downloadCovers, lockMessages, artistBackup, lyricsLook
+         sing, effects, accentColor, sonaFont, shaders, downloadCovers, lyricsCover, lockMessages, artistBackup, lyricsLook
     // Content Preferences
     case customizeHome, homeSpeedDial, hideHomeChips, hideRecents, hideHomeVideos, hideTopPicks, hideHomeMoods, squareVideoThumbnails
     // Storage
@@ -230,6 +230,7 @@ enum SettingsCatalog {
             row(.accentColor, "Accent colour", "accent color", "tint", "colour", "color", "theme color"),
             row(.downloadCovers, "Download animated covers with songs", "offline", "canvas", "animated artwork", "download"),
             row(.sonaFont, "Font (import your own)", "typeface", "text", "custom font", "import font"),
+            row(.lyricsCover, "Animated cover behind lyrics", "lyrics", "canvas", "animated artwork", "performance", "smooth"),
             row(.lockMessages, "Messages lock screen", "lock screen", "lyrics", "chat", "imessage", "bubbles"),
             row(.artistBackup, "Artist videos and logos backup", "backup", "restore", "export", "import", "artist"),
             row(.appFont, L10n.appFont, L10n.fontDefault, L10n.fontLegacy, "font", "typography", "weight", "text"),

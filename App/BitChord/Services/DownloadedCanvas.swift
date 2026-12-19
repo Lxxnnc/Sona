@@ -72,3 +72,18 @@ struct DownloadCoversToggle: View {
                           isOn: $on)
     }
 }
+
+/// Whether the animated cover keeps playing behind the lyrics. Off by default: the lyrics page opens
+/// lighter without it, and a fast phone can turn it on.
+enum LyricsCoverBackdrop {
+    static let key = "lyricsAnimatedCover"
+}
+
+struct LyricsCoverBackdropToggle: View {
+    @AppStorage(LyricsCoverBackdrop.key) private var on = false
+    var body: some View {
+        SettingsToggleRow(symbol: "play.rectangle", title: "Animated cover behind lyrics",
+                          subtitle: "Keeps the animated cover playing under the lyrics and in the small header cover. Off opens the lyrics page lighter and smoother; faster phones can turn it on.",
+                          isOn: $on)
+    }
+}
