@@ -105,20 +105,6 @@ struct LocalMessageState: View {
     }
 }
 
-/// The now-playing glyph: GraphicEq while playing, PlayArrow while paused.
-private struct NowPlayingGlyph: View {
-    let isPlaying: Bool
-    var size: CGFloat = 20
-
-    var body: some View {
-        Image(systemName: isPlaying ? "waveform" : "play.fill")
-            .font(.system(size: size * 0.8, weight: .semibold))
-            .symbolEffect(.variableColor.iterative, isActive: isPlaying)
-            .foregroundStyle(Color.accentColor)
-            .accessibilityLabel(L10n.nowPlaying)
-    }
-}
-
 /// A press that also reports a hold, without the hold stealing the tap or the list's scroll.
 private struct TapAndHold: ViewModifier {
     let onTap: () -> Void
@@ -145,14 +131,26 @@ private struct TapAndHold: ViewModifier {
 
 // MARK: - Song row
 
+private struct SongSelectionMark: View {
+    let selected: Bool
+
+    var body: some View {
+        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+            .font(.system(size: 23, weight: .medium))
+            .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+            .frame(width: 26, height: 26)
+            .accessibilityHidden(true)
+    }
+}
+
 /// One track in a folder list (Common.kt's SongRow as LocalMusicScreen used it).
 struct LocalSongRow: View {
     let song: Song
+    var selecting = false
     var trackNumber: Int?
     var fileURL: URL? = nil
     var selected = false
     var isCurrent = false
-    var isPlaying = false
     var isDownloaded = false
     let onTap: () -> Void
     let onHold: () -> Void
@@ -160,29 +158,36 @@ struct LocalSongRow: View {
     let onSwipe: () -> Void
 
     @Environment(AppSettings.self) private var settings
+    @Environment(PlayerController.self) private var player
     @State private var measuredSpecs: DownloadedAudioSpecs?
 
     var body: some View {
         HStack(spacing: 14) {
+            if selecting { SongSelectionMark(selected: selected) }
             leading
             VStack(alignment: .leading, spacing: 3) {
                 ExplicitSongTitle(song: song, font: .callout.weight(.semibold), color: isCurrent ? .accentColor : .primary)
                 subtitleRow
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            trailing
+            if !selecting { trailing }
         }
         .padding(.horizontal, AppTheme.gutter)
         .padding(.vertical, 6)
-        .background((isCurrent || selected) ? Color.accentColor.opacity(0.12) : .clear)
+        .background((selecting ? selected : isCurrent) ? Color.accentColor.opacity(0.12) : .clear)
         .animation(.easeOut(duration: 0.2), value: selected)
         .modifier(TapAndHold(onTap: onTap, onHold: onHold))
-        .modifier(SwipeToQueue(enabled: true, playNext: settings.swipeToPlayNext, action: onSwipe))
+        .modifier(SwipeToQueue(enabled: !selecting, playNext: settings.swipeToPlayNext, action: onSwipe))
         .accessibilityElement(children: .combine)
-        .accessibilityValue(effectiveSpecs.shortBadge ?? "")
+        .accessibilityValue([isCurrent ? L10n.nowPlaying : nil, effectiveSpecs.shortBadge].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction(named: Text(L10n.more), onMore)
-        .accessibilityAction(named: Text(settings.swipeToPlayNext ? L10n.playNext : L10n.addToQueue), onSwipe)
+        .accessibilityAction(.default, onTap)
+        .accessibilityActions {
+            if !selecting {
+                Button(L10n.more, action: onMore)
+                Button(settings.swipeToPlayNext ? L10n.playNext : L10n.addToQueue, action: onSwipe)
+            }
+        }
         .accessibilityIdentifier("songRow")
         .task(id: inspectionKey) {
             await inspectQualityIfNeeded()
@@ -235,8 +240,8 @@ struct LocalSongRow: View {
             // The same 52 pt the artwork would take, so a numbered list and an illustrated one share
             // a leading edge and a divider inset.
             ZStack {
-                if isCurrent {
-                    NowPlayingGlyph(isPlaying: isPlaying, size: 22)
+                if isCurrent && player.isPlaying {
+                    PlayingBars()
                 } else {
                     Text("\(trackNumber)")
                         .font(.body.monospacedDigit())
@@ -245,15 +250,9 @@ struct LocalSongRow: View {
             }
             .frame(width: 52, height: 52)
         } else {
-            ZStack {
-                LocalArtwork(song: song)
-                if isCurrent {
-                    RoundedRectangle(cornerRadius: AppTheme.artCorner, style: .continuous)
-                        .fill(Color.black.opacity(0.45))
-                    NowPlayingGlyph(isPlaying: isPlaying, size: 18)
-                }
-            }
-            .frame(width: 52, height: 52)
+            LocalArtwork(song: song)
+                .frame(width: 52, height: 52)
+                .playingOverlay(isCurrent)
         }
     }
 
@@ -304,9 +303,9 @@ struct LocalSongRow: View {
 /// A track as a grid card (SongGridCard).
 struct LocalSongCard: View {
     let song: Song
+    var selecting = false
     var selected = false
     var isCurrent = false
-    var isPlaying = false
     let onTap: () -> Void
     let onHold: () -> Void
 
@@ -314,11 +313,13 @@ struct LocalSongCard: View {
         VStack(alignment: .leading, spacing: 0) {
             LocalArtwork(song: song, pixels: ArtworkSize.card, cornerRadius: 12)
                 .aspectRatio(1, contentMode: .fit)
-                .overlay {
-                    if isCurrent {
-                        NowPlayingGlyph(isPlaying: isPlaying, size: 28)
-                            .padding(10)
-                            .background(.ultraThinMaterial, in: Circle())
+                .playingOverlay(isCurrent)
+                .overlay(alignment: .topTrailing) {
+                    if selecting {
+                        SongSelectionMark(selected: selected)
+                            .padding(3)
+                            .background(.regularMaterial, in: Circle())
+                            .padding(6)
                     }
                 }
             ExplicitSongTitle(song: song, font: .callout.weight(.semibold))
@@ -333,7 +334,9 @@ struct LocalSongCard: View {
         .modifier(TapAndHold(onTap: onTap, onHold: onHold))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(.default, onTap)
         .accessibilityIdentifier("songCard")
+        .accessibilityValue(isCurrent ? L10n.nowPlaying : "")
     }
 }
 
@@ -389,6 +392,7 @@ struct LocalArtistRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("artistRow")
+        .accessibilityAction(named: Text(L10n.more), onHold)
     }
 }
 
@@ -417,6 +421,7 @@ struct LocalArtistCard: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("artistCard")
+        .accessibilityAction(named: Text(L10n.more), onHold)
     }
 }
 
@@ -427,6 +432,7 @@ struct LocalArtistCard: View {
 /// for it — the kind of thing it is says more, and is true.
 func albumCredit(_ album: LocalAlbumGroup) -> String {
     let count = L10n.songCountPlural(album.songs.count)
+    if let parent = album.folderParent { return parent.isEmpty ? count : parent + " · " + count }
     if album.playlist { return L10n.playlist + " · " + count }
     if !album.artist.isEmpty, album.artist != album.title { return album.artist + " · " + count }
     return count
@@ -444,15 +450,19 @@ struct CollectionArtwork: View {
         ZStack {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .fill(Color.secondary.opacity(0.18))
-            Image(systemName: album.playlist ? "music.note.list" : "square.stack.fill")
-                .font(.system(size: glyphSize))
-                .foregroundStyle(.secondary)
-            if let cover = album.thumbnailUrl {
-                ArtworkImage(cover, pixels: pixels, cornerRadius: cornerRadius)
-            } else if let first = album.songs.first, first.thumbnailUrl != nil || isRemote(first) {
-                // Albums grouped off tags have no cover of their own; the first track's picture
-                // stands in until the real one exists.
-                LocalArtwork(song: first, pixels: pixels, cornerRadius: cornerRadius)
+            if album.playlist && album.key == LocalPlaylistStore.DevicePlaylist.likedID {
+                Image(systemName: AppSymbol.heartFilled)
+                    .font(.system(size: glyphSize))
+                    .foregroundStyle(.secondary)
+            } else {
+                Image(systemName: album.folderParent != nil ? "folder.fill" : (album.playlist ? "music.note.list" : "square.stack.fill"))
+                    .font(.system(size: glyphSize))
+                    .foregroundStyle(.secondary)
+                if let cover = album.thumbnailUrl {
+                    ArtworkImage(cover, pixels: pixels, cornerRadius: cornerRadius)
+                } else if let first = album.songs.first, first.thumbnailUrl != nil || isRemote(first) {
+                    LocalArtwork(song: first, pixels: pixels, cornerRadius: cornerRadius)
+                }
             }
         }
         .accessibilityHidden(true)
@@ -466,8 +476,9 @@ struct CollectionArtwork: View {
 struct LocalAlbumRow: View {
     let album: LocalAlbumGroup
     var selected = false
+    var offersMenu = false
     let onTap: () -> Void
-    let onHold: () -> Void
+    let onHold: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 14) {
@@ -495,15 +506,19 @@ struct LocalAlbumRow: View {
         .modifier(TapAndHold(onTap: onTap, onHold: onHold))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier("albumRow")
+        .accessibilityIdentifier(album.folderParent == nil ? "albumRow" : "localMusic.folderRow")
+        .accessibilityActions {
+            if offersMenu, let onHold { Button(L10n.more, action: onHold) }
+        }
     }
 }
 
 struct LocalAlbumCard: View {
     let album: LocalAlbumGroup
     var selected = false
+    var offersMenu = false
     let onTap: () -> Void
-    let onHold: () -> Void
+    let onHold: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -523,6 +538,9 @@ struct LocalAlbumCard: View {
         .modifier(TapAndHold(onTap: onTap, onHold: onHold))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier("albumCard")
+        .accessibilityIdentifier(album.folderParent == nil ? "albumCard" : "localMusic.folderCard")
+        .accessibilityActions {
+            if offersMenu, let onHold { Button(L10n.more, action: onHold) }
+        }
     }
 }

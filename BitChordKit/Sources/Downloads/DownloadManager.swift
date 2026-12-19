@@ -44,6 +44,9 @@ struct DownloadJob: Codable, Hashable, Sendable {
     var song: Song
     var from: String?
     var progress: DownloadProgressRecord?
+    /// Optional so queues saved before cache promotion still decode.
+    var preferCache: Bool?
+    var canCopyLocally: Bool { preferCache == true && progress == nil }
 
     /// Stable across launches; every transfer for this job is named from it.
     var key: String { "\(song.videoId)#\(id.uuidString)" }
@@ -61,7 +64,7 @@ private struct RunningJob {
 ///
 /// ### What happens to a tap
 ///
-/// ``enqueue(_:from:)`` (or ``download(_:as:)`` for a whole album or playlist) puts the track in the
+/// ``enqueue(_:from:)`` (or ``download(_:as:preferCache:)`` for a whole album or playlist) puts the track in the
 /// queue and returns. Up to ``Configuration/workers`` tracks run at once (four, as on Android:
 /// working out where a lossless track's bytes come from is tens of seconds of *latency*, so the
 /// answer is overlap). Each job:
@@ -128,6 +131,11 @@ public final class DownloadManager {
     public private(set) var networkStatus: NetworkStatus
     /// Supplies lyrics to embed; the Lyrics module is wired in by the app. Nil embeds none.
     @ObservationIgnored public var lyricsProvider: DownloadLyricsProvider?
+    /// The app selects a playable rendition. A short read means it was evicted during the copy.
+    public typealias CachedAudio = (fileExtension: String, size: Int64, write: @Sendable (URL) async throws -> Bool)
+    @ObservationIgnored public var cachedAudio: (@MainActor (Song) async throws -> CachedAudio?)?
+    @ObservationIgnored public var cachedTags: (@MainActor (Song) async -> (DownloadLyrics?, DownloadArtwork?))?
+
     /// Told about a googlevideo refusal before the track is resolved again; see
     /// ``DownloadStreamRefusalHandler``.
     /// Called when a song has finished saving (a download or an adopted file).
@@ -142,7 +150,8 @@ public final class DownloadManager {
 
     /// Whether the queue is holding because Wi-Fi only is on and the connection is metered.
     public var isWaitingForWiFi: Bool {
-        !downloadsAllowed && active.values.contains { $0.isInFlight }
+        guard !downloadsAllowed, active.values.contains(where: { $0.isInFlight }) else { return false }
+        return pending.contains { !$0.canCopyLocally } || running.values.contains { !$0.job.canCopyLocally }
     }
 
     /// Whether the Wi-Fi-only setting lets downloads use the current connection.
@@ -242,17 +251,17 @@ public final class DownloadManager {
 
     /// Queue `song`. A track already queued or running is left alone rather than doubled — a second
     /// tap before the row updates is a no-op. (A saved track isn't checked here; see
-    /// ``download(_:as:)``.)
+    /// ``download(_:as:preferCache:)``.)
     ///
     /// - Parameter from: what release this track was asked for as part of, when it was one of many.
     ///   Carried no further than ``session``, which is the only thing that has to say *why* forty
     ///   tracks are in the queue.
-    public func enqueue(_ song: Song, from: String? = nil) {
+    public func enqueue(_ song: Song, from: String? = nil, preferCache: Bool = false) {
         let id = song.videoId
         guard !isQueuedOrRunning(id) else { return }
-        pending.append(DownloadJob(id: UUID(), song: song, from: from, progress: nil))
+        pending.append(DownloadJob(id: UUID(), song: song, from: from, progress: nil, preferCache: preferCache))
         active[id] = .queued
-        session.queued(song, from: from)
+        session.queued(song, from: from, preferCache: preferCache)
         persistQueue()
         startWorkers()
     }
@@ -266,7 +275,7 @@ public final class DownloadManager {
     /// asked for, including ones already saved, since the point of the record is to group them — and
     /// its cover is cached for offline display.
     @discardableResult
-    public func download(_ requested: [Song], as target: DownloadTarget? = nil) -> DownloadRequestOutcome {
+    public func download(_ requested: [Song], as target: DownloadTarget? = nil, preferCache: Bool = false) -> DownloadRequestOutcome {
         var outcome = DownloadRequestOutcome()
         var toQueue: [Song] = []
         var seen = Set<String>()
@@ -282,9 +291,14 @@ public final class DownloadManager {
             if song.thumbnailUrl?.isBlank ?? true, let cover = target?.thumbnailUrl, !cover.isBlank {
                 song.thumbnailUrl = cover
             }
+            if preferCache {
+                // The cache row's display details do not describe the file being saved.
+                song.downloadFormat = nil
+                song.localDateAddedSeconds = nil
+            }
             toQueue.append(song)
         }
-        for song in toQueue { enqueue(song, from: target?.title) }
+        for song in toQueue { enqueue(song, from: target?.title, preferCache: preferCache) }
         outcome.queued = toQueue.count
 
         if let target {
@@ -299,7 +313,7 @@ public final class DownloadManager {
                 }
             }
         }
-        outcome.waitingForWiFi = outcome.queued > 0 && !downloadsAllowed
+        outcome.waitingForWiFi = outcome.queued > 0 && !preferCache && !downloadsAllowed
         return outcome
     }
 
@@ -328,7 +342,7 @@ public final class DownloadManager {
     /// Ask again for a failed track, as it was asked the first time.
     public func retry(_ videoId: String) {
         guard let item = session.item(videoId) else { return }
-        enqueue(item.song, from: item.from)
+        enqueue(item.song, from: item.from, preferCache: item.preferCache)
     }
 
     /// Re-queues every failed item in the current session in its original order.
@@ -337,7 +351,7 @@ public final class DownloadManager {
             .filter { if case .failed = $0.progress { return true }; return false }
             .sorted { $0.sequence < $1.sequence }
         for item in failedItems {
-            enqueue(item.song, from: item.from)
+            enqueue(item.song, from: item.from, preferCache: item.preferCache)
         }
     }
 
@@ -364,7 +378,7 @@ public final class DownloadManager {
     /// resolution, and file tagging can complete cleanly instead of being immediately suspended.
     public func appDidEnterBackground() {
         guard !terminated else { return }
-        guard (!pending.isEmpty || !running.isEmpty) && downloadsAllowed else { return }
+        guard nextRunnableIndex != nil || !running.isEmpty else { return }
         retainBackgroundTask(forWake: false)
     }
 
@@ -404,10 +418,14 @@ public final class DownloadManager {
         running[videoId] != nil || pending.contains { $0.song.videoId == videoId }
     }
 
+    private var nextRunnableIndex: Int? {
+        pending.firstIndex { downloadsAllowed || $0.canCopyLocally }
+    }
+
     private func startWorkers() {
         guard !terminated else { return }
-        while running.count < configuration.workers, downloadsAllowed, !pending.isEmpty {
-            let job = pending.removeFirst()
+        while running.count < configuration.workers, let index = nextRunnableIndex {
+            let job = pending.remove(at: index)
             let task = Task { [weak self] in
                 guard let self else { return }
                 await self.run(job)
@@ -462,6 +480,21 @@ public final class DownloadManager {
 
     /// One track, start to finish, falling back to YouTube if a third-party source fails TLS/HTTP.
     private func perform(_ original: DownloadJob) async throws {
+        if original.canCopyLocally {
+            if try await saveFromCache(original) { return }
+            try Task.checkCancellation()
+            guard isCurrent(original) else { throw CancellationError() }
+            guard networkStatus.isOnline else { throw URLError(.notConnectedToInternet) }
+            // A miss must not occupy a worker waiting for Wi-Fi ahead of complete local copies.
+            if !downloadsAllowed {
+                var deferred = original
+                deferred.preferCache = false
+                pending.append(deferred)
+                active[original.song.videoId] = .queued
+                session.queued(original.song, from: original.from, preferCache: true)
+                return
+            }
+        }
         var resolvedOrigin: StreamOrigin? = original.progress?.transfer.stream.origin
         do {
             try await performAttempt(original, permittedSources: nil, resolvedOrigin: &resolvedOrigin)
@@ -630,6 +663,68 @@ public final class DownloadManager {
             if !terminated { pendingFile.abort() }
             throw error
         }
+    }
+
+    /// Only requests from Cached songs may use playback quality instead of resolving download quality.
+    private func saveFromCache(_ job: DownloadJob) async throws -> Bool {
+        guard let copy = try await cachedAudio?(job.song) else { return false }
+        try Task.checkCancellation()
+        let ext = copy.fileExtension
+        let name = fileName(for: job.song, extension: ext)
+        let part = try library.store.begin(name: name, token: job.token)
+        do {
+            guard try await copy.write(part.partURL), part.partSize == copy.size else {
+                part.abort()
+                return false
+            }
+            try Task.checkCancellation()
+            let tags = await cachedTags?(job.song)
+            let artwork = job.song.thumbnailUrl.flatMap { tagger.cachedArtwork($0) } ?? tags?.1
+            let route = DownloadRoute(kind: .direct, fileExtension: ext,
+                                      downloadFormat: ext == "flac" ? "FLAC" : nil, describe: "cache")
+            // No download-quality lookup was made. Allow a later High or Lossless request to upgrade.
+            try await finish(job, pendingFile: part, route: route, quality: .standard,
+                             lyrics: LyricsEmbedding.sanitized(tags?.0), artwork: artwork)
+            TrackLog.d("Downloads", "saved from song cache")
+            return true
+        } catch {
+            part.abort()
+            throw error
+        }
+    }
+
+    private func finish(_ job: DownloadJob, pendingFile: DownloadStore.Pending, route: DownloadRoute,
+                        quality: DownloadQuality, lyrics: DownloadLyrics?, artwork: DownloadArtwork?) async throws {
+        let song = job.song
+        let store = library.store
+        try Task.checkCancellation()
+        // YouTube's AAC (and every flattened package) is fragmented MP4, whose header declares
+        // a duration AVFoundation then adds the fragments to: patched before anything reads it.
+        if route.fileExtension == "m4a" {
+            do {
+                let patched = try FragmentedMP4Durations.patchFile(at: pendingFile.partURL)
+                if patched > 0 { DebugLog.d("Downloads", "zeroed \(patched) declared durations in \(pendingFile.name)") }
+            } catch {
+                DebugLog.w("Downloads", "could not check \(pendingFile.name)'s declared duration", error: error)
+            }
+        }
+        // Publish only after the metadata is part of the file, so concurrent album workers
+        // never expose an untagged track.
+        await tagger.embed(file: pendingFile.partURL, track: song, extension: route.fileExtension,
+                           lyrics: lyrics, artwork: artwork)
+        let artworkPath = tagger.persistArtwork(sourceUrl: song.thumbnailUrl, artwork: artwork)
+        try Task.checkCancellation()
+        guard isCurrent(job) else { throw CancellationError() }
+        let previousPath = library.saved[song.videoId]
+        let file = try pendingFile.commit()
+        library.remember(asked: song, fetched: song, file: file, downloadFormat: route.downloadFormat,
+                         artworkPath: artworkPath, requestedQuality: quality)
+        if let previousPath, let newPath = store.relativePath(of: file), previousPath != newPath {
+            library.removeReplacedFileIfUnused(previousPath)
+        }
+        session.done(song.videoId)
+        active.removeValue(forKey: song.videoId)
+        TrackLog.d("Downloads", "saved \(pendingFile.name)")
     }
 
     private func shouldKeepExisting(
@@ -865,7 +960,7 @@ public final class DownloadManager {
         for job in ordered where !isQueuedOrRunning(job.song.videoId) {
             pending.append(job)
             active[job.song.videoId] = .queued
-            session.queued(job.song, from: job.from)
+            session.queued(job.song, from: job.from, preferCache: job.preferCache == true)
         }
         DebugLog.i("Downloads", "resuming \(pending.count) downloads")
         startWorkers()
@@ -971,7 +1066,7 @@ public final class DownloadManager {
     private func completeBackgroundWakeIfSettled() {
         guard !backgroundWakeCompletions.isEmpty, backgroundTransportEventsSettled else { return }
         let hasActiveLocalWork = running.values.contains { !transportWaitingJobs.contains($0.job.id) }
-        let canStartMore = downloadsAllowed && !pending.isEmpty && running.count < configuration.workers
+        let canStartMore = nextRunnableIndex != nil && running.count < configuration.workers
         guard !hasActiveLocalWork && !canStartMore else { return }
         finishBackgroundWork()
     }

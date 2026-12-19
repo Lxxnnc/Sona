@@ -206,9 +206,7 @@ struct DetailArtworkHeaderBackground: View {
     let palette: ArtworkPalette
     let artHeight: CGFloat
     let reduceBlur: Bool
-    /// An album's looping clip: above the still art, below the gradient that settles it onto the
-    /// page. Always running — there is no transport here to follow, and the page is only up while
-    /// it is being read.
+    /// Loop over the still image while the header is visible, underneath the page gradient.
     var canvas: CanvasArtwork?
     /// A clip the person picked for this page (an artist's): muted and looping over the photo.
     var localVideo: URL?
@@ -235,7 +233,7 @@ struct DetailArtworkHeaderBackground: View {
                 }
                 .overlay {
                     if let canvas {
-                        PlayerCanvasView(canvas: canvas, isPlaying: true)
+                        PlayerCanvasView(canvas: canvas, isPlaying: canvasPlaying, onRenderedChange: onCanvasRendered)
                             .accessibilityIdentifier("detail.canvas")
                     }
                 }
@@ -329,14 +327,17 @@ struct CircleIconButton: View {
     }
 }
 
-/// The Play control (DetailScreen.kt's PlayPill / ActionPill): fixed white capsule with black
-/// ink on dark and light artwork backgrounds alike. Releases expand it to fill between Shuffle
-/// and Add to Library; Artist pages keep it compact.
+/// The Play capsule defaults to white. Artist headers can provide an editorial fill.
 struct PlayPill: View {
     var iconOnly = false
     var expanded = false
     var size: CGFloat = 50
+    var fill: ThemeColor = .white
     let action: () -> Void
+
+    private var ink: Color {
+        ThemeColor.black.contrastRatio(over: fill) >= ThemeColor.white.contrastRatio(over: fill) ? .black : .white
+    }
 
     var body: some View {
         Button {
@@ -350,11 +351,11 @@ struct PlayPill: View {
                     Text(L10n.play).font(CollectionsType.title)
                 }
             }
-            .foregroundStyle(.black)
+            .foregroundStyle(ink)
             .frame(width: iconOnly ? size : nil, height: size)
             .frame(maxWidth: expanded ? .infinity : nil)
             .padding(.horizontal, iconOnly ? 0 : (expanded ? 20 : 32))
-            .background(Color.white, in: Capsule())
+            .background(fill.color, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -504,6 +505,7 @@ struct AboutSection: View {
 /// the song menu, a sideways swipe queues it.
 struct CollectionsSongRow: View {
     let song: Song
+    let isCurrent: Bool
     var trackNumber: Int?
     var subtitleColor: Color = .secondary
     var titleColor: Color = .primary
@@ -517,7 +519,6 @@ struct CollectionsSongRow: View {
     @Environment(PlayerController.self) private var player
 
     var body: some View {
-        let isCurrent = player.currentSong?.isSameTrackAs(song) == true
         let isPlaying = isCurrent && player.isPlaying
         HStack(spacing: 0) {
             leading(isCurrent: isCurrent, isPlaying: isPlaying)
@@ -532,10 +533,6 @@ struct CollectionsSongRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if let downloadedTint {
                 DownloadedBadge(videoId: song.videoId, tint: downloadedTint)
-            }
-            if isCurrent && trackNumber == nil {
-                nowPlayingGlyph(isPlaying: isPlaying, size: 20)
-                    .padding(.leading, 8)
             }
             if let duration = song.durationText, !duration.isEmpty {
                 Text(duration)
@@ -577,8 +574,8 @@ struct CollectionsSongRow: View {
     private func leading(isCurrent: Bool, isPlaying: Bool) -> some View {
         if let trackNumber {
             ZStack {
-                if isCurrent {
-                    nowPlayingGlyph(isPlaying: isPlaying, size: 22)
+                if isPlaying {
+                    PlayingBars()
                 } else {
                     Text("\(trackNumber)")
                         .font(CollectionsType.body.monospacedDigit())
@@ -588,16 +585,9 @@ struct CollectionsSongRow: View {
             .frame(width: 52, height: 52)
         } else {
             ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: AppTheme.artCorner)
-                .artworkFrame(52, cornerRadius: AppTheme.artCorner)
+                .trackThumbnailFrame(isVideo: song.isVideo, height: 52)
+                .playingOverlay(isCurrent)
         }
-    }
-
-    private func nowPlayingGlyph(isPlaying: Bool, size: CGFloat) -> some View {
-        Image(systemName: isPlaying ? "waveform" : AppSymbol.play)
-            .font(.system(size: size, weight: .semibold))
-            .foregroundStyle(activeTint)
-            .symbolEffect(.variableColor.iterative, isActive: isPlaying)
-            .accessibilityLabel(L10n.nowPlaying)
     }
 }
 
@@ -605,6 +595,7 @@ struct CollectionsSongRow: View {
 /// sideways pager's gesture stays unambiguous.
 struct CompactSongRow: View {
     let song: Song
+    let isCurrent: Bool
     let palette: ArtworkPalette
     let onTap: () -> Void
     let onMore: () -> Void
@@ -612,9 +603,10 @@ struct CompactSongRow: View {
     var body: some View {
         HStack(spacing: 12) {
             ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: 7)
-                .artworkFrame(48, cornerRadius: 7)
+                .trackThumbnailFrame(isVideo: song.isVideo, height: 48)
+                .playingOverlay(isCurrent)
             VStack(alignment: .leading, spacing: 0) {
-                ExplicitSongTitle(song: song, font: CollectionsType.title, color: palette.onBackgroundColor)
+                ExplicitSongTitle(song: song, font: CollectionsType.title, color: isCurrent ? palette.accentColor : palette.onBackgroundColor)
                 Text(song.artist)
                     .font(CollectionsType.bodySmall)
                     .foregroundStyle(palette.onBackgroundVariantColor)
@@ -640,7 +632,7 @@ struct CompactSongRow: View {
             Haptics.shared.play(.tap)
             onMore()
         }
-        .modifier(SongRowAccessibility(song: song, isCurrent: false, onTap: onTap, onMore: onMore))
+        .modifier(SongRowAccessibility(song: song, isCurrent: isCurrent, onTap: onTap, onMore: onMore))
     }
 }
 
@@ -670,6 +662,7 @@ struct SongRowAccessibility: ViewModifier {
 /// playlist spends on ⋮ goes to adding this one, the point of the row.
 struct SuggestedSongRow: View {
     let song: Song
+    let isCurrent: Bool
     let palette: ArtworkPalette
     let onTap: () -> Void
     let onMore: () -> Void
@@ -678,9 +671,10 @@ struct SuggestedSongRow: View {
     var body: some View {
         HStack(spacing: 0) {
             ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: AppTheme.artCorner)
-                .artworkFrame(52, cornerRadius: AppTheme.artCorner)
+                .trackThumbnailFrame(isVideo: song.isVideo, height: 52)
+                .playingOverlay(isCurrent)
             VStack(alignment: .leading, spacing: 2) {
-                ExplicitSongTitle(song: song, font: CollectionsType.title, color: palette.onBackgroundColor)
+                ExplicitSongTitle(song: song, font: CollectionsType.title, color: isCurrent ? palette.accentColor : palette.onBackgroundColor)
                 Text(song.artist)
                     .font(CollectionsType.bodySmall)
                     .foregroundStyle(palette.onBackgroundVariantColor)
@@ -715,6 +709,7 @@ struct SuggestedSongRow: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
+        .accessibilityValue(isCurrent ? L10n.nowPlaying : "")
         .accessibilityAction(named: Text(L10n.addToPlaylist), onAdd)
         .accessibilityAction(named: Text(L10n.more), onMore)
     }
@@ -723,6 +718,7 @@ struct SuggestedSongRow: View {
 /// An album card on an artist page (DetailScreen.kt's SectionCard).
 struct SectionCard: View {
     let item: ShelfItem
+    let isCurrent: Bool
     let palette: ArtworkPalette
     var width: CGFloat? = CollectionsMetrics.shelfCardWidth
 
@@ -734,6 +730,7 @@ struct SectionCard: View {
                     ArtworkImage(item.thumbnailUrl, pixels: ArtworkSize.card, cornerRadius: 10)
                 }
                 .background(palette.elevatedColor, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .playingOverlay(isCurrent)
             Text(item.title)
                 .font(CollectionsType.title)
                 .foregroundStyle(palette.onBackgroundColor)
@@ -749,6 +746,7 @@ struct SectionCard: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
+        .accessibilityValue(isCurrent ? L10n.nowPlaying : "")
     }
 }
 

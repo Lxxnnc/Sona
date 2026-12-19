@@ -66,11 +66,15 @@ final class AppModel {
     // MARK: Core state
 
     let settings: AppSettings
+    // Home and its layout editor use the same fetched shelves.
+    private(set) var homeFeed = HomeFeedModel()
+    let appUsage = AppUsageReporter()
     let likeState: LikeState
     let searchHistory: SearchHistory
     let router: AppRouter
     let player: PlayerController
     let accounts: YouTubeAccountManager
+    let spotifyAccount = SpotifyAccount()
     let sourceRegistry: SourceRegistry
     /// Whether the app is on screen (ui/ForegroundState.kt): work that only feeds the screen
     /// (position polling, canvas video) stops while it isn't.
@@ -125,10 +129,37 @@ final class AppModel {
 
     /// Lyrics for a download's tags.
     @ObservationIgnored private lazy var downloadLyrics: DownloadLyricsProvider = { [lyrics, settings] song in
-        let preferences = await MainActor.run { LyricsPreferences(settings: settings) }
+        var preferences = await MainActor.run { LyricsPreferences(settings: settings) }
+        // Pick another enabled provider for file tags, even if Spicy Lyrics wins playback.
+        preferences.enabledSources.remove(.spicyLyrics)
         let track = LyricsTrack(videoId: song.videoId, title: song.title, artist: song.artist, album: song.albumName, durationMs: song.durationMillis)
         guard let result = await lyrics.lyrics(for: track, preferences: preferences, onEvent: { _ in }) else { return nil }
-        return DownloadLyrics(plain: LRCFormat.lrc(from: result.lines), enhanced: result.isWordSynced ? LRCFormat.enhancedLRC(from: result.lines) : nil)
+        return AppModel.lyricTags(for: result)
+    }
+
+    /// Keep duet alignment in BitChord's private field and plain lyrics readable by other players.
+    private nonisolated static func lyricTags(for result: LyricsResult) -> DownloadLyrics {
+        let enhanced = LRCFormat.enhancedLRC(from: result.lines)
+        return DownloadLyrics(plain: LRCFormat.lrc(from: result.lines), enhanced: enhanced.isEmpty ? nil : enhanced)
+    }
+
+    /// Saving a cache hit needs no connection, including when preparing embedded metadata.
+    private nonisolated static func cachedDownloadTags(
+        for song: Song, preferences: LyricsPreferences
+    ) -> (DownloadLyrics?, DownloadArtwork?) {
+        var lyrics: DownloadLyrics?
+        if preferences.syncedLyricsEnabled, let result = LyricsDiskStore.standard.load(song.videoId),
+           result.source != .spicyLyrics, preferences.activeSources.contains(result.source) {
+            lyrics = lyricTags(for: result)
+        }
+        let images = ArtworkImageCache.shared
+        for size in [ArtworkSize.player, ArtworkSize.header, ArtworkSize.lockScreen, ArtworkSize.card, ArtworkSize.row] {
+            guard let url = song.artworkURL(at: size),
+                  let image = images.memoryImage(for: url, pixels: size) ?? images.diskImage(for: url, pixels: size),
+                  let data = image.jpegData(compressionQuality: 0.9) else { continue }
+            return (lyrics, DownloadArtwork(data: data, mime: "image/jpeg"))
+        }
+        return (lyrics, nil)
     }
 
     /// Downloads: a background URLSession plus the library in Application Support. Created on
@@ -146,6 +177,15 @@ final class AppModel {
             lyricsProvider: downloadLyrics,
             refusalHandler: { url, status in await resolver.onPlaybackRefused(url: url, statusCode: status) }
         )
+        manager.cachedAudio = { [offlineBackup] song in
+            try await offlineBackup.downloadSource(for: song)
+        }
+        manager.cachedTags = { [settings] song in
+            let preferences = LyricsPreferences(settings: settings)
+            return await Task.detached(priority: .utility) {
+                AppModel.cachedDownloadTags(for: song, preferences: preferences)
+            }.value
+        }
         // An add-on's DASH stream arrives as a converted playlist on this device (`bitchord-hls://`).
         manager.localPlaylist = { SourceManifestFiles.standard.playlistText(for: $0) }
         manager.onSaved = { [weak self] song in
@@ -211,14 +251,38 @@ final class AppModel {
         )
     }()
 
+    @ObservationIgnored private(set) lazy var spotifyTokens = CanvasSpotifyTokenStore(
+        session: BitChordHTTP.session,
+        isEnabled: { [settings] in await !settings.disableSpotifyCanvas },
+        cookie: { [settings] in await settings.spotifySpdcToken },
+        harvester: SpotifyTokenHarvester()
+    )
+
+    @ObservationIgnored private lazy var savedSpotifyLibrary = SpotifyLibraryClient(
+        tokens: spotifyTokens,
+        session: BitChordHTTP.session
+    )
+
+    var spotifyLibrary: any SpotifyLibraryReading {
+        guard let id = spotifyAccount.sessionID else { return savedSpotifyLibrary }
+        return SpotifyWebAPILibrary { [spotifyAccount] path, offset in
+            try await spotifyAccount.libraryPage(path: path, offset: offset, sessionID: id)
+        }
+    }
+
+    @ObservationIgnored private(set) lazy var localPlaylists: LocalPlaylistStore = {
+        let store = LocalPlaylistStore()
+        store.onDeviceLikesChanged = { [weak player] ids in
+            player?.deviceLikesChanged(ids)
+        }
+        return store
+    }()
+
     /// Animated cover art (Apple Music, Tidal, community, Spotify).
     @ObservationIgnored private(set) lazy var canvas = CanvasRepository(
         session: BitChordHTTP.session,
-        tokens: CanvasSpotifyTokenStore(
-            session: BitChordHTTP.session,
-            isEnabled: { [settings] in await !settings.disableSpotifyCanvas },
-            cookie: { [settings] in await settings.spotifySpdcToken },
-            harvester: SpotifyTokenHarvester()))
+        tokens: spotifyTokens
+    )
 
     /// Listen Together: party membership and the socket. The sync coordinator starts once a party
     /// is joined (see ``partySync``).
@@ -334,7 +398,8 @@ final class AppModel {
             audioProcessorFactory: { deck in processors[deck == .a ? 0 : 1] },
             integratesWithSystem: launch.integratesWithSystem,
             remoteCommandCenter: launch.integratesWithSystem ? SystemRemoteCommandCenter(showsSkipIntervals: false, showsFeedbackCommands: true) : nil,
-            artworkSession: BitChordHTTP.session
+            artworkSession: BitChordHTTP.session,
+            playerCoverData: { await ArtworkImageCache.shared.data(for: $0) }
         ))
         queue = PlaybackQueueController(
             settings: settings,
@@ -427,6 +492,7 @@ final class AppModel {
         offlineBackup.atmosAllowed = sources.atmosAllowed
         sources.networkSource = { [weak self] song in self?.networkSource(for: song) }
         sources.canSubstitute = { [sourceResolver] request in sourceResolver.canSubstituteForYouTube(request) }
+        player.localPlaylistStore = { [weak self] in self?.localPlaylists }
         player.rate = { [weak self] videoId, status in
             guard let self, await self.innerTube.isSignedIn else { return }
             try await self.repository.rate(videoId: videoId, status: status)
@@ -480,6 +546,9 @@ final class AppModel {
         configuration.catalog = streamCatalog
         configuration.playbackCeilingKbps = { ceiling.effectiveQuality.maxKbps ?? Int.max }
         configuration.preferAuthenticatedClients = { Self.premiumAudioSetting.value }
+        configuration.ageRestrictionMessage = { signedIn in
+            L10n.tr(signedIn ? "age_restricted_account" : "age_restricted_sign_in")
+        }
         configuration.preferredAudioCodec = { Self.youtubeCodecSetting.value }
         configuration.language = { InnerTubeLocale.currentLanguage() }
         return configuration
@@ -497,6 +566,7 @@ final class AppModel {
     func start() {
         guard !started else { return }
         started = true
+        spotifyAccount.refreshIfNeeded()
         Self.atmosSetting.value = settings.dolbyAtmos
         trackers.append(ChangeTracker.track({ [settings] in settings.dolbyAtmos }) { on in Self.atmosSetting.value = on })
         Self.premiumAudioSetting.value = settings.youtubePremiumAudio && accounts.isSignedIn
@@ -517,11 +587,10 @@ final class AppModel {
             let resolver = self.streamResolver
             Task { await resolver.forgetResolved() }
         })
-        trackers.append(ChangeTracker.track({ [accounts] in accounts.listenerKey }, initial: false) { [weak self] _ in
-            guard let self else { return }
-            let resolver = self.streamResolver
-            Task { await resolver.onSessionChanged() }
-        })
+        // A renewed sign-in may have the same listener key. Reset only after the session is active.
+        accounts.onIdentityChange = { [weak self] _ in
+            Task { [weak self] in await self?.refreshStreamSession() }
+        }
         if let audioCache { _ = audioCache.followLimit(of: settings) }
         // The settings switch: off deletes the log file, on starts a fresh one.
         trackers.append(ChangeTracker.track({ [settings] in settings.keepDiagnosticLog }, initial: false) { on in
@@ -565,10 +634,11 @@ final class AppModel {
         lockMessages.follow(app: self)
         // The covers a skip lands on are warmed while this track plays.
         trackers.append(ChangeTracker.track({ [player] in
-            PlayerArtworkWarmer.neighbours(in: player.queueState).map(\.videoId)
-        }) { [player, artworkWarmer] _ in
-            artworkWarmer.schedule(PlayerArtworkWarmer.neighbours(in: player.queueState))
-        })
+            let queue = player.queueState
+            return [queue.previousIndex, queue.nextIndex].map { index in
+                index.flatMap { queue.songs.indices.contains($0) ? queue.songs[$0].thumbnailUrl : nil }
+            }
+        }, initial: false) { _ in warmCovers() })
 
         let liveActivity = LiveActivityController(settings: settings)
         self.liveActivityController = liveActivity
@@ -657,6 +727,7 @@ final class AppModel {
             guard let self else { return }
             await self.accounts.restore()
             if self.accounts.isSignedIn {
+                await self.refreshStreamSession()
                 Task { await self.accounts.loadChannels() }
             }
             // Downloads re-attach to their background session soon after launch, off the first frame.
@@ -667,6 +738,17 @@ final class AppModel {
         }
         Task.detached(priority: .utility) { [streamResolver] in
             await streamResolver.prewarm()
+        }
+    }
+
+    private func refreshStreamSession() async {
+        do {
+            player.sources.invalidateReadAhead()
+            await streamResolver.onSessionChanged()
+            try Task.checkCancellation()
+            player.refreshPrefetch()
+        } catch {
+            DebugLog.d("Playback", "Session refresh interrupted")
         }
     }
 
@@ -741,6 +823,7 @@ final class AppModel {
     func scenePhaseChanged(_ phase: ScenePhase) {
         isInForeground = phase == .active
         if phase == .active {
+            spotifyAccount.refreshIfNeeded()
             if downloadsInitialized {
                 downloads.appDidBecomeActive()
             }
@@ -782,6 +865,7 @@ final class AppModel {
     /// Changes the in-app language (nil follows the system) and rebuilds the UI in it.
     func setLanguage(_ code: String?) {
         LanguageBundle.override = code
+        homeFeed = HomeFeedModel()
         languageRevision += 1
     }
 
@@ -940,8 +1024,7 @@ extension LyricsPreferences {
             prioritizeSyllableSync: settings.prioritizeSyllableSync,
             offsetMs: settings.lyricsOffsetMs,
             translationLanguage: settings.translationLanguage,
-            blurUnfocusedLines: settings.lyricsBlur,
-            spicyLyricsApiKey: settings.spicyLyricsApiKey
+            blurUnfocusedLines: settings.lyricsBlur
         )
     }
 }

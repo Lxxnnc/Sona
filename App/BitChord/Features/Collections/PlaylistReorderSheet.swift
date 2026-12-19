@@ -1,62 +1,58 @@
-// Sheet for manually dragging songs into a custom playlist order.
+// Edits a playlist's running order in place, committing the draft only on Save.
 
 import BitChordCore
 import SwiftUI
+import Theming
 
-struct PlaylistReorderSheet: View {
-    let item: BrowseItem
+struct PlaylistReorderView: View {
+    let page: DetailPage
+    let palette: ArtworkPalette
+    let bottomInset: CGFloat
 
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var rows: [ReorderTrack] = []
+    @Environment(AppSettings.self) private var settings
+    @State private var entries: [Song] = []
+    // Original offsets identify occurrences even when two rows have identical song metadata.
+    @State private var order: [Int] = []
+    @State private var loading = true
+    @State private var loadFailed = false
+    @State private var saving = false
+    @State private var saveFailed = false
+    @State private var listener: String?
 
     private var store: CollectionsStore { CollectionsStore.shared(for: model) }
-    private var page: DetailPage? { store.page(item.browseId) }
-    private var storeSongs: [Song] { page?.songs.value ?? [] }
-    private var canMove: Bool { store.isPlaylistReorderable(item.browseId) && rows.count >= 2 }
+    private var canSave: Bool { !saving && !loading && !order.elementsEqual(entries.indices) }
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider()
+            Divider().overlay(palette.dividerColor)
+            if saveFailed {
+                Text(L10n.reorderFailed)
+                    .font(.subheadline)
+                    .padding(.vertical, 8)
+            }
             content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .task(id: item.browseId) {
-            syncRows()
-            if store.page(item.browseId)?.songs.value == nil {
-                await store.openPage(item.browseId, seed: item, type: .playlist)
-            }
-            await store.loadPlaylistsIfNeeded()
-            await store.resolvePlaylistOwnership(item.browseId)
-            syncRows()
-        }
-        .onChange(of: storeSongs.map(\.id)) { _, newIds in
-            if newIds != rows.map(\.song.id) {
-                syncRows()
-            }
-        }
+        .foregroundStyle(palette.onBackgroundColor)
+        .task(id: page.browseId) { await load() }
+        .onChange(of: store.service.listenerKey) { close() }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("sheet.playlistReorder")
-        .inAppLayoutDirection()
+        .accessibilityIdentifier("detail.playlistReorder")
     }
 
     private var header: some View {
-        let resolvedTitle = item.title.isEmpty ? (page?.title ?? "Reorder playlist") : item.title
-        let subtitle: String = {
-            if rows.count >= 2 {
-                return "\(L10n.songCountPlural(rows.count)) · \(L10n.dragToReorder)"
+        HStack(spacing: 12) {
+            Button(action: close) {
+                Image(systemName: AppSymbol.close)
+                    .font(.title3.weight(.medium))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
-            if !rows.isEmpty {
-                return L10n.songCountPlural(rows.count)
-            }
-            return item.subtitle
-        }()
-
-        return HStack(spacing: 14) {
-            ArtworkImage(page?.thumbnailUrl ?? item.thumbnailUrl, pixels: ArtworkSize.row, cornerRadius: AppTheme.artCorner)
-                .artworkFrame(44, cornerRadius: AppTheme.artCorner)
+            .disabled(saving)
+            .accessibilityLabel(L10n.cancel)
+            .accessibilityIdentifier("playlistReorder.cancel")
             VStack(alignment: .leading, spacing: 2) {
                 Text(resolvedTitle)
                     .font(AppFont.text(.title3, weight: .bold))
@@ -76,92 +72,122 @@ struct PlaylistReorderSheet: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button(L10n.done) {
-                Haptics.shared.play(.tap)
-                dismiss()
+            Button {
+                saving = true
+                saveFailed = false
+                Task { await save() }
+            } label: {
+                Text(L10n.save)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(canSave ? Color.black : palette.onBackgroundVariantColor)
+                    .opacity(saving ? 0 : 1)
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 44)
+                    .background(Color.white.opacity(canSave ? 1 : 0.16), in: Capsule())
+                    .overlay {
+                        if saving { ProgressView().tint(palette.onBackgroundColor) }
+                    }
             }
             .font(AppFont.text(.body, weight: .semibold))
             .accessibilityIdentifier("playlistReorder.done")
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 20)
-        .padding(.bottom, 14)
+        .buttonStyle(.plain)
+        .padding(.leading, 8)
+        .padding(.trailing, 20)
+        .padding(.vertical, 10)
     }
 
     @ViewBuilder
     private var content: some View {
-        if store.isPageLoading(item.browseId) && rows.isEmpty {
-            ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if case .error(let message) = page?.songs, rows.isEmpty {
-            MessageState(message: message)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if rows.isEmpty {
+        if loading {
+            ProgressView().tint(palette.onBackgroundColor)
+        } else if loadFailed {
+            VStack(spacing: 12) {
+                Text(L10n.somethingWentWrong)
+                Button(L10n.retry) { Task { await load() } }
+                    .buttonStyle(.bordered)
+            }
+        } else if order.isEmpty {
             MessageState(message: L10n.noTracksHere)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             List {
-                ForEach(rows) { row in
-                    ReorderTrackRow(song: row.song)
+                ForEach(order, id: \.self) { index in
+                    ReorderTrackRow(song: entries[index], palette: palette)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 12))
-                        .listRowSeparatorTint(.primary.opacity(0.08))
+                        .listRowSeparatorTint(palette.dividerColor)
                         .deleteDisabled(true)
-                        .moveDisabled(!canMove)
+                        .moveDisabled(saving || order.count < 2)
                 }
                 .onMove { offsets, destination in
-                    guard canMove else { return }
+                    guard !saving else { return }
                     Haptics.shared.play(.select)
-                    rows.move(fromOffsets: offsets, toOffset: destination)
-                    store.reorderPlaylist(item.browseId, fromOffsets: offsets, toOffset: destination)
+                    order.move(fromOffsets: offsets, toOffset: destination)
                 }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
-            .environment(\.editMode, canMove ? .constant(.active) : .constant(.inactive))
+            .contentMargins(.bottom, bottomInset, for: .scrollContent)
+            .environment(\.editMode, .constant(.active))
             .accessibilityIdentifier("playlistReorder.list")
         }
     }
 
-    private func syncRows() {
-        var counts: [String: Int] = [:]
-        rows = storeSongs.map { song in
-            let rowId: String
-            if let setVideoId = song.setVideoId, !setVideoId.isEmpty {
-                rowId = "set:\(setVideoId)"
-            } else {
-                let occurrence = counts[song.videoId, default: 0]
-                counts[song.videoId] = occurrence + 1
-                rowId = "vid:\(song.videoId)#\(occurrence)"
-            }
-            return ReorderTrack(id: rowId, song: song)
+    private func load() async {
+        loading = true
+        loadFailed = false
+        listener = store.service.listenerKey
+        defer { loading = false }
+        do {
+            let songs = try await store.playlistEntries(page.browseId)
+            try Task.checkCancellation()
+            entries = songs
+            order = Array(songs.indices)
+        } catch {
+            guard !Task.isCancelled else { return }
+            DebugLog.w("PlaylistReorder", "Unable to load the original order", error: error)
+            loadFailed = true
         }
     }
-}
 
-private struct ReorderTrack: Identifiable {
-    let id: String
-    let song: Song
+    private func save() async {
+        defer { saving = false }
+        do {
+            try await store.savePlaylistOrder(page.browseId, listener: listener, entries: entries, order: order)
+            settings.setDetailSongSort(.default, for: page.browseId)
+            close()
+        } catch {
+            DebugLog.w("PlaylistReorder", "Unable to save the new order", error: error)
+            saveFailed = true
+        }
+    }
+
+    private func close() {
+        guard model.router.detailReorderingBrowseId == page.browseId else { return }
+        model.router.detailReorderingBrowseId = nil
+    }
 }
 
 private struct ReorderTrackRow: View {
     let song: Song
+    let palette: ArtworkPalette
 
     var body: some View {
         HStack(spacing: 12) {
             ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: AppTheme.artCorner)
-                .artworkFrame(44, cornerRadius: 7)
+                .trackThumbnailFrame(isVideo: song.isVideo, height: 44)
             VStack(alignment: .leading, spacing: 2) {
                 ExplicitSongTitle(song: song, font: CollectionsType.title)
+                    .foregroundStyle(palette.onBackgroundColor)
                 HStack(spacing: 6) {
                     Text(song.artist)
                         .font(CollectionsType.bodySmall)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.onBackgroundVariantColor)
                         .lineLimit(1)
                     if let duration = song.durationText, !duration.isEmpty {
                         Text("· \(duration)")
                             .font(CollectionsType.bodySmall)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.onBackgroundVariantColor)
                             .lineLimit(1)
                     }
                 }
