@@ -60,7 +60,7 @@ private struct ReplayBanner: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: AppSymbol.chevronRight)
-                    .font(AppFont.sized(14, weight: .bold))
+                    .font(SonaFont.sized(14, weight: .bold))
                     .foregroundStyle(.white.opacity(0.85))
                     .flipsForRightToLeftLayoutDirection(true)
                     .accessibilityHidden(true)

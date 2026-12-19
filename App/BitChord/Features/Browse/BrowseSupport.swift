@@ -196,17 +196,17 @@ enum BrowseMetrics {
 @MainActor
 enum BrowseFont {
     /// `headlineMedium`: section headings.
-    static let headline = AppFont.text(.title2, weight: .bold)
+    static let headline = SonaFont.text(.title2, weight: .bold)
     /// `titleLarge`: hero card and top-result titles.
-    static let titleLarge = AppFont.text(.title3, weight: .bold)
+    static let titleLarge = SonaFont.text(.title3, weight: .bold)
     /// `titleMedium`: row and card titles.
-    static let title = AppFont.text(.body, weight: .semibold)
+    static let title = SonaFont.text(.body, weight: .semibold)
     /// `titleSmall`: the "Show all" link and search section titles.
-    static let titleSmall = AppFont.text(.subheadline, weight: .semibold)
+    static let titleSmall = SonaFont.text(.subheadline, weight: .semibold)
     /// `bodyMedium`: subtitles.
-    static let body = AppFont.text(.subheadline)
+    static let body = SonaFont.text(.subheadline)
     /// `labelLarge`: filter pills and the "Top result" label.
-    static let label = AppFont.text(.subheadline, weight: .semibold)
+    static let label = SonaFont.text(.subheadline, weight: .semibold)
 }
 
 extension ShelfItem {

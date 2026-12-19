@@ -553,7 +553,7 @@ struct DetailBar: ViewModifier {
                     if sizeClass == .compact {
                         ToolbarItem(placement: .principal) {
                             Text(title)
-                                .font(AppFont.text(.headline))
+                                .font(SonaFont.text(.headline))
                                 .lineLimit(1)
                                 .opacity(state.scrolled ? 1 : 0)
                                 .animation(.easeInOut(duration: 0.22), value: state.scrolled)
@@ -604,7 +604,7 @@ struct DetailSearchField: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: AppSymbol.search)
-                .font(AppFont.sized(15, weight: .semibold))
+                .font(SonaFont.sized(15, weight: .semibold))
                 .foregroundStyle(palette.onBackgroundVariantColor)
             TextField(L10n.searchThisList, text: $query)
                 .font(CollectionsType.body)
@@ -619,7 +619,7 @@ struct DetailSearchField: View {
                 if query.isEmpty { onClose() } else { query = "" }
             } label: {
                 Image(systemName: AppSymbol.close)
-                    .font(AppFont.sized(14, weight: .semibold))
+                    .font(SonaFont.sized(14, weight: .semibold))
                     .foregroundStyle(palette.onBackgroundVariantColor)
                     .frame(width: 30, height: 30)
                     .contentShape(Circle())

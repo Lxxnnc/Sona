@@ -66,10 +66,10 @@ struct TranslationLanguageSheet: View {
         VStack(spacing: 0) {
             VStack(spacing: 4) {
                 Text(L10n.translationLanguage)
-                    .font(AppFont.text(.headline))
+                    .font(SonaFont.text(.headline))
                     .accessibilityAddTraits(.isHeader)
                 Text(L10n.translationLanguageDescription)
-                    .font(AppFont.text(.footnote))
+                    .font(SonaFont.text(.footnote))
             }
             .multilineTextAlignment(.center)
             .padding(.horizontal, 16)
@@ -79,11 +79,11 @@ struct TranslationLanguageSheet: View {
             Divider()
             HStack(spacing: 8) {
                 Image(systemName: AppSymbol.search)
-                    .font(AppFont.text(.footnote))
+                    .font(SonaFont.text(.footnote))
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
                 TextField(L10n.searchLanguages, text: $query)
-                    .font(AppFont.text(.subheadline))
+                    .font(SonaFont.text(.subheadline))
                     .focused($searchFocused)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -114,7 +114,7 @@ struct TranslationLanguageSheet: View {
                 }
                 if shown.isEmpty {
                     Text(L10n.noLanguagesMatch)
-                        .font(AppFont.text(.footnote))
+                        .font(SonaFont.text(.footnote))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 18)
@@ -153,18 +153,18 @@ struct TranslationLanguageSheet: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(label)
-                        .font(AppFont.text(.subheadline))
+                        .font(SonaFont.text(.subheadline))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     Text(detail)
-                        .font(AppFont.text(.caption))
+                        .font(SonaFont.text(.caption))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if selected {
                     Image(systemName: AppSymbol.check)
-                        .font(AppFont.text(.body, weight: .semibold))
+                        .font(SonaFont.text(.body, weight: .semibold))
                         .foregroundStyle(.tint)
                         .accessibilityHidden(true)
                 }

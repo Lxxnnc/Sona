@@ -141,15 +141,15 @@ private struct LyricsProviderRow: View {
                         ProgressView().controlSize(.small).tint(.white.opacity(0.8))
                     case .check:
                         Image(systemName: "checkmark")
-                            .font(AppFont.sized(16, weight: .semibold))
+                            .font(SonaFont.sized(16, weight: .semibold))
                             .foregroundStyle(.white.opacity(row.current ? 1 : 0.75))
                     case .cross:
                         Image(systemName: "xmark")
-                            .font(AppFont.sized(15, weight: .semibold))
+                            .font(SonaFont.sized(15, weight: .semibold))
                             .foregroundStyle(.white.opacity(0.4))
                     case .search:
                         Image(systemName: "magnifyingglass")
-                            .font(AppFont.sized(15, weight: .semibold))
+                            .font(SonaFont.sized(15, weight: .semibold))
                             .foregroundStyle(.white.opacity(0.7))
                     }
                 }
@@ -161,14 +161,14 @@ private struct LyricsProviderRow: View {
                         .foregroundStyle(.white.opacity(row.current ? 1 : 0.85))
                         .lineLimit(1)
                     Text(row.status)
-                        .font(AppFont.text(.caption, weight: .medium))
+                        .font(SonaFont.text(.caption, weight: .medium))
                         .foregroundStyle(.white.opacity(row.current ? 0.7 : 0.5))
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if !needsConnection && row.state == .notFound {
                     Image(systemName: "arrow.clockwise")
-                        .font(AppFont.text(.caption, weight: .semibold))
+                        .font(SonaFont.text(.caption, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.45))
                         .accessibilityHidden(true)
                 }

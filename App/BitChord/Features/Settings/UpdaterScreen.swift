@@ -93,13 +93,13 @@ struct UpdaterScreen: View {
             Section {
                 HStack(spacing: 14) {
                     Image(systemName: "arrow.down.app.fill")
-                        .font(AppFont.sized(32))
+                        .font(SonaFont.sized(32))
                         .foregroundStyle(.tint)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("BitChord")
-                            .font(AppFont.text(.headline))
+                            .font(SonaFont.text(.headline))
                         Text("Installed: v\(currentVersion)")
-                            .font(AppFont.text(.subheadline))
+                            .font(SonaFont.text(.subheadline))
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -135,10 +135,10 @@ struct UpdaterScreen: View {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("You're up to date", systemImage: "checkmark.seal.fill")
-                            .font(AppFont.text(.headline))
+                            .font(SonaFont.text(.headline))
                             .foregroundStyle(.green)
                         Text("v\(version) is the latest release.")
-                            .font(AppFont.text(.subheadline))
+                            .font(SonaFont.text(.subheadline))
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
@@ -159,7 +159,7 @@ struct UpdaterScreen: View {
                             Task { await startDownload(release: release, asset: asset) }
                         } label: {
                             Label("Download IPA", systemImage: "arrow.down.circle.fill")
-                                .font(AppFont.text(.headline))
+                                .font(SonaFont.text(.headline))
                         }
                         ForEach(DirectInstaller.allCases) { installer in
                             if let directURL = installer.installURL(for: asset.browserDownloadURL) {
@@ -177,7 +177,7 @@ struct UpdaterScreen: View {
                     Section {
                         Link(destination: url) {
                             Label("Open Release on GitHub", systemImage: "arrow.up.right")
-                                .font(AppFont.text(.headline))
+                                .font(SonaFont.text(.headline))
                         }
                     } footer: {
                         Text("No IPA asset is attached to this release yet.")
@@ -227,10 +227,10 @@ struct UpdaterScreen: View {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("Download Complete", systemImage: "checkmark.circle.fill")
-                            .font(AppFont.text(.headline))
+                            .font(SonaFont.text(.headline))
                             .foregroundStyle(.green)
                         Text("Verified \(asset.name) (\(formatBytes(asset.size))). Tap below to install with eSign or open in Files.")
-                            .font(AppFont.text(.subheadline))
+                            .font(SonaFont.text(.subheadline))
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
@@ -240,7 +240,7 @@ struct UpdaterScreen: View {
                         openInInstaller(url: url)
                     } label: {
                         Label("Open in eSign / Files", systemImage: "arrow.up.forward.app.fill")
-                            .font(AppFont.text(.headline))
+                            .font(SonaFont.text(.headline))
                     }
                     ShareLink(item: url) {
                         Label("Share / Save IPA", systemImage: "square.and.arrow.up")
@@ -265,10 +265,10 @@ struct UpdaterScreen: View {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("Something went wrong", systemImage: "exclamationmark.triangle.fill")
-                            .font(AppFont.text(.headline))
+                            .font(SonaFont.text(.headline))
                             .foregroundStyle(.orange)
                         Text(message)
-                            .font(AppFont.text(.caption))
+                            .font(SonaFont.text(.caption))
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
@@ -308,7 +308,7 @@ struct UpdaterScreen: View {
         Section(header: Text("New Version Available")) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(release.name.isEmpty ? release.tagName : release.name)
-                    .font(AppFont.text(.headline))
+                    .font(SonaFont.text(.headline))
                 HStack(spacing: 8) {
                     Text("Installed: v\(currentVersion)")
                     if let asset, asset.size > 0 {
@@ -316,7 +316,7 @@ struct UpdaterScreen: View {
                         Text(formatBytes(asset.size))
                     }
                 }
-                .font(AppFont.text(.caption))
+                .font(SonaFont.text(.caption))
                 .foregroundStyle(.secondary)
             }
             .padding(.vertical, 4)
@@ -329,7 +329,7 @@ struct UpdaterScreen: View {
         if !trimmed.isEmpty {
             Section(header: Text("What's New")) {
                 Text(Self.formattedNotes(trimmed))
-                    .font(AppFont.text(.subheadline))
+                    .font(SonaFont.text(.subheadline))
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 4)
             }

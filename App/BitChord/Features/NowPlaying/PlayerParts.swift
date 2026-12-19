@@ -53,7 +53,7 @@ struct PlayerTopStrip: View {
             if let caption, captionVisible {
                 Button(action: onCaption) {
                     Text(caption)
-                        .font(AppFont.text(.caption2, weight: .semibold))
+                        .font(.caption2.weight(.semibold))
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.55), radius: 2, y: 1)
                         .lineLimit(1)
@@ -105,7 +105,7 @@ struct PlayerCredits: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
     @State private var titleOverflowing = false
-    @State private var titleWidth: CGFloat = .infinity
+    @State private var pendingArtist: String?
 
     var body: some View {
         let creditFont: Font = controlScale > 1 ? .system(size: creditSize * controlScale) : .title3
@@ -114,20 +114,10 @@ struct PlayerCredits: View {
                 HStack(spacing: 6) {
                     PlayerMarqueeText(text: song.title, font: AppTheme.Typeface.styled(compact ? .headline : creditFont, compact ? .semibold : .bold), enabled: !compact,
                                 onOverflowChange: { titleOverflowing = $0 })
-                        // Only as wide as the words, so the badge sits at the end of the title;
-                        // a title too long for the row fills it and scrolls as before.
-                        .frame(maxWidth: titleOverflowing ? .infinity : titleWidth)
-                        .background(alignment: .leading) {
-                            Text(song.title)
-                                .font(compact ? .headline : .title3.weight(.bold))
-                                .fixedSize()
-                                .hidden()
-                                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { titleWidth = $0 }
-                        }
                         .accessibilityIdentifier("nowPlaying.title")
                     if song.isExplicit == true {
                         Image(systemName: AppSymbol.explicit)
-                            .font(AppFont.text(.caption))
+                            .font(.caption)
                             .foregroundStyle(.white.opacity(0.8))
                             .fixedSize()
                             .accessibilityHidden(true)

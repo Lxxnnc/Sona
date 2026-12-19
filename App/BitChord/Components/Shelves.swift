@@ -34,7 +34,7 @@ struct SectionHeader: View {
                 } label: {
                     HStack(spacing: 2) {
                         Text(actionTitle ?? L10n.showAll)
-                        Image(systemName: AppSymbol.chevronRight).font(AppFont.text(.caption, weight: .bold))
+                        Image(systemName: AppSymbol.chevronRight).font(SonaFont.text(.caption, weight: .bold))
                     }
                     .font(AppTheme.Typeface.bodySmall.weight(.semibold))
                     .foregroundStyle(.secondary)

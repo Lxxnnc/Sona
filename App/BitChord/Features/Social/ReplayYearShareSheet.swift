@@ -23,11 +23,11 @@ struct ReplayYearShareSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L10n.shareMyReplay)
-                .font(AppFont.text(.title, weight: .heavy))
+                .font(SonaFont.text(.title, weight: .heavy))
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, 4)
             Text(L10n.replayShareCardDescription)
-                .font(AppFont.text(.subheadline))
+                .font(SonaFont.text(.subheadline))
                 .foregroundStyle(.secondary)
 
             ZStack {
@@ -39,7 +39,7 @@ struct ReplayYearShareSheet: View {
                         .aspectRatio(contentMode: .fit)
                 } else if failed {
                     Image(systemName: AppSymbol.error)
-                        .font(AppFont.text(.title2))
+                        .font(SonaFont.text(.title2))
                         .foregroundStyle(.secondary)
                 } else {
                     ProgressView()
@@ -96,9 +96,9 @@ struct ReplayYearShareSheet: View {
     private func actionLabel(title: String, symbol: String, accent: Bool, enabled: Bool) -> some View {
         HStack(spacing: 8) {
             Image(systemName: symbol)
-                .font(AppFont.text(.body, weight: .semibold))
+                .font(SonaFont.text(.body, weight: .semibold))
             Text(title)
-                .font(AppFont.text(.body, weight: .semibold))
+                .font(SonaFont.text(.body, weight: .semibold))
                 .lineLimit(1)
         }
         .foregroundStyle(accent ? .white : .primary)

@@ -104,7 +104,7 @@ struct FolderSearchField: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: AppSymbol.search)
-                .font(AppFont.sized(15, weight: .semibold))
+                .font(SonaFont.sized(15, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             TextField(L10n.searchThisFolder, text: $query)
@@ -125,7 +125,7 @@ struct FolderSearchField: View {
                 }
             } label: {
                 Image(systemName: AppSymbol.close)
-                    .font(AppFont.sized(14, weight: .semibold))
+                    .font(SonaFont.sized(14, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .frame(width: 30, height: 30)
                     .contentShape(Circle())
@@ -700,7 +700,7 @@ struct LocalMusicView: View {
         let count = state.selectedIds.count
         return HStack(spacing: 4) {
             Text("\(count) \(L10n.selected)")
-                .font(AppFont.text(.subheadline, weight: .semibold))
+                .font(SonaFont.text(.subheadline, weight: .semibold))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("downloads.selectedCount")
@@ -732,7 +732,7 @@ struct LocalMusicView: View {
                     // and "Delete" don't both fit (large text sizes); VoiceOver reads the label.
                     ViewThatFits(in: .horizontal) {
                         Label(L10n.uploadToWebdav, systemImage: "square.and.arrow.up")
-                            .font(AppFont.text(.subheadline, weight: .semibold))
+                            .font(SonaFont.text(.subheadline, weight: .semibold))
                             .lineLimit(1)
                             .fixedSize()
                         Label(L10n.uploadToWebdav, systemImage: "square.and.arrow.up")
@@ -749,7 +749,7 @@ struct LocalMusicView: View {
                 confirmingDelete = true
             } label: {
                 Label(L10n.delete, systemImage: "trash")
-                    .font(AppFont.text(.subheadline, weight: .semibold))
+                    .font(SonaFont.text(.subheadline, weight: .semibold))
                     .foregroundStyle(Color(red: 1, green: 0x45 / 255, blue: 0x3A / 255))
             }
             .disabled(count == 0)
@@ -762,7 +762,7 @@ struct LocalMusicView: View {
                 }
                 Button(L10n.cancel, role: .cancel) {}
             }
-            .font(AppFont.text(.subheadline, weight: .semibold))
+            .font(SonaFont.text(.subheadline, weight: .semibold))
             .padding(.horizontal, 8)
             .accessibilityIdentifier("downloads.cancelSelection")
         }
@@ -822,7 +822,7 @@ struct LocalMusicView: View {
 
             if let subtitle, !subtitle.isEmpty {
                 Text(subtitle)
-                    .font(AppFont.sized(17))
+                    .font(SonaFont.sized(17))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .lineLimit(1)
@@ -874,7 +874,7 @@ struct LocalMusicView: View {
                             onLinkFolder()
                         } label: {
                             Label(DownloadsText.linkFolder, systemImage: "arrow.triangle.2.circlepath")
-                                .font(AppFont.text(.footnote, weight: .semibold))
+                                .font(SonaFont.text(.footnote, weight: .semibold))
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
@@ -962,7 +962,7 @@ struct LocalMusicView: View {
                     onImport()
                 } label: {
                     Label(DownloadsText.importShort, systemImage: "plus")
-                        .font(AppFont.text(.caption, weight: .semibold))
+                        .font(SonaFont.text(.caption, weight: .semibold))
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                         .foregroundStyle(.primary)
@@ -990,7 +990,7 @@ struct LocalMusicView: View {
                     showingQuality = true
                 } label: {
                     Label(DownloadsText.viewQuality, systemImage: "waveform")
-                        .font(AppFont.text(.caption, weight: .semibold))
+                        .font(SonaFont.text(.caption, weight: .semibold))
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                         .foregroundStyle(.primary)
@@ -1359,7 +1359,7 @@ struct LocalTabRow: View {
                 } label: {
                     VStack(spacing: 0) {
                         Label(tab.title, systemImage: tab.symbol)
-                            .font(AppFont.text(.subheadline, weight: .semibold))
+                            .font(SonaFont.text(.subheadline, weight: .semibold))
                             .labelStyle(TabLabelStyle())
                             .foregroundStyle(selected ? Color.accentColor : .secondary)
                             .padding(.vertical, 12)
@@ -1441,7 +1441,7 @@ private struct DrillDownHeader: View {
             HStack {
                 Button(action: onBack) {
                     Image(systemName: "arrow.backward")
-                        .font(AppFont.sized(18, weight: .semibold))
+                        .font(SonaFont.sized(18, weight: .semibold))
                         .foregroundStyle(.primary)
                         .frame(width: 44, height: 44)
                         .contentShape(Circle())
@@ -1452,7 +1452,7 @@ private struct DrillDownHeader: View {
                 Spacer()
                 Button(action: onMore) {
                     Image(systemName: AppSymbol.more)
-                        .font(AppFont.sized(18, weight: .semibold))
+                        .font(SonaFont.sized(18, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .frame(width: 44, height: 44)
                         .contentShape(Circle())
@@ -1463,7 +1463,7 @@ private struct DrillDownHeader: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.secondary.opacity(0.18))
                 Image(systemName: drill.artworkUrl == nil ? "person.fill" : "square.stack.fill")
-                    .font(AppFont.sized(56))
+                    .font(SonaFont.sized(56))
                     .foregroundStyle(.secondary)
                 if let artwork = drill.artworkUrl {
                     ArtworkImage(artwork, pixels: ArtworkSize.card, cornerRadius: 16)
@@ -1473,7 +1473,7 @@ private struct DrillDownHeader: View {
             .padding(.top, 4)
             .accessibilityHidden(true)
             Text(drill.label)
-                .font(AppFont.text(.title, weight: .bold))
+                .font(SonaFont.text(.title, weight: .bold))
                 .lineLimit(1)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, AppTheme.gutter)
@@ -1481,7 +1481,7 @@ private struct DrillDownHeader: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("downloads.drillDown.title")
             Text(subtitle)
-                .font(AppFont.text(.subheadline))
+                .font(SonaFont.text(.subheadline))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
@@ -1514,7 +1514,7 @@ private struct DrillDownActions: View {
         HStack(spacing: 10) {
             Button(action: onShuffle) {
                 Image(systemName: AppSymbol.shuffle)
-                    .font(AppFont.sized(17, weight: .semibold))
+                    .font(SonaFont.sized(17, weight: .semibold))
                     .foregroundStyle(.primary)
                     .frame(width: 50, height: 50)
                     .background(.regularMaterial, in: Circle())
@@ -1525,7 +1525,7 @@ private struct DrillDownActions: View {
             .accessibilityIdentifier("downloads.drillDown.shuffle")
             Button(action: onPlay) {
                 Label(L10n.play, systemImage: AppSymbol.play)
-                    .font(AppFont.text(.callout, weight: .semibold))
+                    .font(SonaFont.text(.callout, weight: .semibold))
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 32)
                     .frame(minHeight: 50)

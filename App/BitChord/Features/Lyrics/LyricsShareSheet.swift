@@ -86,11 +86,11 @@ struct LyricsShareSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L10n.lyricsShareTitle)
-                .font(AppFont.text(.title, weight: .heavy))
+                .font(SonaFont.text(.title, weight: .heavy))
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, 4)
             Text(L10n.lyricsShareDescription)
-                .font(AppFont.text(.subheadline))
+                .font(SonaFont.text(.subheadline))
                 .foregroundStyle(.secondary)
 
             preview
@@ -111,7 +111,7 @@ struct LyricsShareSheet: View {
 
             if model.failed {
                 Text(L10n.couldntDrawPicture)
-                    .font(AppFont.text(.subheadline))
+                    .font(SonaFont.text(.subheadline))
                     .foregroundStyle(.red)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
@@ -180,7 +180,7 @@ struct LyricsShareSheet: View {
                     .accessibilityIdentifier("lyricsShare.card")
             } else if model.failed {
                 Text(L10n.couldntDrawPicture)
-                    .font(AppFont.text(.subheadline))
+                    .font(SonaFont.text(.subheadline))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding()

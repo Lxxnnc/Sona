@@ -267,7 +267,7 @@ private struct ReplayStoryChrome: View {
                 Spacer()
                 Button(action: onClose) {
                     Image(systemName: AppSymbol.close)
-                        .font(AppFont.sized(18, weight: .semibold))
+                        .font(SonaFont.sized(18, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 44, height: 44)
                         .contentShape(Circle())
@@ -295,14 +295,14 @@ private struct ReplayStoryChrome: View {
             .accessibilityIdentifier("replay.stories.progress")
             HStack(spacing: 7) {
                 Text(title)
-                    .font(AppFont.text(.headline, weight: .bold))
+                    .font(SonaFont.text(.headline, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 WaveMark(height: 17, tint: .white.opacity(0.9))
                     .fixedSize()
                 Text(verbatim: "BitChord")
-                    .font(AppFont.text(.headline, weight: .bold))
+                    .font(SonaFont.text(.headline, weight: .bold))
                     .foregroundStyle(.white.opacity(0.9))
                     .lineLimit(1)
                     .fixedSize()
@@ -347,7 +347,7 @@ private struct ReplayStoryCard: View {
                 Spacer()
                 Button(action: onShare) {
                     Image(systemName: "square.and.arrow.up")
-                        .font(AppFont.sized(18, weight: .semibold))
+                        .font(SonaFont.sized(18, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 44, height: 44)
                         .background(Circle().fill(.white.opacity(0.18)))
@@ -373,7 +373,7 @@ private struct ReplayStoryCard: View {
         ReplayCollage(summary: summary)
         Spacer(minLength: 8)
         Text(L10n.replayPrivateCounting)
-            .font(AppFont.text(.subheadline))
+            .font(SonaFont.text(.subheadline))
             .foregroundStyle(.white.opacity(0.5))
     }
 
@@ -384,7 +384,7 @@ private struct ReplayStoryCard: View {
         ReplayCollage(summary: summary)
         Spacer(minLength: 8)
         Text(ReplayText.minutesDetail(summary))
-            .font(AppFont.text(.body))
+            .font(SonaFont.text(.body))
             .foregroundStyle(.white.opacity(0.62))
     }
 
@@ -397,17 +397,17 @@ private struct ReplayStoryCard: View {
                 cover(lead, size: 116, circular: circular, pixels: ArtworkSize.header, elevated: true)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(lead.title)
-                        .font(AppFont.sized(26, weight: .heavy))
+                        .font(SonaFont.sized(26, weight: .heavy))
                         .lineLimit(3)
                         .minimumScaleFactor(0.8)
                     if let subtitle = lead.subtitle {
                         Text(subtitle)
-                            .font(AppFont.text(.body))
+                            .font(SonaFont.text(.body))
                             .foregroundStyle(.white.opacity(0.7))
                             .lineLimit(1)
                     }
                     Text("\(ReplayText.listening(lead.ms)) · \(ReplayText.plays(lead.plays))")
-                        .font(AppFont.text(.subheadline))
+                        .font(SonaFont.text(.subheadline))
                         .foregroundStyle(.white.opacity(0.55))
                         .padding(.top, 4)
                 }
@@ -419,13 +419,13 @@ private struct ReplayStoryCard: View {
                     ReplayRankBadge(rank: row.rank)
                     cover(row, size: 36, circular: circular, pixels: ArtworkSize.row, elevated: false)
                     Text(row.title)
-                        .font(AppFont.text(.body, weight: .semibold))
+                        .font(SonaFont.text(.body, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.92))
                         .lineLimit(1)
                         .padding(.leading, 12)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(ReplayText.listening(row.ms))
-                        .font(AppFont.text(.caption, weight: .medium))
+                        .font(SonaFont.text(.caption, weight: .medium))
                         .foregroundStyle(.white.opacity(0.5))
                 }
                 .padding(.vertical, 6)
@@ -441,22 +441,22 @@ private struct ReplayStoryCard: View {
             ReplayHeadline(runs: headline)
             Spacer(minLength: 8)
             Text(lead.title)
-                .font(AppFont.sized(60, weight: .heavy))
+                .font(SonaFont.sized(60, weight: .heavy))
                 .lineLimit(2)
                 .minimumScaleFactor(0.5)
             Text(ReplayText.listening(lead.ms))
-                .font(AppFont.text(.headline, weight: .regular))
+                .font(SonaFont.text(.headline, weight: .regular))
                 .foregroundStyle(.white.opacity(0.6))
                 .padding(.bottom, 22)
             ForEach(rows.dropFirst(), id: \.key) { row in
                 HStack(spacing: 0) {
                     ReplayRankBadge(rank: row.rank)
                     Text(row.title)
-                        .font(AppFont.text(.headline, weight: .semibold))
+                        .font(SonaFont.text(.headline, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.85))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(ReplayText.listening(row.ms))
-                        .font(AppFont.text(.caption, weight: .medium))
+                        .font(SonaFont.text(.caption, weight: .medium))
                         .foregroundStyle(.white.opacity(0.45))
                 }
                 .padding(.vertical, 5)
@@ -472,8 +472,8 @@ private struct ReplayStoryCard: View {
         Spacer(minLength: 8)
         ForEach(ReplayText.habitStats(summary), id: \.label) { stat in
             VStack(alignment: .leading, spacing: 0) {
-                Text(stat.value).font(AppFont.text(.largeTitle, weight: .heavy))
-                Text(stat.label).font(AppFont.text(.subheadline)).foregroundStyle(.white.opacity(0.58))
+                Text(stat.value).font(SonaFont.text(.largeTitle, weight: .heavy))
+                Text(stat.label).font(SonaFont.text(.subheadline)).foregroundStyle(.white.opacity(0.58))
             }
             .padding(.bottom, 22)
             .accessibilityElement(children: .combine)
@@ -488,11 +488,11 @@ private struct ReplayStoryCard: View {
         ForEach(Array(ReplayText.recapLines(summary).enumerated()), id: \.offset) { _, line in
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text(line.label)
-                    .font(AppFont.text(.subheadline))
+                    .font(SonaFont.text(.subheadline))
                     .foregroundStyle(.white.opacity(0.5))
                     .frame(width: 96, alignment: .leading)
                 Text(line.value)
-                    .font(AppFont.text(.headline, weight: .bold))
+                    .font(SonaFont.text(.headline, weight: .bold))
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -501,7 +501,7 @@ private struct ReplayStoryCard: View {
         }
         Spacer(minLength: 8)
         Text(L10n.tapShareForPicture)
-            .font(AppFont.text(.body))
+            .font(SonaFont.text(.body))
             .foregroundStyle(.white.opacity(0.55))
     }
 

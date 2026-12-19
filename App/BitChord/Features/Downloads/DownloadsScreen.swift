@@ -268,11 +268,11 @@ struct WebDavConflictPrompt: View {
         VStack(spacing: 0) {
             VStack(spacing: 4) {
                 Text(L10n.webdavConflictTitle(fileName))
-                    .font(AppFont.text(.headline))
+                    .font(SonaFont.text(.headline))
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
                 Text(L10n.webdavConflictMessage)
-                    .font(AppFont.text(.footnote))
+                    .font(SonaFont.text(.footnote))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
             }

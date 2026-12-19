@@ -208,6 +208,8 @@ struct DetailArtworkHeaderBackground: View {
     let reduceBlur: Bool
     /// Loop over the still image while the header is visible, underneath the page gradient.
     var canvas: CanvasArtwork?
+    var canvasPlaying = true
+    var onCanvasRendered: (Bool) -> Void = { _ in }
     /// A clip the person picked for this page (an artist's): muted and looping over the photo.
     var localVideo: URL?
     /// Zoom and pan for that clip (see ``ArtistLayout``).
@@ -384,7 +386,7 @@ struct DetailSecondaryPill: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: symbol)
-                    .font(AppFont.sized(16, weight: .semibold))
+                    .font(SonaFont.sized(16, weight: .semibold))
                 Text(label).font(CollectionsType.title)
             }
             .foregroundStyle(.primary)
@@ -545,7 +547,7 @@ struct CollectionsSongRow: View {
                 onMore()
             } label: {
                 Image(systemName: AppSymbol.more)
-                    .font(AppFont.sized(16, weight: .semibold))
+                    .font(SonaFont.sized(16, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .frame(width: 36, height: 44)
                     .contentShape(Rectangle())
@@ -619,7 +621,7 @@ struct CompactSongRow: View {
                 onMore()
             } label: {
                 Image(systemName: AppSymbol.more)
-                    .font(AppFont.sized(16, weight: .semibold))
+                    .font(SonaFont.sized(16, weight: .semibold))
                     .foregroundStyle(palette.onBackgroundVariantColor)
                     .frame(width: 36, height: 36)
                     .contentShape(Circle())
@@ -688,7 +690,7 @@ struct SuggestedSongRow: View {
                 onAdd()
             } label: {
                 Image(systemName: AppSymbol.plus)
-                    .font(AppFont.sized(16, weight: .bold))
+                    .font(SonaFont.sized(16, weight: .bold))
                     .foregroundStyle(palette.accentColor)
                     .frame(width: 36, height: 36)
                     .background(palette.accent.withAlpha(0.16).color, in: Circle())

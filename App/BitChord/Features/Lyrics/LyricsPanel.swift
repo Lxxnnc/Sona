@@ -291,7 +291,7 @@ struct LyricsPanelContent: View {
                     .accessibilityHidden(true)
             } else {
                 Text(L10n.noLyricsForTrack)
-                    .font(AppFont.text(.headline))
+                    .font(SonaFont.text(.headline))
                     .foregroundStyle(.white.opacity(0.6))
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1066,7 +1066,7 @@ private struct LyricSectionHeader: View {
     var body: some View {
         let title = text.trimmingCharacters(in: CharacterSet(charactersIn: "[]")).trimmingCharacters(in: .whitespaces)
         Text(title.uppercased())
-            .font(AppFont.sized(11.5, weight: .bold))
+            .font(SonaFont.sized(11.5, weight: .bold))
             .tracking(1.3)
             .foregroundStyle(.white.opacity(0.9))
             .padding(.horizontal, 11)
@@ -1227,7 +1227,7 @@ struct LyricsTranslationDisc: View {
                         .tint(.white.opacity(tint))
                 } else {
                     Image(systemName: kind.symbol)
-                        .font(AppFont.sized(16, weight: .semibold))
+                        .font(SonaFont.sized(16, weight: .semibold))
                         .foregroundStyle(.white.opacity(tint))
                 }
             }

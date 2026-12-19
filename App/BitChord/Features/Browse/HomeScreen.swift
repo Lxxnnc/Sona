@@ -522,7 +522,7 @@ struct BrowseMessage: View {
     var body: some View {
         VStack(spacing: 16) {
             Text(message)
-                .font(AppFont.text(.body))
+                .font(SonaFont.text(.body))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             if let actionTitle, let action {

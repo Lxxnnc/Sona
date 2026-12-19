@@ -428,7 +428,7 @@ struct SettingsScreen: View {
                 HStack(spacing: SettingsMetrics.iconGap) {
                     SettingsIcon(symbol: "circle.lefthalf.filled")
                     Text(L10n.theme)
-                        .font(AppFont.text(.body))
+                        .font(SonaFont.text(.body))
                         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 }
                 PillSegmentedControl(
@@ -593,7 +593,7 @@ struct SettingsScreen: View {
             }
         case .appFont:
             SettingsRow(symbol: "textformat", title: "Font",
-                        subtitle: AppFont.savedChoice == .imported ? (AppFont.savedFamily ?? "My font") : AppFont.savedChoice.title) {
+                        subtitle: SonaFont.savedChoice == .imported ? (SonaFont.savedFamily ?? "My font") : SonaFont.savedChoice.title) {
                 router.present(.appFont)
             }
         case .effects:
@@ -1035,7 +1035,7 @@ enum SettingsDebugLaunch {
 private struct SettingsColophon: View {
     var body: some View {
         Text(Self.text)
-            .font(AppFont.text(.caption2))
+            .font(SonaFont.text(.caption2))
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)

@@ -49,7 +49,7 @@ struct LyricsOffsetSheet: View {
                 .padding(.leading, 4)
                 .accessibilityAddTraits(.isHeader)
             Text(L10n.lyricsOffsetDescription)
-                .font(AppFont.text(.subheadline))
+                .font(SonaFont.text(.subheadline))
                 .foregroundStyle(.white.opacity(0.55))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, 4)
@@ -90,7 +90,7 @@ struct LyricsOffsetSheet: View {
                 control.reset()
             } label: {
                 Text(L10n.lyricsOffsetReset)
-                    .font(AppFont.text(.subheadline, weight: .medium))
+                    .font(SonaFont.text(.subheadline, weight: .medium))
                     .foregroundStyle(.white.opacity(control.canReset ? 0.8 : 0.35))
                     .padding(.horizontal, 18)
                     .padding(.vertical, 9)
@@ -124,7 +124,7 @@ private struct OffsetStepButton: View {
     var body: some View {
         Button(action: action) {
             Text(label)
-                .font(AppFont.text(.title2, weight: .regular))
+                .font(SonaFont.text(.title2, weight: .regular))
                 .foregroundStyle(.white.opacity(enabled ? 0.85 : 0.25))
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())

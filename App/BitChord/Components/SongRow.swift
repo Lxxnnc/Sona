@@ -162,7 +162,7 @@ struct SongRow: View {
                 router.present(.songActions(song))
             } label: {
                 Image(systemName: AppSymbol.more)
-                    .font(AppFont.sized(16, weight: .semibold))
+                    .font(SonaFont.sized(16, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .frame(width: 32, height: 40)
                     .contentShape(Rectangle())
@@ -199,7 +199,7 @@ struct SongRow: View {
         HStack(spacing: 4) {
             if let quality {
                 Image(systemName: quality.symbol)
-                    .font(AppFont.text(.caption2, weight: .semibold))
+                    .font(SonaFont.text(.caption2, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Text(quality.label)
                     .font(AppTheme.Typeface.bodySmall)
@@ -278,7 +278,7 @@ struct ExplicitSongTitle: View {
                 .lineLimit(1)
             if song.isExplicit == true {
                 Image(systemName: AppSymbol.explicit)
-                    .font(AppFont.text(.caption2))
+                    .font(SonaFont.text(.caption2))
                     .foregroundStyle(.secondary)
                     .accessibilityLabel("Explicit")
             }
@@ -306,7 +306,7 @@ struct SwipeToQueue: ViewModifier {
                 .background(alignment: .leading) {
                     if offset > 4 {
                         Image(systemName: playNext ? AppSymbol.playNext : AppSymbol.addToQueue)
-                            .font(AppFont.sized(20, weight: .semibold))
+                            .font(SonaFont.sized(20, weight: .semibold))
                             .foregroundStyle(armed ? Color.accentColor : .secondary)
                             .padding(.leading, AppTheme.gutter)
                             .scaleEffect(armed ? 1.15 : 1)

@@ -84,7 +84,7 @@ struct MiniPlayer: View {
                         .lineLimit(1)
                         .accessibilityIdentifier("miniPlayer.title")
                     if song.isExplicit == true {
-                        Image(systemName: AppSymbol.explicit).font(AppFont.text(.caption2)).foregroundStyle(.secondary)
+                        Image(systemName: AppSymbol.explicit).font(SonaFont.text(.caption2)).foregroundStyle(.secondary)
                     }
                 }
                 HStack(spacing: 5) {
@@ -174,7 +174,7 @@ struct MiniPlayer: View {
             player.next()
         } label: {
             Image(systemName: AppSymbol.next)
-                .font(AppFont.sized(20, weight: .semibold))
+                .font(SonaFont.sized(20, weight: .semibold))
                 .frame(width: 38, height: 38)
                 .contentShape(Rectangle())
         }

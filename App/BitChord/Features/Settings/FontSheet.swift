@@ -3,8 +3,8 @@ import UniformTypeIdentifiers
 
 /// The app's font: the system's in a few designs, or a font file of your own.
 struct FontSheet: View {
-    @State private var choice = AppFont.savedChoice
-    @State private var family = AppFont.savedFamily
+    @State private var choice = SonaFont.savedChoice
+    @State private var family = SonaFont.savedFamily
     @State private var importing = false
     @State private var failed = false
     @Environment(\.dismiss) private var dismiss
@@ -13,16 +13,16 @@ struct FontSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    ForEach(AppFont.Choice.allCases.filter { $0 != .imported }) { option in
+                    ForEach(SonaFont.Choice.allCases.filter { $0 != .imported }) { option in
                         row(option, title: option.title)
                     }
                     if let family { row(.imported, title: family) }
                     Button("Import a font…") { importing = true }
                     if family != nil {
                         Button("Remove \(family ?? "")", role: .destructive) {
-                            AppFont.removeImported()
+                            SonaFont.removeImported()
                             family = nil
-                            choice = AppFont.savedChoice
+                            choice = SonaFont.savedChoice
                         }
                     }
                 } footer: {
@@ -42,7 +42,7 @@ struct FontSheet: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.font]) { result in
                 guard case .success(let url) = result else { return }
-                if let name = AppFont.importFont(from: url) {
+                if let name = SonaFont.importFont(from: url) {
                     family = name
                     choice = .imported
                     failed = false
@@ -62,10 +62,10 @@ struct FontSheet: View {
         }
     }
 
-    private func row(_ option: AppFont.Choice, title: String) -> some View {
+    private func row(_ option: SonaFont.Choice, title: String) -> some View {
         Button {
             choice = option
-            AppFont.select(option)
+            SonaFont.select(option)
         } label: {
             HStack {
                 Text(title).foregroundStyle(.primary)

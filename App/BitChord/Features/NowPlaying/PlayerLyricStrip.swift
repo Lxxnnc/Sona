@@ -21,7 +21,7 @@ struct PlayerLyricStrip: View {
     var body: some View {
         if settings.syncedLyrics && !settings.hideLyricsPreview {
             content
-                .font(AppFont.text(.headline))
+                .font(SonaFont.text(.headline))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -52,7 +52,7 @@ struct PlayerLyricStrip: View {
             // Android names the wait with a rotating phrase; those phrases are a string array
             // the catalog doesn't carry, so the wait is shown as a quiet note instead.
             Image(systemName: AppSymbol.musicNote)
-                .font(AppFont.text(.footnote))
+                .font(SonaFont.text(.footnote))
                 .foregroundStyle(.white.opacity(0.4))
                 .symbolEffect(.pulse, options: .repeating)
                 .accessibilityHidden(true)
@@ -78,7 +78,7 @@ struct LyricStripRow<Words: View>: View {
             HStack(spacing: 0) {
                 if instrumental {
                     Image(systemName: AppSymbol.musicNote)
-                        .font(AppFont.sized(14, weight: .semibold))
+                        .font(SonaFont.sized(14, weight: .semibold))
                         .frame(width: LyricStripMetrics.noteSize, height: LyricStripMetrics.noteSize)
                         .accessibilityHidden(true)
                     Spacer().frame(width: LyricStripMetrics.spacing)
@@ -87,7 +87,7 @@ struct LyricStripRow<Words: View>: View {
                     .layoutPriority(1)
                 Spacer().frame(width: LyricStripMetrics.spacing)
                 Image(systemName: AppSymbol.chevronRight)
-                    .font(AppFont.sized(12, weight: .semibold))
+                    .font(SonaFont.sized(12, weight: .semibold))
                     .frame(width: LyricStripMetrics.chevronSize, height: LyricStripMetrics.chevronSize)
                     .foregroundStyle(.white.opacity(0.5))
                     .flipsForRightToLeftLayoutDirection(true)
@@ -457,7 +457,7 @@ struct PlayerLyricsStatus: View {
             .accessibilityIdentifier("nowPlaying.changeLyricsProvider")
             Spacer(minLength: 0)
         }
-        .font(AppFont.text(.headline))
+        .font(SonaFont.text(.headline))
         .frame(height: 26)
         .offset(y: 6)
     }

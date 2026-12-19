@@ -8,9 +8,9 @@ struct SingSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Sing").font(AppFont.text(.title2, weight: .bold))
+            Text("Sing").font(SonaFont.text(.title2, weight: .bold))
             Text("Slide up for the vocals only, down for the beat only. The sound runs about 2.6 seconds behind while the voice is separated, and the lyrics follow it.")
-                .font(AppFont.text(.subheadline)).foregroundStyle(.secondary)
+                .font(SonaFont.text(.subheadline)).foregroundStyle(.secondary)
             Picker("Voice model", selection: $sing.kind) {
                 Text("Light · \(sing.megabytes(of: .light)) MB").tag(SingModelFiles.Kind.light)
                 Text("Full · \(sing.megabytes(of: .full)) MB").tag(SingModelFiles.Kind.full)
@@ -19,11 +19,11 @@ struct SingSheet: View {
             switch sing.model {
             case .missing, .failed:
                 if case .failed(let message) = sing.model {
-                    Text(message).font(AppFont.text(.footnote)).foregroundStyle(.red)
+                    Text(message).font(SonaFont.text(.footnote)).foregroundStyle(.red)
                 }
                 Button { sing.download(sing.kind) } label: {
                     Text("Download voice model · \(sing.megabytes(of: sing.kind)) MB")
-                        .font(AppFont.text(.headline))
+                        .font(SonaFont.text(.headline))
                         .foregroundStyle(Color.black)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
@@ -40,13 +40,13 @@ struct SingSheet: View {
                         Spacer()
                         Label("Vocals", systemImage: "mic")
                     }
-                    .font(AppFont.text(.caption)).foregroundStyle(.secondary)
+                    .font(SonaFont.text(.caption)).foregroundStyle(.secondary)
                     Slider(value: $sing.level, in: 0...1)
                         .disabled(!sing.enabled)
                 }
                 status
                 Button(role: .destructive) { sing.removeModel(sing.kind) } label: {
-                    Text("Remove voice model").font(AppFont.text(.footnote)).foregroundStyle(Color.red)
+                    Text("Remove voice model").font(SonaFont.text(.footnote)).foregroundStyle(Color.red)
                 }
                 .buttonStyle(.plain)
             }
@@ -70,7 +70,7 @@ struct SingSheet: View {
                     }
                     Text(sing.control.report).font(.caption2.monospaced()).foregroundStyle(.tertiary)
                 }
-                .font(AppFont.text(.footnote))
+                .font(SonaFont.text(.footnote))
             }
     }
 }

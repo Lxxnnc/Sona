@@ -103,12 +103,12 @@ struct AlertHeader: View {
     var body: some View {
         VStack(spacing: 4) {
             Text(title)
-                .font(AppFont.text(.headline))
+                .font(SonaFont.text(.headline))
                 .foregroundStyle(.primary)
                 .accessibilityAddTraits(.isHeader)
             if let message {
                 Text(message)
-                    .font(AppFont.text(.footnote))
+                    .font(SonaFont.text(.footnote))
                     .foregroundStyle(isError ? Color.red : Color.primary)
             }
         }
@@ -185,7 +185,7 @@ struct AlertTextField: View {
         .submitLabel(submitLabel)
         .onSubmit(onSubmit)
         .disabled(!enabled)
-        .font(AppFont.text(.subheadline))
+        .font(SonaFont.text(.subheadline))
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -207,11 +207,11 @@ struct AlertChoiceRow: View {
                     // Explicit label colours: inside the action style `.primary` would resolve to
                     // the accent the actions are tinted with (Android: onSurface, and 55 % of it).
                     Text(label)
-                        .font(AppFont.text(.subheadline))
+                        .font(SonaFont.text(.subheadline))
                         .foregroundStyle(Color(.label))
                     if let detail {
                         Text(detail)
-                            .font(AppFont.text(.caption))
+                            .font(SonaFont.text(.caption))
                             .foregroundStyle(Color(.label).opacity(0.55))
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -219,7 +219,7 @@ struct AlertChoiceRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if checked {
                     Image(systemName: "checkmark")
-                        .font(AppFont.text(.subheadline, weight: .semibold))
+                        .font(SonaFont.text(.subheadline, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
                         .accessibilityHidden(true)
                 }
@@ -311,7 +311,7 @@ struct LastfmLoginAlert: View {
                 if showAPIFields {
                     VStack(spacing: 8) {
                         Link("Get API Key & Secret", destination: URL(string: "https://www.last.fm/api/account/create")!)
-                            .font(AppFont.text(.caption, weight: .medium))
+                            .font(SonaFont.text(.caption, weight: .medium))
                         AlertTextField(placeholder: "API Key", text: $apiKey, enabled: !loading, submitLabel: .next) {
                             focus = .apiSecret
                         }
@@ -338,7 +338,7 @@ struct LastfmLoginAlert: View {
                     showAPIFields.toggle()
                 } label: {
                     Text(showAPIFields ? "Hide API settings" : "API key & endpoint")
-                        .font(AppFont.text(.caption, weight: .medium))
+                        .font(SonaFont.text(.caption, weight: .medium))
                         .foregroundStyle(Color.accentColor)
                 }
                 .disabled(loading)

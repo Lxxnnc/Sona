@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 /// The app's one font: the system's in one of its designs, or a font file the person imported.
 /// Read once at launch, so a change takes effect after a restart.
-enum AppFont {
+enum SonaFont {
     enum Choice: String, CaseIterable, Identifiable {
         case standard, rounded, serif, monospaced, imported
         var id: String { rawValue }

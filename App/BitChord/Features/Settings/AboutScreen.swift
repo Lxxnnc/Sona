@@ -82,10 +82,10 @@ struct AboutScreen: View {
                 .accessibilityHidden(true)
 
             Text("BitChord")
-                .font(AppFont.text(.title2, weight: .bold))
+                .font(SonaFont.text(.title2, weight: .bold))
 
             Text("Maintained by K Karthik (K007-K)")
-                .font(AppFont.text(.subheadline))
+                .font(SonaFont.text(.subheadline))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)

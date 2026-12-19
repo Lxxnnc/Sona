@@ -272,9 +272,9 @@ private struct PickAction: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: symbol)
-                    .font(AppFont.sized(19, weight: .semibold))
+                    .font(SonaFont.sized(19, weight: .semibold))
                 Text(title)
-                    .font(AppFont.text(.headline, weight: .bold))
+                    .font(SonaFont.text(.headline, weight: .bold))
                     .lineLimit(1)
             }
             .foregroundStyle(foreground)

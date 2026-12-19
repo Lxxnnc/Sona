@@ -75,7 +75,7 @@ struct OnboardingScreen: View {
                 .accessibilityHidden(true)
 
             Text("Millions of songs, played properly")
-                .font(AppFont.text(.largeTitle, weight: .bold))
+                .font(SonaFont.text(.largeTitle, weight: .bold))
                 .multilineTextAlignment(.center)
 
             VStack(alignment: .leading, spacing: 16) {
@@ -111,17 +111,17 @@ struct OnboardingScreen: View {
         VStack(spacing: 18) {
             Spacer(minLength: 20)
             Image(systemName: "person.crop.circle")
-                .font(AppFont.sized(56, weight: .light))
+                .font(SonaFont.sized(56, weight: .light))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
 
             Text("What should we call you?")
-                .font(AppFont.text(.title, weight: .bold))
+                .font(SonaFont.text(.title, weight: .bold))
                 .multilineTextAlignment(.center)
 
             TextField("Your name", text: $name)
                 .textFieldStyle(.plain)
-                .font(AppFont.text(.title3))
+                .font(SonaFont.text(.title3))
                 .multilineTextAlignment(.center)
                 .padding(.vertical, 14)
                 .padding(.horizontal, 18)
@@ -131,7 +131,7 @@ struct OnboardingScreen: View {
                 .onSubmit(saveNameAndContinue)
 
             Text("Friends see this when you Listen Together. You can change it later in Settings.")
-                .font(AppFont.text(.footnote))
+                .font(SonaFont.text(.footnote))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
 
@@ -146,16 +146,16 @@ struct OnboardingScreen: View {
         VStack(spacing: 18) {
             Spacer(minLength: 20)
             Image(systemName: "music.note.house")
-                .font(AppFont.sized(56, weight: .light))
+                .font(SonaFont.sized(56, weight: .light))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
 
             Text("Connect your YouTube Music account")
-                .font(AppFont.text(.title, weight: .bold))
+                .font(SonaFont.text(.title, weight: .bold))
                 .multilineTextAlignment(.center)
 
             Text("Bring your library, playlists, and mixes with you, and start a Listen Together party with friends.")
-                .font(AppFont.text(.body))
+                .font(SonaFont.text(.body))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
 
@@ -182,13 +182,13 @@ struct OnboardingScreen: View {
     private func featureRow(_ symbol: String, _ title: String, _ detail: String) -> some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: symbol)
-                .font(AppFont.text(.title3, weight: .semibold))
+                .font(SonaFont.text(.title3, weight: .semibold))
                 .foregroundStyle(Color.accentColor)
                 .frame(width: 30)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(AppFont.text(.headline))
-                Text(detail).font(AppFont.text(.subheadline)).foregroundStyle(.secondary)
+                Text(title).font(SonaFont.text(.headline))
+                Text(detail).font(SonaFont.text(.subheadline)).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)
@@ -197,7 +197,7 @@ struct OnboardingScreen: View {
     private func primaryButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(AppFont.text(.headline))
+                .font(SonaFont.text(.headline))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 4)
         }
@@ -208,7 +208,7 @@ struct OnboardingScreen: View {
         Button("Back") { step = max(0, step - 1) }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
-            .font(AppFont.text(.callout))
+            .font(SonaFont.text(.callout))
             .padding(.bottom, 4)
     }
 

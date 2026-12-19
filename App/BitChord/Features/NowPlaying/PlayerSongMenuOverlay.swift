@@ -599,12 +599,12 @@ struct FrostedMenuQuickTile: View {
         let ink: Color = colorScheme == .dark ? .white : .black
         VStack(spacing: 5) {
             Image(systemName: symbol)
-                .font(AppFont.sized(20, weight: .regular))
+                .font(SonaFont.sized(20, weight: .regular))
                 .foregroundStyle(highlighted ? ink : ink.opacity(0.90))
                 .artworkInk(darkMenu: true)
                 .frame(height: 22)
             Text(label)
-                .font(AppFont.sized(12, weight: .medium))
+                .font(SonaFont.sized(12, weight: .medium))
                 .foregroundStyle(ink.opacity(highlighted ? 0.96 : 0.80))
                 .artworkInk(darkMenu: true)
                 .lineLimit(1)
@@ -728,20 +728,20 @@ struct FrostedMenuRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
-                    .font(AppFont.sized(18, weight: .regular))
+                    .font(SonaFont.sized(18, weight: .regular))
                     .foregroundStyle((tint ?? ink.opacity(0.90)).opacity(enabled ? 1 : 0.38))
                     .artworkInk(darkMenu: true)
                     .frame(width: 24)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(label)
-                        .font(AppFont.sized(16, weight: .regular))
+                        .font(SonaFont.sized(16, weight: .regular))
                         .foregroundStyle(ink.opacity(enabled ? 0.92 : 0.38))
                         .artworkInk(darkMenu: true)
                         .lineLimit(labelLines)
                     if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)
-                            .font(AppFont.sized(13, weight: .regular))
+                            .font(SonaFont.sized(13, weight: .regular))
                             .foregroundStyle(ink.opacity(enabled ? 0.58 : 0.30))
                             .artworkInk(darkMenu: true)
                             .lineLimit(1)
@@ -750,7 +750,7 @@ struct FrostedMenuRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let value, !value.isEmpty {
                     Text(value)
-                        .font(AppFont.sized(14, weight: .regular))
+                        .font(SonaFont.sized(14, weight: .regular))
                         .foregroundStyle((valueColor ?? ink.opacity(0.62)).opacity(enabled ? 1 : 0.38))
                         .lineLimit(1)
                 }
@@ -777,11 +777,11 @@ struct FrostedMenuLoadingRow: View {
         let ink: Color = colorScheme == .dark ? .white : .black
         HStack(spacing: 12) {
             Image(systemName: symbol)
-                .font(AppFont.sized(18, weight: .regular))
+                .font(SonaFont.sized(18, weight: .regular))
                 .foregroundStyle(ink.opacity(0.45))
                 .frame(width: 24)
             Text(label)
-                .font(AppFont.sized(16, weight: .regular))
+                .font(SonaFont.sized(16, weight: .regular))
                 .foregroundStyle(ink.opacity(0.45))
                 .frame(maxWidth: .infinity, alignment: .leading)
             ProgressView()

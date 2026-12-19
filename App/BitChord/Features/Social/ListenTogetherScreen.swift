@@ -75,7 +75,7 @@ struct ListenTogetherPage: View {
             if let message = model.pageError {
                 Section {
                     Text(message)
-                        .font(AppFont.text(.subheadline))
+                        .font(SonaFont.text(.subheadline))
                         .foregroundStyle(.red)
                         .listRowBackground(Color.clear)
                         .accessibilityIdentifier("party.error")
@@ -161,7 +161,7 @@ struct ListenTogetherPage: View {
                     Text(L10n.listenTogetherCustomServer)
                         .foregroundStyle(.primary)
                     Text(model.customServer.isEmpty ? L10n.listenTogetherUsingDefault : model.customServer)
-                        .font(AppFont.text(.subheadline))
+                        .font(SonaFont.text(.subheadline))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -174,7 +174,7 @@ struct ListenTogetherPage: View {
                     ProgressView()
                 } else {
                     Image(systemName: AppSymbol.chevronRight)
-                        .font(AppFont.text(.footnote, weight: .semibold))
+                        .font(SonaFont.text(.footnote, weight: .semibold))
                         .foregroundStyle(.tertiary)
                         .flipsForRightToLeftLayoutDirection(true)
                 }
@@ -301,7 +301,7 @@ private struct InAPartySections: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L10n.listenTogetherPartySize)
                         Text(L10n.listenTogetherHostControls)
-                            .font(AppFont.text(.subheadline))
+                            .font(SonaFont.text(.subheadline))
                             .foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)
@@ -315,7 +315,7 @@ private struct InAPartySections: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(L10n.listenTogetherHostOnly)
                             Text(L10n.listenTogetherHostOnlySubtitle)
-                                .font(AppFont.text(.subheadline))
+                                .font(SonaFont.text(.subheadline))
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -400,7 +400,7 @@ private struct PartyMemberRow: View {
                     // "Away" rather than "offline": the server holds the slot through a grace period.
                     if !member.connected {
                         Text(L10n.listenTogetherAway)
-                            .font(AppFont.text(.subheadline))
+                            .font(SonaFont.text(.subheadline))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -429,7 +429,7 @@ struct PartyBadge: View {
 
     var body: some View {
         Text(text)
-            .font(AppFont.text(.caption, weight: .semibold))
+            .font(SonaFont.text(.caption, weight: .semibold))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
@@ -482,7 +482,7 @@ struct PartyRow: View {
                     Text(title).foregroundStyle(.primary)
                     if let subtitle {
                         Text(subtitle)
-                            .font(AppFont.text(.subheadline))
+                            .font(SonaFont.text(.subheadline))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -499,7 +499,7 @@ struct PartyRowIcon: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(AppFont.text(.body))
+            .font(SonaFont.text(.body))
             .foregroundStyle(Color.accentColor)
             .frame(width: 26)
             .accessibilityHidden(true)
@@ -531,9 +531,9 @@ private struct ServerConnectionLine: View {
             if spinner {
                 ProgressView().controlSize(.mini)
             } else if let symbol {
-                Image(systemName: symbol).font(AppFont.text(.caption))
+                Image(systemName: symbol).font(SonaFont.text(.caption))
             }
-            Text(text).font(AppFont.text(.caption)).lineLimit(1)
+            Text(text).font(SonaFont.text(.caption)).lineLimit(1)
         }
         .foregroundStyle(tint)
         .accessibilityElement(children: .combine)

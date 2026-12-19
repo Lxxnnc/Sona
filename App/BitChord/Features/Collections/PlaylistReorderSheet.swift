@@ -54,22 +54,13 @@ struct PlaylistReorderView: View {
             .accessibilityLabel(L10n.cancel)
             .accessibilityIdentifier("playlistReorder.cancel")
             VStack(alignment: .leading, spacing: 2) {
-                Text(resolvedTitle)
-                    .font(AppFont.text(.title3, weight: .bold))
-                    .lineLimit(1)
+                Text(L10n.reorderSongs)
+                    .font(.title3.bold())
                     .accessibilityAddTraits(.isHeader)
-                if !subtitle.isEmpty {
-                    HStack(spacing: 6) {
-                        Text(subtitle)
-                            .font(AppFont.text(.subheadline))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        if store.isPageLoading(item.browseId) {
-                            ProgressView()
-                                .controlSize(.mini)
-                        }
-                    }
-                }
+                Text(page.title)
+                    .font(.subheadline)
+                    .foregroundStyle(palette.onBackgroundVariantColor)
+                    .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button {
@@ -88,8 +79,8 @@ struct PlaylistReorderView: View {
                         if saving { ProgressView().tint(palette.onBackgroundColor) }
                     }
             }
-            .font(AppFont.text(.body, weight: .semibold))
-            .accessibilityIdentifier("playlistReorder.done")
+            .disabled(!canSave)
+            .accessibilityIdentifier("playlistReorder.save")
         }
         .buttonStyle(.plain)
         .padding(.leading, 8)

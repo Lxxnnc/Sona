@@ -312,7 +312,6 @@ struct NowPlayingScreen: View {
 
 /// One tall column that is the player, the lyrics and the queue in turn.
 private struct PortraitPlayer: View {
-    @AppStorage("shaderPlayerID") private var shaderPlayerID = ""
     let song: Song
     let model: NowPlayingModel
     let size: CGSize
@@ -535,18 +534,6 @@ private struct PortraitPlayer: View {
                     EmptyView()
                 }
             }
-            if fillsWindow, main, !shaderPlayerID.isEmpty {
-                PlayerShaderBackdrop(
-                    shaderID: shaderPlayerID,
-                    artwork: model.artwork.image,
-                    trackID: song.videoId,
-                    isPlaying: player.isPlaying,
-                    position: player.engine.position,
-                    duration: player.duration,
-                    accent: AppAccent.shared.color
-                )
-                .allowsHitTesting(false)
-            }
             // Wide portrait windows keep the same blur behind the centered sleeve, lyrics and queue.
             PlayerArtworkBlurBackdrop(url: url, palettes: app.palettes)
                 .opacity(main && fillsWindow && settings.playerTheme != .simple ? 0 : 1)
@@ -647,7 +634,6 @@ private struct PortraitPlayer: View {
                         .docked(open: rect, shape: ArtworkShape(corner: main ? 8 : 6, castsShadow: image != nil), pose: pose)
                         .animation(reduceAnimation ? nil : .spring(response: 0.55, dampingFraction: 0.62), value: player.playWhenReady)
                         .transition(.opacity)
-                        .opacity(main && ShaderCoverPolicy.hidesCard(shaderID: shaderPlayerID) ? 0 : 1)
                         .allowsHitTesting(false)
                     }
                     ArtworkFootOverlay(
@@ -671,7 +657,7 @@ private struct PortraitPlayer: View {
                                                 controlsLocked: false, rightToLeft: layoutDirection == .rightToLeft) == .next
             let enabled = towardsNext ? player.hasNext : player.hasPrevious
             Image(systemName: towardsNext ? "forward.fill" : "backward.fill")
-                .font(AppFont.text(.footnote))
+                .font(.footnote)
                 .foregroundStyle(.white)
                 .opacity(min(travel / PlayerSkipSwipe.threshold, 1) * (enabled ? 0.85 : 0.3))
                 .offset(y: NowPlayingLayout.artTitleGap / 2 + 8)

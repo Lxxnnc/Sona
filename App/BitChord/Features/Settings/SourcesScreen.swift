@@ -244,12 +244,12 @@ private struct SourceRow: View {
                             .lineLimit(large ? 3 : 1)
                         if onEdit != nil && !isEditing {
                             Image(systemName: "chevron.forward")
-                                .font(AppFont.text(.caption2, weight: .semibold))
+                                .font(SonaFont.text(.caption2, weight: .semibold))
                                 .foregroundStyle(.tertiary)
                         }
                     }
                     Text(status)
-                        .font(AppFont.text(.subheadline))
+                        .font(SonaFont.text(.subheadline))
                         .foregroundStyle(statusIsError ? Color.red : Color.secondary)
                         .lineLimit(large ? nil : 2)
                 }
@@ -270,7 +270,7 @@ private struct SourceRow: View {
                     .tint(AppTheme.switchTint)
             } else {
                 Text(L10n.alwaysOn)
-                    .font(AppFont.text(.subheadline))
+                    .font(SonaFont.text(.subheadline))
                     .foregroundStyle(.secondary)
             }
         }
@@ -298,14 +298,14 @@ private struct AddSourceRow: View {
             HStack(spacing: 0) {
                 Spacer().frame(width: 24)
                 Image(systemName: "plus")
-                    .font(AppFont.sized(17, weight: .semibold))
+                    .font(SonaFont.sized(17, weight: .semibold))
                     .foregroundStyle(Color.accentColor)
                     .frame(width: SettingsMetrics.iconSize)
                 Spacer().frame(width: SettingsMetrics.iconGap)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.addAddon).foregroundStyle(Color.accentColor)
                     Text(L10n.addAddonDetail)
-                        .font(AppFont.text(.subheadline))
+                        .font(SonaFont.text(.subheadline))
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }

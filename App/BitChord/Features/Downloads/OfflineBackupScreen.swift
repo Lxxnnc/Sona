@@ -336,7 +336,7 @@ private struct CachedSongsPage: View {
             }
             if !songs.isEmpty {
                 Text(metadata)
-                    .font(AppFont.text(.caption, weight: .medium))
+                    .font(SonaFont.text(.caption, weight: .medium))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.top, 5)
@@ -425,7 +425,7 @@ private struct CachedSongsPage: View {
                         Text(L10n.cachedSongPartial).foregroundStyle(.orange)
                     }
                 }
-                .font(AppFont.text(.caption))
+                .font(SonaFont.text(.caption))
                 .padding(.leading, 4)
                 Spacer(minLength: 0)
                 CacheDownloadButton(rows: [row], folder: false)
@@ -445,7 +445,7 @@ private struct CachedSongsPage: View {
                     .padding(.horizontal, tab == .artists ? 8 : 0)
                 Text(section.id.title).font(CollectionsType.title).lineLimit(1).padding(.top, 8)
                 Text(storageSummary(count: section.rows.count, bytes: section.bytes))
-                    .font(AppFont.text(.footnote)).foregroundStyle(.secondary).lineLimit(1)
+                    .font(SonaFont.text(.footnote)).foregroundStyle(.secondary).lineLimit(1)
             }
             .padding(4)
         }
@@ -479,7 +479,7 @@ private struct CachedSongsPage: View {
                     showNavTitle = $0
                 }
             Text(DownloadsText.offlineBackupSubtitle)
-                .font(AppFont.text(.body))
+                .font(SonaFont.text(.body))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .padding(.horizontal, 10)
@@ -499,16 +499,16 @@ private struct CachedSongsPage: View {
                     .frame(width: 50, height: 50)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(section.id.title).font(AppFont.text(.callout, weight: .semibold)).lineLimit(1)
+                    Text(section.id.title).font(SonaFont.text(.callout, weight: .semibold)).lineLimit(1)
                     if tab == .albums, let artist = section.rows.first?.song.artist, !artist.isEmpty {
-                        Text(artist).font(AppFont.text(.footnote)).foregroundStyle(.secondary).lineLimit(1)
+                        Text(artist).font(SonaFont.text(.footnote)).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Text(storageSummary(count: section.rows.count, bytes: section.bytes))
-                        .font(AppFont.text(.footnote)).foregroundStyle(.secondary)
+                        .font(SonaFont.text(.footnote)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: AppSymbol.chevronRight)
-                    .font(AppFont.text(.footnote, weight: .semibold))
+                    .font(SonaFont.text(.footnote, weight: .semibold))
                     .foregroundStyle(.tertiary)
             }
             .padding(.horizontal, AppTheme.gutter)
@@ -596,7 +596,7 @@ private struct CachedSongRow: View {
                         .foregroundStyle(.secondary)
                         if !row.isComplete {
                             Text(L10n.cachedSongPartial)
-                                .font(AppFont.text(.caption, weight: .semibold))
+                                .font(SonaFont.text(.caption, weight: .semibold))
                                 .foregroundStyle(.orange)
                                 .layoutPriority(1)
                         }
@@ -620,7 +620,7 @@ private struct CachedSongRow: View {
             CacheDownloadButton(rows: [row], folder: false)
             MenuAnchorButton(showsPreviewCard: false, action: showMenu) {
                 Image(systemName: AppSymbol.more)
-                    .font(AppFont.sized(16, weight: .bold))
+                    .font(SonaFont.sized(16, weight: .bold))
                     .rotationEffect(.degrees(90))
                     .foregroundStyle(.secondary)
                     .frame(width: 44, height: 44)

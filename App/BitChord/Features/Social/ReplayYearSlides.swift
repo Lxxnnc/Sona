@@ -145,7 +145,7 @@ private struct YearOpenerSlide: View {
                 let digits = Array(String(year.year))
                 ForEach(Array(digits.enumerated()), id: \.offset) { index, ch in
                     Text(String(ch))
-                        .font(AppFont.sized(112, weight: .black))
+                        .font(SonaFont.sized(112, weight: .black))
                         .tracking(-3)
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.6), radius: 14, y: 4)
@@ -159,7 +159,7 @@ private struct YearOpenerSlide: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         Spacer().frame(height: 12)
         Text(ReplayYearStrings.openerDetail)
-            .font(AppFont.sized(19, weight: .medium))
+            .font(SonaFont.sized(19, weight: .medium))
             .foregroundStyle(.white.opacity(0.8))
             .slideEnter(clock: clock, start: reveal + 300)
         Spacer().frame(height: 8)
@@ -302,7 +302,7 @@ private struct YearMinutesSlide: View {
                 .scaleEffect(punchScale, anchor: .leading)
 
                 Text(ReplayYearStrings.minutesWord(count: Int(max(0, summary.minutes))))
-                    .font(AppFont.sized(40, weight: .black))
+                    .font(SonaFont.sized(40, weight: .black))
                     .tracking(-1.5)
                     .foregroundStyle(accent)
                     .slideEnter(clock: clock, start: reveal + 250)
@@ -346,7 +346,7 @@ private struct YearBusiestDaySlide: View {
             )
             Spacer().frame(height: 10)
             Text(replayFormatDay(busiest, locale: ReplayText.locale))
-                .font(AppFont.sized(56, weight: .black))
+                .font(SonaFont.sized(56, weight: .black))
                 .tracking(-2.2)
                 .foregroundStyle(accent)
                 .minimumScaleFactor(0.6)
@@ -357,7 +357,7 @@ private struct YearBusiestDaySlide: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Spacer().frame(height: 14)
             Text(ReplayYearStrings.busiestMinutes(replayGrouped(year.summary.busiestDayMs / 60_000)))
-                .font(AppFont.sized(19, weight: .semibold))
+                .font(SonaFont.sized(19, weight: .semibold))
                 .slideEnter(clock: clock, start: reveal + 500)
             if let song = year.data.busiestDaySong {
                 Spacer().frame(height: 10)
@@ -370,7 +370,7 @@ private struct YearBusiestDaySlide: View {
                         pixels: ArtworkSize.row
                     )
                     Text(ReplayYearStrings.busiestSong(song.title))
-                        .font(AppFont.sized(18, weight: .medium))
+                        .font(SonaFont.sized(18, weight: .medium))
                         .lineLimit(2)
                 }
                 .slideEnter(clock: clock, start: reveal + 850)
@@ -396,7 +396,7 @@ private struct YearActivityGrid: View {
             VStack(spacing: 0) {
                 ForEach(0..<12, id: \.self) { m in
                     Text(m < labels.count ? labels[m] : "")
-                        .font(AppFont.sized(10, weight: .bold))
+                        .font(SonaFont.sized(10, weight: .bold))
                         .foregroundStyle(.white.opacity(0.6))
                         .frame(maxHeight: .infinity)
                         .slideEnter(clock: clock, start: 200 + Int64(m) * 70, fromY: 0, fromX: -12)
@@ -541,7 +541,7 @@ private struct YearClockSlide: View {
                     }
                 }
                 Text(ReplayText.hour(peak))
-                    .font(AppFont.sized(32, weight: .black))
+                    .font(SonaFont.sized(32, weight: .black))
                     .tracking(-1)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
@@ -553,7 +553,7 @@ private struct YearClockSlide: View {
 
             let info = ReplayYearStrings.personality(personality)
             Text(info.title)
-                .font(AppFont.sized(46, weight: .black))
+                .font(SonaFont.sized(46, weight: .black))
                 .tracking(-1.5)
                 .foregroundStyle(accent)
                 .lineLimit(1)
@@ -561,7 +561,7 @@ private struct YearClockSlide: View {
                 .slideEnter(clock: clock, start: reveal + 650, fromY: 0, fromScale: 0.5, haptic: .tap)
             Spacer().frame(height: 8)
             Text(info.detail)
-                .font(AppFont.sized(19, weight: .semibold))
+                .font(SonaFont.sized(19, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
                 .slideEnter(clock: clock, start: reveal + 1_000)
         }
@@ -679,7 +679,7 @@ private struct YearArtistRevealSlide: View {
             )
             Spacer().frame(height: 8)
             Text("\(ReplayYearStrings.minutesTogether(replayGrouped(top.ms / 60_000)))  ·  \(ReplayText.plays(top.plays))")
-                .font(AppFont.sized(19, weight: .semibold))
+                .font(SonaFont.sized(19, weight: .semibold))
                 .slideEnter(clock: clock, start: reveal + 900)
         }
     }
@@ -690,7 +690,7 @@ private struct YearArtistRevealSlide: View {
         let alpha = (p <= 0 || p >= 1) ? 0.0 : sin(p * .pi)
         let s = clock.reduceMotion ? 1.0 : (0.7 + 0.5 * p)
         return Text("#\(rank)  \(name)")
-            .font(AppFont.sized(32, weight: .black))
+            .font(SonaFont.sized(32, weight: .black))
             .tracking(-1)
             .lineLimit(1)
             .foregroundStyle(.white.opacity(0.9))
@@ -758,7 +758,7 @@ private struct YearRankListSlide: View {
                             .lineLimit(1)
                         if let subtitle = row.subtitle, !subtitle.isEmpty {
                             Text(subtitle)
-                                .font(AppFont.sized(14, weight: .medium))
+                                .font(SonaFont.sized(14, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.7))
                                 .lineLimit(1)
                         }
@@ -829,7 +829,7 @@ private struct YearSongRevealSlide: View {
                     .frame(width: 230, height: 230)
                     .overlay {
                         Text(verbatim: "?")
-                            .font(AppFont.sized(110, weight: .black))
+                            .font(SonaFont.sized(110, weight: .black))
                             .foregroundStyle(.white.opacity(0.75))
                     }
                     .scaleEffect(mysteryScale)
@@ -864,18 +864,18 @@ private struct YearSongRevealSlide: View {
                 reduceMotion: clock.reduceMotion
             )
             Text(String(song.title.prefix(shownChars)))
-                .font(AppFont.sized(40, weight: .black))
+                .font(SonaFont.sized(40, weight: .black))
                 .tracking(-1.2)
                 .lineLimit(2)
                 .minimumScaleFactor(0.6)
             Text(song.artist)
-                .font(AppFont.sized(21, weight: .semibold))
+                .font(SonaFont.sized(21, weight: .semibold))
                 .foregroundStyle(accent)
                 .lineLimit(1)
                 .slideEnter(clock: clock, start: reveal + 600)
             Spacer().frame(height: 6)
             Text(ReplayYearStrings.playedTimes(count: top.plays, formatted: replayGrouped(Int64(top.plays))))
-                .font(AppFont.sized(19, weight: .semibold))
+                .font(SonaFont.sized(19, weight: .semibold))
                 .slideEnter(clock: clock, start: reveal + 900)
         }
     }
@@ -933,7 +933,7 @@ private struct YearMonthsSlide: View {
                 ForEach(Array(tops.enumerated()), id: \.element.id) { index, top in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(monthAbbrev(top.month.month))
-                            .font(AppFont.sized(28, weight: .black))
+                            .font(SonaFont.sized(28, weight: .black))
                             .foregroundStyle(accent)
                         YearCoverView(
                             url: top.song.song.thumbnailUrl,
@@ -944,7 +944,7 @@ private struct YearMonthsSlide: View {
                             elevated: true
                         )
                         Text(top.song.song.title)
-                            .font(AppFont.sized(15, weight: .bold))
+                            .font(SonaFont.sized(15, weight: .bold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                     }
@@ -1026,7 +1026,7 @@ private struct YearDiscoverySlide: View {
                         format: replayGrouped
                     )
                     Text(stat.word)
-                        .font(AppFont.sized(28, weight: .black))
+                        .font(SonaFont.sized(28, weight: .black))
                         .tracking(-0.5)
                 }
                 .slideEnter(clock: clock, start: start, fromY: 0, fromX: -160)
@@ -1070,7 +1070,7 @@ private struct YearSummarySlide: View {
                 .slideSlam(clock: clock, start: 200, fromScale: 1.8)
             }
             Text(ReplayYearStrings.summaryTitle(String(year.year)))
-                .font(AppFont.sized(42, weight: .black))
+                .font(SonaFont.sized(42, weight: .black))
                 .tracking(-1.5)
                 .lineLimit(2)
                 .minimumScaleFactor(0.6)
@@ -1117,18 +1117,18 @@ private struct YearSummarySlide: View {
     private func summaryColumn(title: String, names: [String], start: Int64, accent: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(AppFont.sized(14, weight: .bold))
+                .font(SonaFont.sized(14, weight: .bold))
                 .foregroundStyle(.white.opacity(0.7))
                 .slideEnter(clock: clock, start: start)
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(names.enumerated()), id: \.offset) { index, name in
                     HStack(spacing: 0) {
                         Text("\(index + 1)")
-                            .font(AppFont.sized(17, weight: .black))
+                            .font(SonaFont.sized(17, weight: .black))
                             .foregroundStyle(accent)
                             .frame(width: 20, alignment: .leading)
                         Text(name)
-                            .font(AppFont.sized(17, weight: .bold))
+                            .font(SonaFont.sized(17, weight: .bold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                     }
@@ -1141,10 +1141,10 @@ private struct YearSummarySlide: View {
     private func summaryStat(label: String, value: String, start: Int64) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(AppFont.sized(14, weight: .bold))
+                .font(SonaFont.sized(14, weight: .bold))
                 .foregroundStyle(.white.opacity(0.7))
             Text(value)
-                .font(AppFont.sized(30, weight: .black))
+                .font(SonaFont.sized(30, weight: .black))
                 .tracking(-0.8)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)

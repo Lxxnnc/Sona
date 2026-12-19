@@ -181,10 +181,10 @@ struct WidgetsScreen: View {
             } header: {
                 Label("Home Screen Previews", systemImage: "iphone")
                     .textCase(nil)
-                    .font(AppFont.text(.subheadline, weight: .semibold))
+                    .font(SonaFont.text(.subheadline, weight: .semibold))
             } footer: {
                 Text("Selecting a style above updates all Home Screen BitChord widgets automatically.")
-                    .font(AppFont.text(.footnote))
+                    .font(SonaFont.text(.footnote))
             }
 
             // MARK: - Lock Screen Previews
@@ -217,7 +217,7 @@ struct WidgetsScreen: View {
                     VStack(spacing: 5) {
                         LockInlineWidgetView(snapshot: previewSnapshot, lockStyle: selectedLockStyle, canvas: .inline)
                         Text("Above Clock (Inline)")
-                            .font(AppFont.text(.caption2, weight: .medium))
+                            .font(SonaFont.text(.caption2, weight: .medium))
                             .foregroundStyle(.white.opacity(0.75))
                     }
 
@@ -226,14 +226,14 @@ struct WidgetsScreen: View {
                             LockCircularWidgetView(snapshot: previewSnapshot, art: previewArt, lockStyle: selectedLockStyle, canvas: .inline)
                                 .frame(width: 58, height: 58)
                             Text("Circular")
-                                .font(AppFont.text(.caption2, weight: .medium))
+                                .font(SonaFont.text(.caption2, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.85))
                         }
                         VStack(spacing: 6) {
                             LockRectangularWidgetView(snapshot: previewSnapshot, art: previewArt, lockStyle: selectedLockStyle, canvas: .inline)
                                 .frame(width: 214, height: 64)
                             Text("Bar")
-                                .font(AppFont.text(.caption2, weight: .medium))
+                                .font(SonaFont.text(.caption2, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.85))
                         }
                     }
@@ -253,10 +253,10 @@ struct WidgetsScreen: View {
             } header: {
                 Label("Lock Screen Previews", systemImage: "lock.iphone")
                     .textCase(nil)
-                    .font(AppFont.text(.subheadline, weight: .semibold))
+                    .font(SonaFont.text(.subheadline, weight: .semibold))
             } footer: {
                 Text("Long-press your Lock Screen → **Customize** → tap above the clock for **Inline**, or below the clock for **Circular** & **Bar**. Selecting a style above updates all Lock Screen BitChord widgets.")
-                    .font(AppFont.text(.footnote))
+                    .font(SonaFont.text(.footnote))
             }
 
             // MARK: - Reload & Diagnostics
@@ -269,14 +269,14 @@ struct WidgetsScreen: View {
                         Spacer()
                         if refreshNotice != nil {
                             Text("Sent")
-                                .font(AppFont.text(.caption, weight: .semibold))
+                                .font(SonaFont.text(.caption, weight: .semibold))
                                 .foregroundStyle(.green)
                         }
                     }
                 }
             } footer: {
                 Text(refreshNotice ?? "Widgets refresh automatically when playback changes or BitChord moves to the background.")
-                    .font(AppFont.text(.footnote))
+                    .font(SonaFont.text(.footnote))
             }
         }
         .collectionsListBottomInset()
@@ -338,11 +338,11 @@ struct WidgetsScreen: View {
                         .foregroundStyle(.orange)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Live Activities are disabled for BitChord in iOS Settings.")
-                            .font(AppFont.text(.caption))
+                            .font(SonaFont.text(.caption))
                             .foregroundStyle(.secondary)
                         if let url = URL(string: UIApplication.openSettingsURLString) {
                             Link("Open iOS Settings", destination: url)
-                                .font(AppFont.text(.caption, weight: .semibold))
+                                .font(SonaFont.text(.caption, weight: .semibold))
                         }
                     }
                 }
@@ -351,10 +351,10 @@ struct WidgetsScreen: View {
         } header: {
             Label("Dynamic Island & Live Activity", systemImage: "platter.filled.top.and.arrow.up.iphone")
                 .textCase(nil)
-                .font(AppFont.text(.subheadline, weight: .semibold))
+                .font(SonaFont.text(.subheadline, weight: .semibold))
         } footer: {
             Text("Off by default so iOS uses Apple's built-in Dynamic Island and Lock Screen player. Turn on to show BitChord's custom card with quick Like control.")
-                .font(AppFont.text(.footnote))
+                .font(SonaFont.text(.footnote))
         }
     }
 
@@ -464,10 +464,10 @@ struct WidgetsScreen: View {
         } header: {
             Label("Transparent Idle Background", systemImage: "rectangle.dashed")
                 .textCase(nil)
-                .font(AppFont.text(.subheadline, weight: .semibold))
+                .font(SonaFont.text(.subheadline, weight: .semibold))
         } footer: {
             Text("Long-press your Home Screen until apps jiggle, swipe to an empty page, take a screenshot, and upload it here. Idle widgets automatically blend into your wallpaper using the row and column selected above.")
-                .font(AppFont.text(.footnote))
+                .font(SonaFont.text(.footnote))
         }
     }
 
@@ -500,23 +500,23 @@ struct WidgetsScreen: View {
         Section {
             HStack(spacing: 12) {
                 Image(systemName: "checkmark.seal.fill")
-                    .font(AppFont.text(.title3))
+                    .font(SonaFont.text(.title3))
                     .foregroundStyle(.green)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Widget Data Sync Active")
-                        .font(AppFont.text(.subheadline, weight: .semibold))
+                        .font(SonaFont.text(.subheadline, weight: .semibold))
                     Text("App Group: \(SharedConstants.appGroup)")
-                        .font(AppFont.text(.caption))
+                        .font(SonaFont.text(.caption))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                     if let snap = liveSnapshot {
                         Text("Last synced: \(snap.title) · \(snap.artworkFileName != nil ? "Cover cached" : "Waiting for art")")
-                            .font(AppFont.text(.caption2))
+                            .font(SonaFont.text(.caption2))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     } else {
                         Text("Ready — start playing any track to sync live cover & controls.")
-                            .font(AppFont.text(.caption2))
+                            .font(SonaFont.text(.caption2))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -529,34 +529,34 @@ struct WidgetsScreen: View {
         Section {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(AppFont.sized(22))
+                    .font(SonaFont.sized(22))
                     .foregroundStyle(.orange)
                     .padding(.top, 2)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("App Group container unavailable")
-                        .font(AppFont.text(.subheadline, weight: .semibold))
+                        .font(SonaFont.text(.subheadline, weight: .semibold))
                     Text("The signer stripped the App Group entitlement (`\(SharedConstants.appGroup)`), so iOS blocks BitChord from sharing now-playing data with its widget extension.")
-                        .font(AppFont.text(.caption))
+                        .font(SonaFont.text(.caption))
                         .foregroundStyle(.secondary)
                     Text("Use **TrollStore**, **AltStore**, or **SideStore** (and keep app extensions enabled when prompted) to preserve widget data sharing.")
-                        .font(AppFont.text(.caption))
+                        .font(SonaFont.text(.caption))
                         .foregroundStyle(.secondary)
                     HStack(spacing: 8) {
                         Link(destination: URL(string: "https://github.com/opa334/TrollStore")!) {
                             Label("TrollStore", systemImage: "arrow.up.right")
-                                .font(AppFont.text(.caption, weight: .medium))
+                                .font(SonaFont.text(.caption, weight: .medium))
                                 .foregroundStyle(.orange)
                         }
                         Text("·").foregroundStyle(.tertiary)
                         Link(destination: URL(string: "https://altstore.io")!) {
                             Label("AltStore", systemImage: "arrow.up.right")
-                                .font(AppFont.text(.caption, weight: .medium))
+                                .font(SonaFont.text(.caption, weight: .medium))
                                 .foregroundStyle(.blue)
                         }
                         Text("·").foregroundStyle(.tertiary)
                         Link(destination: URL(string: "https://sidestore.io")!) {
                             Label("SideStore", systemImage: "arrow.up.right")
-                                .font(AppFont.text(.caption, weight: .medium))
+                                .font(SonaFont.text(.caption, weight: .medium))
                                 .foregroundStyle(.purple)
                         }
                     }
@@ -572,10 +572,10 @@ struct WidgetsScreen: View {
     private func previewLabel(title: String, detail: String) -> some View {
         VStack(spacing: 2) {
             Text(title.uppercased())
-                .font(AppFont.text(.caption2, weight: .bold))
+                .font(SonaFont.text(.caption2, weight: .bold))
                 .foregroundStyle(.white.opacity(0.72))
             Text(detail)
-                .font(AppFont.text(.caption))
+                .font(SonaFont.text(.caption))
                 .foregroundStyle(.white.opacity(0.92))
                 .lineLimit(1)
         }
@@ -586,7 +586,7 @@ struct WidgetsScreen: View {
             content()
                 .shadow(color: .black.opacity(0.32), radius: 12, y: 6)
             Text(caption)
-                .font(AppFont.text(.caption2, weight: .medium))
+                .font(SonaFont.text(.caption2, weight: .medium))
                 .foregroundStyle(.white.opacity(0.8))
         }
     }
@@ -674,7 +674,7 @@ private struct LivePillMusicBarPreview: View {
             .shadow(color: .black.opacity(0.32), radius: 12, y: 6)
 
             Text(hasRealSong ? "4×1 Music Bar (Interactive)" : "4×1 Music Bar Pill")
-                .font(AppFont.text(.caption2, weight: .medium))
+                .font(SonaFont.text(.caption2, weight: .medium))
                 .foregroundStyle(.white.opacity(0.8))
         }
         .task(id: player.currentSong?.videoId) {

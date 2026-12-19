@@ -22,11 +22,11 @@ struct AudioPipelineSheet: View {
         VStack(spacing: 0) {
             VStack(spacing: 4) {
                 Text(L10n.audioPipeline)
-                    .font(AppFont.text(.headline))
+                    .font(SonaFont.text(.headline))
                     .foregroundStyle(.white)
                     .accessibilityAddTraits(.isHeader)
                 Text(L10n.audioPipelineSubtitle)
-                    .font(AppFont.text(.footnote))
+                    .font(SonaFont.text(.footnote))
                     .foregroundStyle(.white.opacity(0.7))
             }
             .multilineTextAlignment(.center)
@@ -53,7 +53,7 @@ struct AudioPipelineSheet: View {
                 dismiss()
             } label: {
                 Text(L10n.done)
-                    .font(AppFont.text(.body, weight: .semibold))
+                    .font(SonaFont.text(.body, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .contentShape(Rectangle())
@@ -87,7 +87,7 @@ private struct StageView: View {
         HStack(alignment: .top, spacing: 14) {
             VStack(spacing: 0) {
                 Image(systemName: stage.kind.playerSymbol)
-                    .font(AppFont.sized(11, weight: .semibold))
+                    .font(SonaFont.sized(11, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.75))
                     .frame(width: 23, height: 23)
                     .background(Circle().fill(Color(white: 0.075)))
@@ -100,7 +100,7 @@ private struct StageView: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text(stage.kind.playerTitle)
-                    .font(AppFont.text(.headline))
+                    .font(SonaFont.text(.headline))
                     .foregroundStyle(.white)
                     .frame(minHeight: 23)
                     .accessibilityAddTraits(.isHeader)
@@ -113,7 +113,7 @@ private struct StageView: View {
                             .foregroundStyle(.white.opacity(0.92))
                             .multilineTextAlignment(.trailing)
                     }
-                    .font(AppFont.text(.subheadline))
+                    .font(SonaFont.text(.subheadline))
                     .accessibilityElement(children: .combine)
                 }
             }

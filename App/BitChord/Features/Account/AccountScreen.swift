@@ -406,7 +406,7 @@ struct AccountCard: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 Text(Self.subtitle(signedIn: signedIn, account: account))
-                    .font(AppFont.text(.subheadline))
+                    .font(SonaFont.text(.subheadline))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }

@@ -1,8 +1,8 @@
 import BitChordCore
 import Canvas
 import InnerTube
-import PlaybackQueue
 import PhotosUI
+import PlaybackQueue
 import SwiftUI
 import Theming
 
@@ -36,6 +36,10 @@ struct ArtistScreen: View {
     @State private var loadedListener: String?
     @State private var bar = DetailBarState()
     @State private var activeShelf: HomeShelf?
+    @State private var headerArt: HeaderArt?
+    @State private var renderedVideo: String?
+    @State private var loadedLogo: (url: URL, image: UIImage)?
+    @State private var signature: (request: SignatureRequest, ink: SignatureInk)?
     @State private var custom = ArtistCustomization.shared
     @State private var videoMenu = false
     @State private var logoMenu = false
@@ -46,6 +50,63 @@ struct ArtistScreen: View {
     @State private var pickingLogo = false
     @State private var videoItem: PhotosPickerItem?
     @State private var logoItem: PhotosPickerItem?
+
+    private struct SignatureRequest: Equatable {
+        let browseID: String
+        let name: String
+        let base: URL
+    }
+
+    private func signatureRequest(for page: DetailPage) -> SignatureRequest? {
+        guard settings.signatureAPIEnabled, !page.songs.isLoading, !page.title.isEmpty,
+              let base = ArtistSignatures.baseURL(settings.signatureAPIURL) else { return nil }
+        return SignatureRequest(browseID: page.browseId, name: page.title, base: base)
+    }
+
+    private func ink(for page: DetailPage) -> SignatureInk? {
+        // Wait for the logo decision so a fast signature never jumps from the header into About.
+        guard headerArt?.browseId == page.browseId, let signature,
+              signature.request == signatureRequest(for: page) else { return nil }
+        return signature.ink
+    }
+
+    private struct HeaderArt {
+        let browseId: String
+        let portrait: String?
+        let artwork: AppleArtistArt?
+    }
+
+    private var artwork: AppleArtistArt? {
+        headerArt?.browseId == browseId ? headerArt?.artwork : nil
+    }
+
+    private var canvas: CanvasArtwork? { canvasAllowed ? artwork?.canvas : nil }
+
+    private var colors: AppleArtistArt.Colors? {
+        if let renderedVideo, renderedVideo == canvas?.url, let videoColors = artwork?.videoColors {
+            return videoColors
+        }
+        return artwork?.portraitColors
+    }
+
+    private func playColor(on palette: ArtworkPalette) -> ThemeColor {
+        guard let fill = artwork?.keyColor ?? colors?.accent else { return .white }
+        let original = ThemeColor(argb: fill)
+        // Preserve the editorial color whenever the capsule already stands out against the wash.
+        for step in 0...10 {
+            let candidate = original.mixed(with: palette.onBackground, fraction: Double(step) / 10)
+            if candidate.contrastRatio(over: palette.wash) >= 3 { return candidate }
+        }
+        return palette.onBackground
+    }
+
+    private var canvasAllowed: Bool {
+        !settings.disableArtistVideo && !systemReduceMotion && !settings.reduceAnimation &&
+            model.network.status.isOnline &&
+            CanvasPolicy.isAllowed(animatedCanvas: settings.animatedCanvas,
+                                   canvasOverCellular: settings.canvasOverCellular,
+                                   network: model.network.status)
+    }
 
     private var store: CollectionsStore { CollectionsStore.shared(for: model) }
 
@@ -58,7 +119,12 @@ struct ArtistScreen: View {
 
     var body: some View {
         let page = page
-        ArtworkPaletteReader(artwork: custom.videoFrame(for: browseId) ?? page.thumbnailUrl) { palette in
+        // Motion preferences gate the video only. A still header has its own logo and colors.
+        let requestID = model.network.status.isOnline && !page.songs.isLoading ? page.browseId : nil
+        let signatureID = requestID == nil ? nil : signatureRequest(for: page)
+        let editorial = custom.videoURL(for: browseId) != nil ? nil : colors?.palette(dark: colorScheme == .dark)
+        ArtworkPaletteReader(artwork: editorial == nil ? (custom.videoFrame(for: browseId) ?? portrait(for: page)) : nil) { fallback in
+            let palette = editorial ?? fallback
             GeometryReader { proxy in
                 content(page: page, palette: palette, size: proxy.size)
                     .overlay(alignment: .top) {
@@ -209,37 +275,48 @@ struct ArtistScreen: View {
         .ignoresSafeArea(edges: .top)
     }
 
-    private func header(page: DetailPage, palette: ArtworkPalette, artHeight: CGFloat) -> some View {
-        ZStack(alignment: .bottom) {
-            DetailArtworkHeaderBackground(artwork: page.thumbnailUrl, palette: palette, artHeight: artHeight,
-                                          reduceBlur: settings.reduceDynamicBlur,
-                                          localVideo: custom.videoURL(for: browseId),
-                                          videoZoom: custom.layout(for: browseId).videoZoom,
-                                          videoX: custom.layout(for: browseId).videoX,
-                                          videoY: custom.layout(for: browseId).videoY)
-                .contentShape(Rectangle())
-                .onLongPressGesture(minimumDuration: 0.5) {
-                    Haptics.shared.play(.select)
-                    videoMenu = true
-                }
-                // Pinch the photo to zoom a picked video.
-                .simultaneousGesture(MagnifyGesture().onChanged { value in
-                    guard custom.videoURL(for: browseId) != nil else { return }
-                    let base = videoPinchBase ?? custom.layout(for: browseId).videoZoom
-                    videoPinchBase = base
-                    var layout = custom.layout(for: browseId)
-                    layout.videoZoom = min(max(base * value.magnification, 1), 3)
-                    custom.setLayout(layout, for: browseId)
-                }.onEnded { _ in videoPinchBase = nil })
+    private func portrait(for page: DetailPage) -> String? {
+        guard headerArt?.browseId == page.browseId else { return page.thumbnailUrl }
+        return headerArt?.portrait ?? page.thumbnailUrl
+    }
+
+    private func header(page: DetailPage, palette: ArtworkPalette, artHeight: CGFloat, width: CGFloat) -> some View {
+        let video = canvas
+        return ZStack(alignment: .bottom) {
+            DetailArtworkHeaderBackground(
+                artwork: portrait(for: page), palette: palette, artHeight: artHeight,
+                reduceBlur: settings.reduceDynamicBlur,
+                canvas: custom.videoURL(for: browseId) == nil ? video : nil, canvasPlaying: !bar.scrolled,
+                onCanvasRendered: { visible in
+                    if visible { renderedVideo = video?.url }
+                    else if renderedVideo == video?.url { renderedVideo = nil }
+                },
+                localVideo: custom.videoURL(for: browseId),
+                videoZoom: custom.layout(for: browseId).videoZoom,
+                videoX: custom.layout(for: browseId).videoX,
+                videoY: custom.layout(for: browseId).videoY
+            )
+            .contentShape(Rectangle())
+            .onLongPressGesture(minimumDuration: 0.5) {
+                Haptics.shared.play(.select)
+                videoMenu = true
+            }
+            .simultaneousGesture(MagnifyGesture().onChanged { value in
+                guard custom.videoURL(for: browseId) != nil else { return }
+                let base = videoPinchBase ?? custom.layout(for: browseId).videoZoom
+                videoPinchBase = base
+                var layout = custom.layout(for: browseId)
+                layout.videoZoom = min(max(base * value.magnification, 1), 3)
+                custom.setLayout(layout, for: browseId)
+            }.onEnded { _ in videoPinchBase = nil })
             Group {
-                if let logo = custom.logo(for: browseId) {
-                    Image(uiImage: logo)
+                if let own = custom.logo(for: browseId) {
+                    Image(uiImage: own)
                         .resizable()
                         .scaledToFit()
                         .frame(maxHeight: 84 * custom.layout(for: browseId).logoScale)
                         .offset(y: custom.layout(for: browseId).logoY * 40)
-                        .accessibilityLabel(page.title)
-                        // Pinch the logo to resize it.
+                        .padding(.bottom, 16)
                         .simultaneousGesture(MagnifyGesture().onChanged { value in
                             let base = logoPinchBase ?? custom.layout(for: browseId).logoScale
                             logoPinchBase = base
@@ -247,26 +324,41 @@ struct ArtistScreen: View {
                             layout.logoScale = min(max(base * value.magnification, 0.4), 2.5)
                             custom.setLayout(layout, for: browseId)
                         }.onEnded { _ in logoPinchBase = nil })
+                } else if let logo = artwork?.wordmark, let loadedLogo, loadedLogo.url == logo.url {
+                    let maxHeight = artHeight * 0.30
+                    Image(uiImage: loadedLogo.image)
+                        .renderingMode(.original)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: min(width * 0.82, maxHeight * logo.aspect))
+                        .frame(maxHeight: maxHeight, alignment: .bottom)
+                        .shadow(color: .black.opacity(0.45), radius: 5, y: 2)
+                        .padding(.bottom, 20)
+                } else if artwork?.wordmark == nil, let ink = ink(for: page) {
+                    ArtistAutograph(ink: ink, name: page.title, palette: palette, height: artHeight * 0.21, inHeader: true)
+                        .frame(maxWidth: width * 0.574)
+                        .padding(.bottom, 16)
                 } else {
                     Text(page.title)
                         .font(CollectionsType.display)
                         .foregroundStyle(palette.onBackgroundColor)
+                        .shadow(color: palette.washColor, radius: 4)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
                         .minimumScaleFactor(0.7)
+                        .padding(.horizontal, CollectionsMetrics.headerGutter)
+                        .padding(.top, 14)
+                        .padding(.bottom, 7)
                 }
             }
-            .padding(.horizontal, CollectionsMetrics.headerGutter)
-            .padding(.top, 14)
-            // Half the top inset: the chips (or the actions) sit closer under the name than the
-            // name sits under the photo.
-            .padding(.bottom, 7)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(page.title))
+            .accessibilityAddTraits(.isHeader)
             .contentShape(Rectangle())
             .onLongPressGesture(minimumDuration: 0.5) {
                 Haptics.shared.play(.select)
                 logoMenu = true
             }
-            .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("detail.title")
         }
         .confirmationDialog("Artist video", isPresented: $videoMenu, titleVisibility: .visible) {
@@ -475,7 +567,7 @@ private struct StatChip: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: symbol).font(AppFont.sized(12, weight: .semibold))
+            Image(systemName: symbol).font(.system(size: 12, weight: .semibold))
             Text(text).font(CollectionsType.label).lineLimit(1).minimumScaleFactor(0.75)
         }
         .foregroundStyle(palette.onBackgroundVariantColor)

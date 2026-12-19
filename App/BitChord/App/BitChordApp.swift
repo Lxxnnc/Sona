@@ -19,7 +19,7 @@ struct BitChordApp: App {
 private struct AccentRoot: View {
     var body: some View {
         RootView()
-            .fontDesign(AppFont.design)
+            .fontDesign(SonaFont.design)
             .tint(AppAccent.shared.color)
     }
 }

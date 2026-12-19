@@ -148,7 +148,7 @@ struct PlayerScrubberView: View {
     var body: some View {
         let length = player.duration
         let duration = length.isFinite ? max(length, 0) : 0
-        let shown = scrub.shown(position: player.heardPosition, duration: duration)
+        let shown = scrub.shown(position: player.position, duration: duration)
         let labels = PlayerTime.labels(fraction: shown, duration: duration)
         let showTotal = player.settings.showTotalDuration
         let trailing = showTotal ? PlayerTime.format(duration) : labels.remaining
@@ -199,7 +199,7 @@ struct PlayerScrubberView: View {
             player.seek(to: min(target, duration))
         }
         .accessibilityIdentifier("nowPlaying.scrubber")
-        .onChange(of: player.heardPosition) { _, position in
+        .onChange(of: player.position) { _, position in
             scrub.positionDidChange(position, duration: duration)
         }
         .onChange(of: player.currentSong.map { "\($0.id)|\($0.videoId)" } ?? "") {
@@ -266,15 +266,12 @@ struct PlayerQualityBadgeView: View {
 
     private var pill: some View {
         HStack(spacing: 4) {
-            Image(systemName: badge.playerSymbol)
-                .font(AppFont.text(.caption2, weight: .semibold))
-                .foregroundStyle(.white.opacity(badge.shimmers ? 0.7 : 0.45))
+            PlayerQualityGlyph(badge: badge)
             if badge.shimmers {
                 PlayerShimmerText(text: badge.playerLabel, font: .caption.weight(.semibold), baseAlpha: 0.78)
             } else {
                 Text(badge.playerLabel)
-                    .font(AppFont.text(.caption, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .font(.caption.weight(.medium))
             }
         }
         .foregroundStyle(.white.opacity(badge == .highQuality ? 0.7 : 0.9))
@@ -437,7 +434,7 @@ struct PlayerVolumeRow: View {
             Image(systemName: "speaker.wave.3.fill")
                 .frame(width: 18)
         }
-        .font(AppFont.text(.footnote))
+        .font(.footnote)
         .foregroundStyle(.white.opacity(0.55))
         .artworkInk()
         .accessibilityElement(children: .contain)
@@ -636,7 +633,7 @@ struct PlayerCircleGlyph: View {
     var body: some View {
         let shape = Circle()
         Image(systemName: symbol)
-            .font(AppFont.sized(16, weight: .semibold))
+            .font(.system(size: 16, weight: .semibold))
             .contentTransition(.symbolEffect(.replace))
             .foregroundStyle(.white)
             .artworkInk()
@@ -826,7 +823,7 @@ private struct BottomGlyph: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(AppFont.sized(21, weight: .medium))
+                .font(.system(size: 21, weight: .medium))
                 .foregroundStyle(.white.opacity(highlighted ? 1 : 0.78))
                 .artworkInk()
                 .frame(width: 44, height: 44)
@@ -905,10 +902,10 @@ private struct PillSegment: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: symbol)
-                    .font(AppFont.sized(19, weight: .medium))
+                    .font(.system(size: 19, weight: .medium))
                     .contentTransition(.symbolEffect(.replace))
                 if let trailing {
-                    Text(trailing).font(AppFont.text(.footnote, weight: .bold))
+                    Text(trailing).font(.footnote.weight(.bold))
                 }
             }
             .foregroundStyle(.white.opacity(highlighted ? 1 : 0.75))
@@ -963,7 +960,7 @@ struct PlayerOutputCaption: View {
                     PlayerShimmerText(text: outputName, font: .caption2.weight(.semibold))
                 } else {
                     Text(party.inParty ? party.jamName : outputName)
-                        .font(AppFont.text(.caption2))
+                        .font(.caption2)
                         .foregroundStyle(.white.opacity(0.55))
                         .artworkInk()
                 }

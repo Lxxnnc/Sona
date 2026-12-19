@@ -11,23 +11,23 @@ import Theming
 @MainActor
 enum CollectionsType {
     /// displayLarge — the Library title, an artist's name.
-    static let display = AppFont.text(.largeTitle, weight: .heavy)
+    static let display = SonaFont.text(.largeTitle, weight: .heavy)
     /// headlineMedium — shelf headings, a release's title.
-    static let headline = AppFont.text(.title2, weight: .bold)
+    static let headline = SonaFont.text(.title2, weight: .bold)
     /// titleLarge — sheet panel titles.
-    static let titleLarge = AppFont.text(.title3, weight: .bold)
+    static let titleLarge = SonaFont.text(.title3, weight: .bold)
     /// titleMedium — row titles, card titles, the credit line.
-    static let title = AppFont.text(.callout, weight: .semibold)
+    static let title = SonaFont.text(.callout, weight: .semibold)
     /// titleSmall — "Show all".
-    static let titleSmall = AppFont.text(.subheadline, weight: .semibold)
+    static let titleSmall = SonaFont.text(.subheadline, weight: .semibold)
     /// bodyLarge — menu rows, the About text.
-    static let body = AppFont.text(.body)
+    static let body = SonaFont.text(.body)
     /// bodyMedium — subtitles.
-    static let bodySmall = AppFont.text(.subheadline)
+    static let bodySmall = SonaFont.text(.subheadline)
     /// labelMedium / labelLarge — chips, "More".
-    static let label = AppFont.text(.footnote, weight: .semibold)
+    static let label = SonaFont.text(.footnote, weight: .semibold)
     /// labelSmall — the header's metadata line.
-    static let labelSmall = AppFont.text(.caption2, weight: .semibold)
+    static let labelSmall = SonaFont.text(.caption2, weight: .semibold)
 }
 
 /// Android's layout constants, in points.
@@ -135,7 +135,7 @@ struct LibraryShelfCard: View {
             HStack(spacing: 4) {
                 if isPinned {
                     Image(systemName: "pin.fill")
-                        .font(AppFont.text(.caption2))
+                        .font(SonaFont.text(.caption2))
                         .foregroundStyle(.secondary)
                         .accessibilityLabel(L10n.pinned)
                 }
@@ -191,7 +191,7 @@ private struct FolderTile: View {
             LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
             RadialGradient(colors: [colors[1].opacity(0.9), .clear], center: .topTrailing, startRadius: 0, endRadius: 140)
             Image(systemName: symbol)
-                .font(AppFont.sized(36, weight: .semibold))
+                .font(SonaFont.sized(36, weight: .semibold))
                 .foregroundStyle(.white)
         }
         .accessibilityHidden(true)
@@ -217,7 +217,7 @@ struct NewShelfCard: View {
                     .aspectRatio(1, contentMode: .fit)
                     .overlay {
                         Image(systemName: AppSymbol.plus)
-                            .font(AppFont.sized(30, weight: .semibold))
+                            .font(SonaFont.sized(30, weight: .semibold))
                             .foregroundStyle(Color.accentColor)
                     }
                 Text(label)
@@ -274,7 +274,7 @@ struct DownloadedBadge: View {
     var body: some View {
         if CollectionsStore.shared(for: model).service.isDownloaded(videoId) {
             Image(systemName: AppSymbol.downloaded)
-                .font(AppFont.sized(14))
+                .font(SonaFont.sized(14))
                 .foregroundStyle(tint)
                 .padding(.leading, 8)
                 .accessibilityLabel(L10n.downloaded)

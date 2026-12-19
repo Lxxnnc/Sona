@@ -122,19 +122,19 @@ struct BestPartPill: View {
     private var pillLabel: some View {
         HStack(spacing: 6) {
             Image(systemName: AppSymbol.musicNote)
-                .font(AppFont.sized(12.5, weight: .bold))
+                .font(SonaFont.sized(12.5, weight: .bold))
             Text("Best Part")
-                .font(AppFont.text(.footnote, weight: .semibold))
+                .font(SonaFont.text(.footnote, weight: .semibold))
             if let formattedTimestamp {
                 Text("·")
-                    .font(AppFont.text(.footnote, weight: .bold))
+                    .font(SonaFont.text(.footnote, weight: .bold))
                     .foregroundStyle(.white.opacity(0.55))
                 Text(formattedTimestamp)
                     .font(.caption.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.88))
             }
             Image(systemName: "chevron.forward")
-                .font(AppFont.sized(9.5, weight: .bold))
+                .font(SonaFont.sized(9.5, weight: .bold))
                 .foregroundStyle(.white.opacity(0.72))
         }
         .foregroundStyle(.white)

@@ -127,10 +127,10 @@ struct PartyServerEditor: View {
         return VStack(spacing: 0) {
             VStack(spacing: 4) {
                 Text(L10n.listenTogetherCustomServer)
-                    .font(AppFont.text(.headline))
+                    .font(SonaFont.text(.headline))
                     .multilineTextAlignment(.center)
                 Text(model.status?.message ?? L10n.listenTogetherCustomServerFooter)
-                    .font(AppFont.text(.footnote))
+                    .font(SonaFont.text(.footnote))
                     .foregroundStyle(statusColor)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -148,7 +148,7 @@ struct PartyServerEditor: View {
                     // sent with, so that address can't change under it (ServerEditorAlert's
                     // `enabled = !testing`).
                     .disabled(model.busy)
-                    .font(AppFont.text(.subheadline))
+                    .font(SonaFont.text(.subheadline))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
                     // Android's PillTextField: a capsule, like every other field on its cards.

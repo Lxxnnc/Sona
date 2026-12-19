@@ -187,7 +187,7 @@ struct PlayerSleeve: View {
                         .transition(.opacity)
                 } else {
                     Image(systemName: AppSymbol.musicNote)
-                        .font(AppFont.sized(40, weight: .medium))
+                        .font(SonaFont.sized(40, weight: .medium))
                         .foregroundStyle(.white.opacity(0.35))
                 }
             }
@@ -301,7 +301,7 @@ struct PlayerNerdStatsOverlay: View {
                 Text(automixLine).foregroundStyle(.white.opacity(0.55))
             }
         }
-        .font(AppFont.text(.caption2, weight: .semibold))
+        .font(SonaFont.text(.caption2, weight: .semibold))
         .lineLimit(1)
         .minimumScaleFactor(0.75)
         .multilineTextAlignment(.center)

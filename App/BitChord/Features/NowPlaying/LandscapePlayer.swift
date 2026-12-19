@@ -271,7 +271,7 @@ struct LandscapePlayer: View {
     private var adjustBar: some View {
         HStack(spacing: 8) {
             Text("Drag to move · Pinch to zoom · Tap to finish")
-                .font(AppFont.text(.footnote, weight: .medium))
+                .font(SonaFont.text(.footnote, weight: .medium))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 14)
@@ -282,7 +282,7 @@ struct LandscapePlayer: View {
                 persistFraming()
             } label: {
                 Text("Reset")
-                    .font(AppFont.text(.footnote, weight: .medium))
+                    .font(SonaFont.text(.footnote, weight: .medium))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .background(.black.opacity(0.55), in: Capsule())

@@ -50,10 +50,10 @@ struct LyricsSourcesSheet: View {
         VStack(spacing: 0) {
             VStack(spacing: 4) {
                 Text(L10n.lyricsSources)
-                    .font(AppFont.text(.headline))
+                    .font(.headline)
                     .accessibilityAddTraits(.isHeader)
                 Text(L10n.lyricsSourcesOrder)
-                    .font(AppFont.text(.footnote))
+                    .font(.footnote)
                     .foregroundStyle(.primary)
             }
             .multilineTextAlignment(.center)
@@ -115,18 +115,18 @@ struct LyricsSourcesSheet: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(source.label)
-                        .font(AppFont.text(.subheadline))
+                        .font(.subheadline)
                         .foregroundStyle(.primary.opacity(toggleable ? 1 : 0.5))
                         .lineLimit(1)
                     Text(source.detail)
-                        .font(AppFont.text(.caption))
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if checked {
                     Image(systemName: AppSymbol.check)
-                        .font(AppFont.text(.body, weight: .semibold))
+                        .font(.body.weight(.semibold))
                         .foregroundStyle(.tint)
                         .accessibilityHidden(true)
                 }
@@ -151,16 +151,16 @@ struct LyricsSourcesSheet: View {
         } label: {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(L10n.spicyLyricsApiKey)
-                        .font(AppFont.text(.subheadline))
+                    Text(configured ? L10n.betterLyricsDisconnect : L10n.betterLyricsConnect)
+                        .font(.subheadline)
                         .foregroundStyle(.primary)
-                    Text(configured ? L10n.spicyLyricsApiKeyConfigured : L10n.spicyLyricsApiKeyOptional)
-                        .font(AppFont.text(.caption))
+                    Text(configured ? L10n.connected : L10n.betterLyricsConnectDetail)
+                        .font(.caption)
                         .foregroundStyle(configured ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: configured ? "key.fill" : "key")
-                    .font(AppFont.text(.body))
+                Image(systemName: configured ? "checkmark.shield.fill" : "link")
+                    .font(.body)
                     .foregroundStyle(configured ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                     .accessibilityHidden(true)
             }
@@ -183,16 +183,16 @@ struct LyricsSourcesSheet: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(L10n.prioritizeSyllableLyrics)
-                        .font(AppFont.text(.subheadline))
+                        .font(.subheadline)
                         .foregroundStyle(.primary)
                     Text(L10n.prioritizeSyllableLyricsSubtitle)
-                        .font(AppFont.text(.caption))
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if settings.prioritizeSyllableSync {
                     Image(systemName: AppSymbol.check)
-                        .font(AppFont.text(.body, weight: .semibold))
+                        .font(.body.weight(.semibold))
                         .foregroundStyle(.tint)
                         .accessibilityHidden(true)
                 }

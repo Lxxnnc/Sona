@@ -42,7 +42,7 @@ struct PartyMembersDrawer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L10n.listenTogether)
-                .font(AppFont.text(.title3, weight: .bold))
+                .font(SonaFont.text(.title3, weight: .bold))
                 .foregroundStyle(.white)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, 14)
@@ -95,7 +95,7 @@ private struct MemberDrawerRow: View {
                     .lineLimit(1)
                 if let subtitle = PartyMembersDrawer.subtitle(for: member, isYou: isYou) {
                     Text(subtitle)
-                        .font(AppFont.text(.caption, weight: .medium))
+                        .font(SonaFont.text(.caption, weight: .medium))
                         .foregroundStyle(.white.opacity(0.55))
                 }
             }
@@ -118,7 +118,7 @@ private struct ManageRow: View {
         Button(action: action) {
             HStack(spacing: 13) {
                 Image(systemName: AppSymbol.settings)
-                    .font(AppFont.sized(18))
+                    .font(SonaFont.sized(18))
                     .foregroundStyle(.white.opacity(0.7))
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(.white.opacity(0.08)))
@@ -128,14 +128,14 @@ private struct ManageRow: View {
                         .lineLimit(1)
                     if let code {
                         Text(L10n.listenTogetherInParty(code))
-                            .font(AppFont.text(.caption, weight: .medium))
+                            .font(SonaFont.text(.caption, weight: .medium))
                             .foregroundStyle(.white.opacity(0.55))
                             .lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: AppSymbol.chevronRight)
-                    .font(AppFont.text(.footnote, weight: .semibold))
+                    .font(SonaFont.text(.footnote, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.35))
                     .flipsForRightToLeftLayoutDirection(true)
             }

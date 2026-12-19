@@ -630,7 +630,7 @@ struct FrostedBrowseMenuOverlay: View {
                     WaveMark(height: side * 0.27, tint: .white)
                     Spacer(minLength: 0)
                     Text(item.title)
-                        .font(AppFont.text(.caption, weight: .semibold))
+                        .font(SonaFont.text(.caption, weight: .semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .padding(.horizontal, 8)
