@@ -564,7 +564,7 @@ private struct PortraitPlayer: View {
                     EmptyView()
                 }
             }
-            if fillsWindow, main, !shaderPlayerID.isEmpty {
+            if fillsWindow, main, !shaderPlayerID.isEmpty, !DeviceLoad.constrained {
                 PlayerShaderBackdrop(
                     shaderID: shaderPlayerID,
                     artwork: model.artwork.image,
@@ -581,7 +581,7 @@ private struct PortraitPlayer: View {
                 .opacity(main && fillsWindow && settings.playerTheme != .simple ? 0 : 1)
                 .animation(.easeInOut(duration: 0.36), value: main)
 
-            if !main, lyricsCover, model.panes.lyricsOpen, let canvas = model.canvas.canvas, !settings.reduceDynamicBlur {
+            if !main, lyricsCover, !DeviceLoad.constrained, model.panes.lyricsOpen, let canvas = model.canvas.canvas, !settings.reduceDynamicBlur {
                 PlayerCanvasBlurBackdrop(
                     canvas: canvas.lyricsBackdropCanvas,
                     isPlaying: player.isPlaying,

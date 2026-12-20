@@ -231,7 +231,7 @@ struct LyricsPanelContent: View {
                     clock: clock,
                     playing: isPlaying && chrome.active,
                     blurEnabled: settings.lyricsBlur && !settings.reduceDynamicBlur,
-                    glowing: !reduceMotion && !settings.reduceDynamicBlur && settings.lyricsBlur,
+                    glowing: !reduceMotion && !settings.reduceDynamicBlur && settings.lyricsBlur && !DeviceLoad.constrained,
                     rises: !systemReduceMotion,
                     reduceMotion: reduceMotion,
                     systemReduceMotion: systemReduceMotion,

@@ -118,7 +118,7 @@ private struct SliderSheen: View {
     let reduceMotion: Bool
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { context in
             GeometryReader { proxy in
                 let band = proxy.size.width * 0.34
                 let cycle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2)
@@ -1055,7 +1055,7 @@ struct PlayerMarqueeText: View {
             .lineLimit(1)
             .hidden()
             .overlay(alignment: .leading) {
-                TimelineView(.animation(paused: !moving)) { context in
+                TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !moving)) { context in
                     let elapsed = max(0, context.date.timeIntervalSince(origin) - startDelay)
                     let duration = Double(travel / Self.pointsPerSecond)
                     let phase = elapsed.truncatingRemainder(dividingBy: duration + Self.rest)
