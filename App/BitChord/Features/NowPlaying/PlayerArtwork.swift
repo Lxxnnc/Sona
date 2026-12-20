@@ -220,6 +220,7 @@ struct PlayerHeroBanner: View {
     var pausedForTransition = false
     var onCanvasRendered: (Bool) -> Void = { _ in }
     var onCanvasFrame: ((ArtworkPixels) -> Void)?
+    var onAspectChange: (CGFloat) -> Void = { _ in }
     /// Where the picture sits in the banner, for the landscape player's adjustment.
     var framing = ArtworkFraming.identity
     /// The banner is drawn a little larger than the screen's width fits, so the cover's subject is

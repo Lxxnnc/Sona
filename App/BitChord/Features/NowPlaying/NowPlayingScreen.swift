@@ -367,7 +367,10 @@ private struct PortraitPlayer: View {
                     canvas: main ? model.canvas.canvas : nil,
                     isPlaying: player.isPlaying,
                     pausedForTransition: moving || model.sheet != nil || paneSwitching,
-                    onCanvasRendered: { model.canvas.rendered = $0 },
+                    onCanvasRendered: { rendered in
+                        model.canvas.rendered = rendered
+                        if !rendered { canvasAspect = nil }
+                    },
                     onCanvasFrame: canvasFrameHandler(main: main),
                     onAspectChange: { ratio in
                         if ratio > 0 { canvasAspect = 1 / ratio }
@@ -476,19 +479,7 @@ private struct PortraitPlayer: View {
             try? await Task.sleep(for: .seconds(NowPlayingMotion.collapseDuration))
             if !Task.isCancelled { deckMounted = false }
         }
-        .onChange(of: model.canvas.canvas?.url) { canvasAspect = nil }
-        .onChange(of: model.panes.pane) { _, pane in
-            // The header travels first; the lyrics are built and faded in once it has landed.
-            paneSwitching = true
-            lyricsReady = pane != .lyrics
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(0.24))
-                withAnimation(.easeOut(duration: 0.22)) {
-                    paneSwitching = false
-                    lyricsReady = true
-                }
-            }
-        }
+        .onChange(of: model.panes.pane) { _, pane in paneChanged(to: pane) }
         .task(id: model.lyricsControlsIdleKey) {
             await model.hideLyricsControlsWhenIdle()
         }
@@ -629,6 +620,20 @@ private struct PortraitPlayer: View {
             .frame(height: insets.top + Self.topStrip)
             .allowsHitTesting(false)
             .animation(.easeInOut(duration: 0.3), value: alpha)
+    }
+
+    /// The header travels first; the lyrics are built and faded in once it has landed.
+    private func paneChanged(to pane: PlayerPane) {
+        // The header travels first; the lyrics are built and faded in once it has landed.
+        paneSwitching = true
+        lyricsReady = pane != .lyrics
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.24))
+            withAnimation(.easeOut(duration: 0.22)) {
+                paneSwitching = false
+                lyricsReady = true
+            }
+        }
     }
 
     /// The lyrics panel's chrome, with its clock and following stood down while the header travels.
