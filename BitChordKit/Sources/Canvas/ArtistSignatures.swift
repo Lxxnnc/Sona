@@ -1,6 +1,7 @@
 // Fetches and ranks signatures from the artist-signature server selected by the listener.
 
 import BitChordCore
+import CryptoKit
 import Foundation
 
 public actor ArtistSignatures {
@@ -60,6 +61,11 @@ public actor ArtistSignatures {
         let key = url.absoluteString as NSString
         if let cached = cache.object(forKey: key) { return cached }
         let revision = generation
+        if let (data, format) = Self.savedImage(url.absoluteString),
+           let ink = await SignatureInk.decode(data, svg: format == "svg"), generation == revision {
+            cache.setObject(ink, forKey: key, cost: ink.image.bytesPerRow * ink.image.height)
+            return ink
+        }
         for delay in [0, 5, 15, 30] {
             do {
                 if delay > 0 { try await Task.sleep(for: .seconds(delay)) }
@@ -72,6 +78,7 @@ public actor ArtistSignatures {
                 guard let ink = await SignatureInk.decode(data, svg: best.format == "svg"),
                       generation == revision, !Task.isCancelled else { return nil }
                 cache.setObject(ink, forKey: key, cost: ink.image.bytesPerRow * ink.image.height)
+                try? data.write(to: Self.diskURL(url.absoluteString, format: best.format == "svg" ? "svg" : "png"), options: .atomic)
                 return ink
             } catch {
                 guard !Task.isCancelled, generation == revision else { return nil }
@@ -84,26 +91,42 @@ public actor ArtistSignatures {
         return nil
     }
 
+    /// One read of the body: iterating a response byte by byte was the slow part of this lookup.
     private func fetch(_ url: URL, limit: Int) async throws -> Data {
         do {
-            let (bytes, response) = try await session.bytes(from: url)
+            let (data, response) = try await session.data(from: url)
             guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
             switch http.statusCode {
             case 200..<300: break
             case 408, 429, 500...599: throw URLError(.resourceUnavailable)
             default: throw URLError(.badServerResponse)
             }
-            guard response.expectedContentLength <= limit else { throw URLError(.dataLengthExceedsMaximum) }
-            var data = Data()
-            for try await byte in bytes {
-                guard data.count < limit else { throw URLError(.dataLengthExceedsMaximum) }
-                data.append(byte)
-            }
+            guard data.count <= limit else { throw URLError(.dataLengthExceedsMaximum) }
             return data
         } catch {
             if !Task.isCancelled { DebugLog.d("ArtistSignatures", "Could not load signature data") }
             throw error
         }
+    }
+
+    // The chosen image is kept on disk for a month, so a signature seen before is drawn at once.
+    private nonisolated static func diskURL(_ key: String, format: String) -> URL {
+        let hash = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined().prefix(32)
+        let dir = (FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory)
+            .appendingPathComponent("artist-signatures", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("\(hash).\(format)")
+    }
+
+    private nonisolated static func savedImage(_ key: String) -> (Data, String)? {
+        for format in ["svg", "png"] {
+            let url = diskURL(key, format: format)
+            guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+                  let date = attrs[.modificationDate] as? Date, Date().timeIntervalSince(date) < 30 * 24 * 3600,
+                  let data = try? Data(contentsOf: url) else { continue }
+            return (data, format)
+        }
+        return nil
     }
 
     private struct Candidate {
