@@ -160,14 +160,14 @@ struct ArtistScreen: View {
             do {
                 let art = await AppleArtistArtRepository.shared.art(for: page)
                 try Task.checkCancellation()
-                // Keep the original portrait visible until its replacement has actually decoded.
-                var portrait: String?
+                // The video, logo and colours show as soon as Apple has answered; the sharper
+                // portrait swaps in once it has decoded, rather than holding everything for it.
+                headerArt = HeaderArt(browseId: requestID, portrait: nil, artwork: art)
                 if let url = art?.heroURL,
                    await ArtworkImageCache.shared.image(for: url, pixels: ArtworkSize.header) != nil {
-                    portrait = url.absoluteString
+                    try Task.checkCancellation()
+                    headerArt = HeaderArt(browseId: requestID, portrait: url.absoluteString, artwork: art)
                 }
-                try Task.checkCancellation()
-                headerArt = HeaderArt(browseId: requestID, portrait: portrait, artwork: art)
             } catch {
                 if !Task.isCancelled { DebugLog.w("ArtistScreen", "Artist artwork unavailable", error: error) }
             }

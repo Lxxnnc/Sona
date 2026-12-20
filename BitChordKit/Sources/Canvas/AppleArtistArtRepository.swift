@@ -4,14 +4,14 @@ import BitChordCore
 import Foundation
 import os
 
-public struct AppleArtistArt: Sendable {
-    public struct Wordmark: Sendable {
+public struct AppleArtistArt: Sendable, Codable {
+    public struct Wordmark: Sendable, Codable {
         public let url: URL
         public let aspect: Double
     }
 
     /// Packed ARGB values. The portrait and the looping clip can be different photographs.
-    public struct Colors: Sendable {
+    public struct Colors: Sendable, Codable {
         public let background: UInt32
         public let accent: UInt32?
     }
@@ -39,11 +39,45 @@ public actor AppleArtistArtRepository {
         cache.countLimit = 64
     }
 
+    // What Apple answered for an artist is kept on disk for a week, so an artist seen before opens
+    // with its video, logo and colours at once instead of waiting on two more round trips.
+    private struct Stored: Codable {
+        var savedAt: Date
+        var art: AppleArtistArt
+    }
+
+    private static let lifetime: TimeInterval = 7 * 24 * 3600
+    private var stored: [String: Stored]?
+
+    private static var storeURL: URL {
+        (FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory)
+            .appendingPathComponent("apple-artist-art.json")
+    }
+
+    private func storedArt(for key: String) -> AppleArtistArt? {
+        if stored == nil {
+            stored = (try? Data(contentsOf: Self.storeURL))
+                .flatMap { try? JSONDecoder().decode([String: Stored].self, from: $0) } ?? [:]
+        }
+        guard let entry = stored?[key], Date().timeIntervalSince(entry.savedAt) < Self.lifetime else { return nil }
+        return entry.art
+    }
+
+    private func remember(_ art: AppleArtistArt, for key: String) {
+        if stored == nil { _ = storedArt(for: key) }
+        stored?[key] = Stored(savedAt: Date(), art: art)
+        if let data = try? JSONEncoder().encode(stored) { try? data.write(to: Self.storeURL, options: .atomic) }
+    }
+
     /// Two channels with the same name can have different catalogues. Cache only by channel.
     public func art(for page: DetailPage) async -> AppleArtistArt? {
         guard page.type == .artist, !page.browseId.isEmpty else { return nil }
         let key = page.browseId as NSString
         if let entry = cache.object(forKey: key) { return entry.art }
+        if let saved = storedArt(for: page.browseId) {
+            cache.setObject(Entry(saved), forKey: key)
+            return saved
+        }
 
         let name = AppleArtistCatalogue.matchKey(page.title)
         let titles = AppleArtistCatalogue.titles(songs: page.songs.value ?? [], sections: page.sections)
@@ -56,6 +90,7 @@ public actor AppleArtistArtRepository {
             ) { try Self.parse($0) }
             try Task.checkCancellation()
             cache.setObject(Entry(art), forKey: key)
+            if let art { remember(art, for: page.browseId) }
             return art
         } catch {
             // Keep transient network failures and unrecognised responses eligible for a retry.
