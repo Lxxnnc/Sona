@@ -732,12 +732,15 @@ private struct PortraitPlayer: View {
             .gesture(dismissDrag)
             Group {
                 if model.panes.lyricsOpen {
-                  if lyricsReady {
+                  do {
                     // Only the portrait player puts its deck away; the landscape one leaves the
                     // panel the defaults, controls always up, as Android's side panel does.
                     LyricsPanel()
                         .environment(\.lyricsPanelChrome, model.lyricsPanelChrome)
-                        .transition(.opacity.animation(.easeOut(duration: 0.22)))
+                        // Built with the tap, not mid-animation (that was the freeze halfway), and only
+                        // shown once the header has moved.
+                        .opacity(lyricsReady ? 1 : 0)
+                        .allowsHitTesting(lyricsReady)
                   }
                 } else {
                     QueuePanel()
