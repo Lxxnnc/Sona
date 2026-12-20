@@ -223,7 +223,7 @@ struct PlayerHeroBanner: View {
     var framing = ArtworkFraming.identity
     /// The banner is drawn a little larger than the screen's width fits, so the cover's subject is
     /// not a small figure under the Dynamic Island.
-    private static let bannerZoom: CGFloat = 1.16
+    private static let bannerZoom: CGFloat = 1.34
 
     var body: some View {
         // Overlays of a flexible clear base, so the filled picture can't size the banner.
