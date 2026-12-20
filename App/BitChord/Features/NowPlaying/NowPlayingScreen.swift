@@ -331,6 +331,8 @@ private struct PortraitPlayer: View {
     /// True while the player switches between its main page and a panel: the animated cover stands
     /// still and the lyrics wait, so only the header moves.
     @State private var paneSwitching = false
+    /// Height over width of the playing clip, once it reports; nil while the still decides.
+    @State private var canvasAspect: CGFloat?
     @State private var lyricsReady = true
     @State private var deckBase: CGFloat = 300
     /// The deck is still sliding away: Android's `mounted` in `SlidingPlayerDeck`.
@@ -348,7 +350,12 @@ private struct PortraitPlayer: View {
         let main = model.panes.pane == .main
         let moving = router.nowPlaying.isMoving
         let hero = fillsWindow && router.nowPlaying.isBanner(live: heroMode)
-        let bannerHeight = sleeveFrame == .zero ? 0 : sleeveFrame.maxY + NowPlayingLayout.artTitleGap / 2 + size.height * 0.07
+        let layoutHeight = sleeveFrame == .zero ? 0 : sleeveFrame.maxY + NowPlayingLayout.artTitleGap / 2 + size.height * 0.07
+        // The cover at its own proportions across the screen's width, as Apple Music draws it: a
+        // square one ends where it ends, a tall clip fills down to the title. A fixed height filled
+        // every cover the same way and cropped the square ones far too tight.
+        let aspect = canvasAspect ?? artworkImage.map { $0.size.height / max($0.size.width, 1) }
+        let bannerHeight = aspect.map { min(layoutHeight, (size.width * $0 * 1.1).rounded()) } ?? layoutHeight
         let spread = self.spread
         let deckShown = model.panes.deckShown(picking: lyricsShare?.picking ?? false)
         ZStack(alignment: .top) {
@@ -361,7 +368,10 @@ private struct PortraitPlayer: View {
                     isPlaying: player.isPlaying,
                     pausedForTransition: moving || model.sheet != nil || paneSwitching,
                     onCanvasRendered: { model.canvas.rendered = $0 },
-                    onCanvasFrame: canvasFrameHandler(main: main)
+                    onCanvasFrame: canvasFrameHandler(main: main),
+                    onAspectChange: { ratio in
+                        if ratio > 0 { canvasAspect = 1 / ratio }
+                    }
                 )
                 // The banner is the cover that shrinks into the header's thumbnail: one view whose
                 // rectangle and corners animate, as Apple Music does, rather than a fade between two.
@@ -466,6 +476,7 @@ private struct PortraitPlayer: View {
             try? await Task.sleep(for: .seconds(NowPlayingMotion.collapseDuration))
             if !Task.isCancelled { deckMounted = false }
         }
+        .onChange(of: model.canvas.canvas?.url) { canvasAspect = nil }
         .onChange(of: model.panes.pane) { _, pane in
             // The header travels first; the lyrics are built and faded in once it has landed.
             paneSwitching = true

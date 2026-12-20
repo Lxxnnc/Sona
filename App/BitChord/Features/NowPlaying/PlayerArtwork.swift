@@ -171,6 +171,7 @@ struct PlayerSleeve: View {
     var pausedForTransition = false
     var onCanvasRendered: (Bool) -> Void = { _ in }
     var onCanvasFrame: ((ArtworkPixels) -> Void)?
+    var onAspectChange: (CGFloat) -> Void = { _ in }
     /// Where the picture sits in the banner, for the landscape player's adjustment.
     var framing = ArtworkFraming.identity
 
@@ -223,7 +224,7 @@ struct PlayerHeroBanner: View {
     var framing = ArtworkFraming.identity
     /// The banner is drawn a little larger than the screen's width fits, so the cover's subject is
     /// not a small figure under the Dynamic Island.
-    private static let bannerZoom: CGFloat = 1.45
+    private static let bannerZoom: CGFloat = 1.0
 
     var body: some View {
         // Overlays of a flexible clear base, so the filled picture can't size the banner.
@@ -247,6 +248,7 @@ struct PlayerHeroBanner: View {
                         isPlaying: isPlaying,
                         pausedForTransition: pausedForTransition,
                         onRenderedChange: onCanvasRendered,
+                        onAspectChange: onAspectChange,
                         onFrame: onCanvasFrame
                     )
                     .framed(framing)
