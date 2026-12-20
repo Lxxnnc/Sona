@@ -246,13 +246,13 @@ struct DetailArtworkHeaderBackground: View {
                         .init(color: .clear, location: 0.55),
                         .init(color: palette.wash.withAlpha(0.88).color, location: 1),
                     ], startPoint: .top, endPoint: .bottom)
-                    .opacity(localVideo == nil ? 1 : 0)
+                    .opacity(hasVideo ? 0 : 1)
                 }
                 .clipped()
                 .mask {
-                    if localVideo != nil {
+                    if hasVideo {
                         LinearGradient(stops: [
-                            .init(color: .black, location: 0.55),
+                            .init(color: .black, location: 0.5),
                             .init(color: .clear, location: 1),
                         ], startPoint: .top, endPoint: .bottom)
                     } else {
@@ -282,6 +282,8 @@ struct DetailArtworkHeaderBackground: View {
         .frame(height: artHeight + detailHeaderDrop, alignment: .top)
         .accessibilityHidden(true)
     }
+
+    private var hasVideo: Bool { localVideo != nil || canvas != nil }
 
     private var art: some View {
         GeometryReader { proxy in
