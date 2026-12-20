@@ -355,7 +355,12 @@ private struct PortraitPlayer: View {
         // square one ends where it ends, a tall clip fills down to the title. A fixed height filled
         // every cover the same way and cropped the square ones far too tight.
         let aspect = canvasAspect ?? artworkImage.map { $0.size.height / max($0.size.width, 1) }
-        let bannerHeight = aspect.map { min(layoutHeight, (size.width * $0 * 1.1).rounded()) } ?? layoutHeight
+        // A square cover is drawn about 40% past its own size, as Apple Music does; a tall clip is
+        // already close to the title and gets less.
+        let bannerHeight = aspect.map { ratio -> CGFloat in
+            let push = max(1.05, 1.4 - (ratio - 1) * 0.5)
+            return min(layoutHeight, (size.width * ratio * push).rounded())
+        } ?? layoutHeight
         let spread = self.spread
         let deckShown = model.panes.deckShown(picking: lyricsShare?.picking ?? false)
         ZStack(alignment: .top) {
