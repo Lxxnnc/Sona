@@ -1024,7 +1024,7 @@ private struct LyricGapRow: View {
         let swell: CGFloat = open ? 1 : 0
         let metrics = LyricsPanelMetrics.self
         Button(action: onTap) {
-            TimelineView(.animation(paused: !active || !playing)) { _ in
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !active || !playing)) { _ in
                 let span = max(until - line.timeMs, 1)
                 let through = min(max(Double(clock.positionMs - line.timeMs) / Double(span), 0), 1)
                 HStack(spacing: metrics.gapDotGap) {

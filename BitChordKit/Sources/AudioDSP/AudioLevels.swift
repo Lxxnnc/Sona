@@ -5,6 +5,13 @@ import Foundation
 public final class AudioLevels: @unchecked Sendable {
     public static let shared = AudioLevels()
 
+    /// Visuals that read the levels ask for them here; with none on screen the audio thread skips the analysis.
+    public nonisolated(unsafe) static var wanted = false
+    private static let lock = NSLock()
+    private nonisolated(unsafe) static var users = 0
+    public static func acquire() { lock.lock(); users += 1; wanted = true; lock.unlock() }
+    public static func release() { lock.lock(); users = max(users - 1, 0); wanted = users > 0; lock.unlock() }
+
     private let lowMid = AtomicWord()
     private let highBeat = AtomicWord()
 
@@ -52,7 +59,7 @@ public final class LevelMeter: @unchecked Sendable {
 
     public func process(_ channels: DSPChannels) {
         let frames = channels.frameCount
-        guard frames > 0, channels.channelCount > 0 else { return }
+        guard AudioLevels.wanted, frames > 0, channels.channelCount > 0 else { return }
         let left = channels.base(of: 0)
         let right = channels.channelCount > 1 ? channels.base(of: 1) : left
         let stride = channels.stride

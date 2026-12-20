@@ -14,6 +14,7 @@ struct PlayerShaderBackdrop: UIViewRepresentable {
     var accent: Color?
 
     func makeUIView(context: Context) -> CloverShaderView {
+        AudioLevels.acquire()
         let view = CloverShaderView(frame: .zero)
         view.shaderIdentifier = shaderID
         view.levelProvider = {
@@ -22,6 +23,8 @@ struct PlayerShaderBackdrop: UIViewRepresentable {
         }
         return view
     }
+
+    static func dismantleUIView(_ view: CloverShaderView, coordinator: ()) { AudioLevels.release() }
 
     func updateUIView(_ view: CloverShaderView, context: Context) {
         view.shaderIdentifier = shaderID

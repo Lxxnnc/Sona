@@ -175,6 +175,8 @@ final class LyricFrameClock {
         let wanted = isRunnable && (isPlaying || now() < animatingUntil)
         if wanted, displayLink == nil {
             let link = CADisplayLink(target: LyricDisplayLinkTarget(self), selector: #selector(LyricDisplayLinkTarget.step))
+            // 60 is as fine as a highlight needs; 120 doubled the redraw work and the heat.
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
             link.add(to: .main, forMode: .common)
             displayLink = link
         } else if !wanted, let link = displayLink {

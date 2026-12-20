@@ -134,7 +134,7 @@
 - (void)setPlaying:(BOOL)playing {
     if (_playing == playing) return;
     _playing = playing;
-    _link.preferredFramesPerSecond = playing ? 60 : 30;
+    _link.preferredFramesPerSecond = playing ? 30 : 15;
 }
 
 - (void)setShaderIdentifier:(NSString *)identifier {
@@ -161,7 +161,7 @@
     BOOL run = _renderer && self.window && !self.hidden && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
     if (run && !_link) {
         _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick:)];
-        _link.preferredFramesPerSecond = _playing ? 60 : 30;
+        _link.preferredFramesPerSecond = _playing ? 30 : 15;
         [self startMotion];
         [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
         _start = 0; _last = 0;

@@ -15,6 +15,7 @@ struct LyricShaderStage: UIViewRepresentable {
     var isPlaying: Bool
 
     func makeUIView(context: Context) -> CloverShaderView {
+        AudioLevels.acquire()
         let view = CloverShaderView(frame: .zero)
         view.backgroundColor = .clear
         view.shaderIdentifier = shaderID
@@ -24,6 +25,8 @@ struct LyricShaderStage: UIViewRepresentable {
         }
         return view
     }
+
+    static func dismantleUIView(_ view: CloverShaderView, coordinator: ()) { AudioLevels.release() }
 
     func updateUIView(_ view: CloverShaderView, context: Context) {
         view.shaderIdentifier = shaderID
