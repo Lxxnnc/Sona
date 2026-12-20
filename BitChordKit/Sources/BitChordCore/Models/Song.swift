@@ -322,7 +322,7 @@ public enum ArtworkSize {
     public static let lockScreen = 544
     /// The full player, and the largest rung. The widget picks its size off this ladder too, so a
     /// large widget and an open player fetch the same cover once and agree on whether it exists.
-    public static let player = 1200
+    public static let player = 2000
 }
 
 // MARK: - Duration text
