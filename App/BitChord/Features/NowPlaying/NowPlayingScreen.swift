@@ -324,6 +324,7 @@ private struct PortraitPlayer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
     @Namespace private var namespace
+    @Environment(\.playerControlScale) private var controlScale
 
     @State private var sleeveFrame: CGRect = .zero
     @AppStorage(LyricsCoverBackdrop.key) private var lyricsCover = false
@@ -444,6 +445,11 @@ private struct PortraitPlayer: View {
         // The one real artwork, drawn over the faded player and placed by the dock.
         .overlayPreferenceValue(ArtworkSlotKey.self) { slots in
             artworkOverlay(slots, main: main, hero: hero)
+        }
+        // The title and its buttons: one view that glides between the two places, drawn from the
+        // current pane, so a switch interrupted by another cannot leave it behind.
+        .overlayPreferenceValue(CreditsSlotKey.self) { slots in
+            creditsOverlay(slots, main: main)
         }
         .onChange(of: heroMode, initial: true) { _, now in
             router.nowPlaying.reportBanner(now)
@@ -614,6 +620,13 @@ private struct PortraitPlayer: View {
             .animation(.easeInOut(duration: 0.3), value: alpha)
     }
 
+    /// The lyrics panel's chrome, with its clock and following stood down while the header travels.
+    private var panelChrome: LyricsPanelChrome {
+        var chrome = model.lyricsPanelChrome
+        if paneSwitching { chrome.active = false }
+        return chrome
+    }
+
     private var reduceAnimation: Bool { reduceMotion || settings.reduceAnimation }
 
     // MARK: Main block
@@ -625,8 +638,9 @@ private struct PortraitPlayer: View {
                 Spacer(minLength: 0)
                 sleeve(side: side)
                 Spacer().frame(height: NowPlayingLayout.artTitleGap)
-                PlayerCredits(song: song, model: model)
-                    .matchedGeometryEffect(id: "credits", in: namespace)
+                Color.clear
+                    .frame(height: NowPlayingLayout.headerHeight * controlScale)
+                    .creditsSlot(main: true)
                 Spacer(minLength: 0)
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -697,6 +711,20 @@ private struct PortraitPlayer: View {
         }
     }
 
+    private func creditsOverlay(_ slots: [CreditsSlot], main: Bool) -> some View {
+        GeometryReader { proxy in
+            if let slot = slots.last(where: { $0.main == main }) ?? slots.last {
+                let rect = proxy[slot.bounds]
+                PlayerCredits(song: song, model: model, compact: !main)
+                    .frame(width: rect.width, height: rect.height)
+                    .position(x: rect.midX, y: rect.midY)
+            }
+        }
+        .animation(reduceAnimation ? nil : NowPlayingMotion.collapse, value: main)
+        .dockFade()
+        .zIndex(3)
+    }
+
     /// A glyph under the sleeve that fades in with the drag to say which way a release would skip.
     @ViewBuilder
     private func skipHint(side: CGFloat) -> some View {
@@ -729,8 +757,10 @@ private struct PortraitPlayer: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { withAnimation(NowPlayingMotion.collapse) { model.panes.showMain() } }
                     .accessibilityIdentifier("nowPlaying.thumbnail")
-                PlayerCredits(song: song, model: model, compact: true)
-                    .matchedGeometryEffect(id: "credits", in: namespace)
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: NowPlayingLayout.thumbSize)
+                    .creditsSlot(main: false)
             }
             .frame(height: NowPlayingLayout.headerHeight)
             .padding(.top, 8)
@@ -742,7 +772,7 @@ private struct PortraitPlayer: View {
                     // Only the portrait player puts its deck away; the landscape one leaves the
                     // panel the defaults, controls always up, as Android's side panel does.
                     LyricsPanel()
-                        .environment(\.lyricsPanelChrome, model.lyricsPanelChrome)
+                        .environment(\.lyricsPanelChrome, panelChrome)
                         // Built with the tap, not mid-animation (that was the freeze halfway), and only
                         // shown once the header has moved.
                         .opacity(lyricsReady ? 1 : 0)
@@ -880,7 +910,7 @@ private struct PortraitPlayer: View {
 
     /// Frames off a playing clip re-tint the mesh, while the mesh is what's on screen.
     private func canvasFrameHandler(main: Bool) -> ((ArtworkPixels) -> Void)? {
-        guard main, fillsWindow, settings.playerTheme == .default else { return nil }
+        guard main, !paneSwitching, fillsWindow, settings.playerTheme == .default else { return nil }
         let mesh = model.mesh
         return { frame in Task { await mesh.receiveCanvasFrame(frame) } }
     }
@@ -927,5 +957,24 @@ private struct PlayerDeckRevealLayout: Layout {
         let size = deck.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
         // No translation of its own: the shrinking frame moves the deck's top.
         deck.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(size))
+    }
+}
+
+// MARK: - Credits slot
+
+struct CreditsSlot {
+    var bounds: Anchor<CGRect>
+    var main: Bool
+}
+
+struct CreditsSlotKey: PreferenceKey {
+    static let defaultValue: [CreditsSlot] = []
+    static func reduce(value: inout [CreditsSlot], nextValue: () -> [CreditsSlot]) { value += nextValue() }
+}
+
+extension View {
+    /// A place in the layout the player's title and buttons are drawn into.
+    func creditsSlot(main: Bool) -> some View {
+        anchorPreference(key: CreditsSlotKey.self, value: .bounds) { [CreditsSlot(bounds: $0, main: main)] }
     }
 }
