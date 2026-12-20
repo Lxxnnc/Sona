@@ -347,7 +347,7 @@ private struct PortraitPlayer: View {
         let main = model.panes.pane == .main
         let moving = router.nowPlaying.isMoving
         let hero = fillsWindow && router.nowPlaying.isBanner(live: heroMode)
-        let bannerHeight = sleeveFrame == .zero ? 0 : sleeveFrame.maxY + NowPlayingLayout.artTitleGap / 2
+        let bannerHeight = sleeveFrame == .zero ? 0 : sleeveFrame.maxY + NowPlayingLayout.artTitleGap / 2 + size.height * 0.07
         let spread = self.spread
         let deckShown = model.panes.deckShown(picking: lyricsShare?.picking ?? false)
         ZStack(alignment: .top) {

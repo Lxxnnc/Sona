@@ -258,8 +258,8 @@ struct PlayerHeroBanner: View {
                 LinearGradient(
                     stops: [
                         .init(color: .clear, location: 0),
-                        .init(color: .black.opacity(0.18), location: 0.48),
-                        .init(color: .black.opacity(0.46), location: 1),
+                        .init(color: .black.opacity(0.04), location: 0.48),
+                        .init(color: .black.opacity(0.14), location: 1),
                     ],
                     startPoint: .top,
                     endPoint: .bottom

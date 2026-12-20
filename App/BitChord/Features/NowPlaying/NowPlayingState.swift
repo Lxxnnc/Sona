@@ -300,7 +300,7 @@ enum NowPlayingLayout {
     static let headerHeight: CGFloat = 60
     static let artTitleGap: CGFloat = 20
     /// Share of the full-bleed banner's height given over to its dissolve.
-    static let heroFadeFraction: CGFloat = 0.42
+    static let heroFadeFraction: CGFloat = 0.34
 
     /// Whether the player takes its two-column landscape shape: a landscape window, wide enough.
     /// A phone on its side and a tablet in landscape are the same shape and get the same layout;
