@@ -460,7 +460,7 @@ public final class AppSettings {
     }
 
     /// Extend album and playlist covers to the page edges in tall windows.
-    public var fullBleedDetailArtwork: Bool = false {
+    public var fullBleedDetailArtwork: Bool = true {
         didSet { write(.fullBleedDetailArtwork, fullBleedDetailArtwork) }
     }
 
@@ -1281,7 +1281,7 @@ public final class AppSettings {
         hideHomeMoods = readBool(.hideHomeMoods, default: false)
         squareVideoThumbnails = readBool(.squareVideoThumbnails, default: false)
         fullBleedArtwork = readBool(.fullBleedArtwork, default: true)
-        fullBleedDetailArtwork = readBool(.fullBleedDetailArtwork, default: false)
+        fullBleedDetailArtwork = readBool(.fullBleedDetailArtwork, default: true)
         showTotalDuration = readBool(.showTotalDuration, default: false)
         appFont = readEnum(.appFont, default: .default)
         playerTheme = readEnum(.playerTheme, default: readBool(.legacyMeshGradient, default: false) ? .legacy : .default)
