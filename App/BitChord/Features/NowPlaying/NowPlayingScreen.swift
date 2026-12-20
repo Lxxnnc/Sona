@@ -429,6 +429,10 @@ private struct PortraitPlayer: View {
             }
             .padding(.top, insets.top)
             .padding(.bottom, max(insets.bottom, 12) + 4)
+            // Every pane change runs on the one curve, however it was started (the lyrics button,
+            // the thumbnail, a swipe): a change with no animation of its own left the title where
+            // the lyrics header had it.
+            .animation(reduceAnimation ? nil : NowPlayingMotion.collapse, value: main)
             .dockFade()
             .zIndex(2)
             // On the backdrop, under the banner and the artwork overlay: the artwork stays sharp, and
@@ -675,7 +679,9 @@ private struct PortraitPlayer: View {
                         )
                         .docked(open: rect, shape: ArtworkShape(corner: main ? 8 : 6, castsShadow: image != nil), pose: pose)
                         .animation(reduceAnimation ? nil : .spring(response: 0.55, dampingFraction: 0.62), value: player.playWhenReady)
-                        .transition(hero ? .opacity.animation(.easeOut(duration: 0.12).delay(NowPlayingMotion.collapseDuration - 0.06)) : .opacity)
+                        .transition(hero
+                            ? .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.12).delay(NowPlayingMotion.collapseDuration - 0.06)), removal: .identity)
+                            : .opacity)
                         .opacity(main && ShaderCoverPolicy.hidesCard(shaderID: shaderPlayerID) ? 0 : 1)
                         .allowsHitTesting(false)
                     }
