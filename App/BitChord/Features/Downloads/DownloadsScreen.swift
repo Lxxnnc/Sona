@@ -219,17 +219,34 @@ private struct LocalMusicFolderLinker: ViewModifier {
 private struct LocalMusicFileImporter: ViewModifier {
     @Binding var isPresented: Bool
     @Environment(AppModel.self) private var model
+    /// Files picked one by one, waiting on the edit sheet. A folder goes in untouched.
+    @State private var pending: [URL] = []
+    @State private var editing = false
 
     func body(content: Content) -> some View {
-        content.fileImporter(isPresented: $isPresented, allowedContentTypes: [.audio, .folder], allowsMultipleSelection: true) { result in
-            guard case .success(let urls) = result, !urls.isEmpty else { return }
-            let context = DownloadsContext.shared(for: model)
-            Task {
-                let outcome = await context.service.importFiles(at: urls)
-                // Nothing came in: say why (the first file's reason), since the list alone can't.
-                if outcome.imported.isEmpty, let first = outcome.skipped.first {
-                    context.notify("\(first.name): \(first.reason)", AppSymbol.error)
+        content
+            .fileImporter(isPresented: $isPresented, allowedContentTypes: [.audio, .folder], allowsMultipleSelection: true) { result in
+                guard case .success(let urls) = result, !urls.isEmpty else { return }
+                let anyFolder = urls.contains { $0.hasDirectoryPath }
+                if anyFolder {
+                    run(urls, edits: [:])
+                } else {
+                    pending = urls
+                    editing = true
                 }
+            }
+            .sheet(isPresented: $editing) {
+                LocalImportEditSheet(urls: pending) { edits in run(pending, edits: edits) }
+            }
+    }
+
+    private func run(_ urls: [URL], edits: [URL: LocalImportEdit]) {
+        let context = DownloadsContext.shared(for: model)
+        Task {
+            let outcome = await context.service.importFiles(at: urls, edits: edits)
+            // Nothing came in: say why (the first file's reason), since the list alone can't.
+            if outcome.imported.isEmpty, let first = outcome.skipped.first {
+                context.notify("\(first.name): \(first.reason)", AppSymbol.error)
             }
         }
     }

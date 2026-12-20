@@ -50,6 +50,28 @@ public enum LocalMediaFilter {
     }
 }
 
+/// What the person typed or picked for one file while importing it. Anything left nil or blank
+/// keeps what the file's own tags say.
+public struct LocalImportEdit: Sendable {
+    public var title: String?
+    public var artist: String?
+    public var album: String?
+    /// Raw image bytes for the cover; replaces the one embedded in the file.
+    public var cover: Data?
+
+    public init(title: String? = nil, artist: String? = nil, album: String? = nil, cover: Data? = nil) {
+        self.title = title
+        self.artist = artist
+        self.album = album
+        self.cover = cover
+    }
+
+    fileprivate static func clean(_ value: String?) -> String? {
+        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
+        return trimmed
+    }
+}
+
 /// What an import did with each picked item.
 public struct LocalImportResult: Sendable {
     public struct Skipped: Hashable, Sendable {
@@ -94,7 +116,7 @@ public final class LocalMusicImporter {
     /// Files found by walking a folder go through ``LocalMediaFilter/isEligibleLocalMusic`` first,
     /// the same gate Android put on MediaStore rows, because a folder is where voice notes and
     /// ringtones hide.
-    public func importItems(at urls: [URL]) async -> LocalImportResult {
+    public func importItems(at urls: [URL], edits: [URL: LocalImportEdit] = [:]) async -> LocalImportResult {
         var result = LocalImportResult()
         var recovered: [String: String] = [:]
         for url in urls {
@@ -108,7 +130,7 @@ public final class LocalMusicImporter {
             let root = isDirectory.boolValue ? url : nil
             let files = root.map(Self.audioFiles(in:)) ?? [url]
             for file in files {
-                if let id = await importFile(file, root: root, into: &result),
+                if let id = await importFile(file, root: root, edit: edits[file], into: &result),
                    library.records[id]?.sourceFolder == nil, recovered[id] == nil {
                     recovered[id] = Self.sourceFolder(of: file, root: root)
                 }
@@ -147,7 +169,7 @@ public final class LocalMusicImporter {
     }
 
     @discardableResult
-    func importFile(_ source: URL, root: URL?, into result: inout LocalImportResult) async -> String? {
+    func importFile(_ source: URL, root: URL?, edit: LocalImportEdit? = nil, into result: inout LocalImportResult) async -> String? {
         let fromFolder = root != nil
         let folder = Self.sourceFolder(of: source, root: root)
         let name = source.lastPathComponent
@@ -190,8 +212,13 @@ public final class LocalMusicImporter {
         guard let path = store.relativePath(of: destination) else { return nil }
 
         var artworkPath: String?
-        if let artwork = tags.artwork, let fingerprint {
-            let tagger = MediaTagger(store: store, http: .shared)
+        let tagger = MediaTagger(store: store, http: .shared)
+        if let custom = edit?.cover, let normalized = MediaTagger.normalizedCover(custom) {
+            // A cover the person chose wins over the one inside the file.
+            let key = "import:\(fingerprint ?? UUID().uuidString):custom"
+            artworkPath = tagger.persistArtwork(sourceUrl: key, artwork: DownloadArtwork(data: normalized, mime: "image/jpeg"))
+        }
+        if artworkPath == nil, let artwork = tags.artwork, let fingerprint {
             let cover = MediaTagger.normalizedCover(artwork).map { DownloadArtwork(data: $0, mime: "image/jpeg") }
             artworkPath = tagger.persistArtwork(sourceUrl: "import:\(fingerprint)", artwork: cover)
         }
@@ -200,11 +227,11 @@ public final class LocalMusicImporter {
         let stem = (name as NSString).deletingPathExtension
         let record = SavedTrackRecord(
             videoId: id,
-            title: tags.title ?? (stem.isBlank ? name : stem),
-            artist: tags.artist ?? "Unknown Artist",
+            title: LocalImportEdit.clean(edit?.title) ?? tags.title ?? (stem.isBlank ? name : stem),
+            artist: LocalImportEdit.clean(edit?.artist) ?? tags.artist ?? "Unknown Artist",
             artworkPath: artworkPath,
             durationText: tags.durationSeconds.map { DurationText.format(seconds: Int($0)) },
-            albumName: tags.album,
+            albumName: LocalImportEdit.clean(edit?.album) ?? tags.album,
             path: path,
             dateAddedSeconds: Int64(Date().timeIntervalSince1970),
             origin: .imported,

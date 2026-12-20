@@ -85,6 +85,8 @@ protocol DownloadsService: AnyObject {
     @discardableResult func delete(_ videoIds: [String]) -> DownloadDeletion
     /// Copies audio picked in Files into the library (the Local Music folder's source on iOS).
     func importFiles(at urls: [URL]) async -> LocalImportResult
+    /// The same, with a title, artist, album or cover the person set for some of the files.
+    func importFiles(at urls: [URL], edits: [URL: LocalImportEdit]) async -> LocalImportResult
     /// Syncs a user-linked folder bookmark and/or enabled Apple Music Library songs into Local Music.
     func syncLocalMusic(force: Bool) async -> Int
     /// Links `folderURL` via a persistent security-scoped bookmark and imports its eligible tracks.
@@ -232,7 +234,11 @@ final class LiveDownloadsService: DownloadsService {
     }
 
     func importFiles(at urls: [URL]) async -> LocalImportResult {
-        await LocalMusicImporter(library: library).importItems(at: urls)
+        await importFiles(at: urls, edits: [:])
+    }
+
+    func importFiles(at urls: [URL], edits: [URL: LocalImportEdit]) async -> LocalImportResult {
+        await LocalMusicImporter(library: library).importItems(at: urls, edits: edits)
     }
 
     func syncLocalMusic(force: Bool) async -> Int {
@@ -535,5 +541,12 @@ final class DownloadsContext {
         let answer = pendingAnswer
         pendingAnswer = nil
         answer?.resume(returning: resolution)
+    }
+}
+
+extension DownloadsService {
+    /// Stand-ins that only know the plain import keep working: the edits are dropped.
+    func importFiles(at urls: [URL], edits: [URL: LocalImportEdit]) async -> LocalImportResult {
+        await importFiles(at: urls)
     }
 }
