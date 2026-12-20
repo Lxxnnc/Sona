@@ -362,12 +362,15 @@ private struct PortraitPlayer: View {
                     onCanvasRendered: { model.canvas.rendered = $0 },
                     onCanvasFrame: canvasFrameHandler(main: main)
                 )
+                // The banner is the cover that shrinks into the header's thumbnail: one view whose
+                // rectangle and corners animate, as Apple Music does, rather than a fade between two.
                 .docked(
-                    open: CGRect(x: 0, y: 0, width: size.width, height: bannerHeight),
-                    shape: ArtworkShape(corner: 0, castsShadow: false, dissolves: true)
+                    open: main ? CGRect(x: 0, y: 0, width: size.width, height: bannerHeight) : thumbRect,
+                    shape: ArtworkShape(corner: main ? 0 : 6, castsShadow: false, dissolves: main)
                 )
-                .opacity(main ? 1 : 0)
                 .animation(NowPlayingMotion.collapse, value: main)
+                .opacity(main ? 1 : 0)
+                .animation(main ? .linear(duration: 0.01) : .easeIn(duration: 0.1).delay(NowPlayingMotion.collapseDuration - 0.08), value: main)
                 // Under the handle and the scrim until the player has faded out, then over it: raised
                 // as soon as the sheet moved, the handle, the caption and the scrim vanished at once
                 // and came back on landing. A zIndex change keeps the view, so the clip's player
@@ -387,9 +390,9 @@ private struct PortraitPlayer: View {
                 .gesture(dismissDrag)
                 Group {
                     if main {
-                        mainBlock()
+                        mainBlock().transition(.identity)
                     } else {
-                        panelBlock
+                        panelBlock.transition(.identity)
                     }
                 }
                 .frame(maxWidth: columnWidth)
@@ -458,7 +461,7 @@ private struct PortraitPlayer: View {
             paneSwitching = true
             lyricsReady = pane != .lyrics
             Task { @MainActor in
-                try? await Task.sleep(for: .seconds(NowPlayingMotion.collapseDuration + 0.05))
+                try? await Task.sleep(for: .seconds(0.24))
                 withAnimation(.easeOut(duration: 0.22)) {
                     paneSwitching = false
                     lyricsReady = true
@@ -492,6 +495,15 @@ private struct PortraitPlayer: View {
     // MARK: Geometry
 
     @AppStorage("shaderPlayerID") private var shaderPlayerID = ""
+
+    /// Where the header's thumbnail sits on a panel, for the banner to shrink into.
+    private var thumbRect: CGRect {
+        let side = NowPlayingLayout.thumbSize
+        let column = min(columnWidth, size.width - NowPlayingLayout.gutter * 2)
+        let x = NowPlayingLayout.gutter + (size.width - NowPlayingLayout.gutter * 2 - column) / 2
+        let y = insets.top + Self.topStrip + 8 + (NowPlayingLayout.headerHeight - side) / 2
+        return CGRect(x: x, y: y, width: side, height: side)
+    }
 
     private var fillsWindow: Bool { NowPlayingLayout.fillsWindow(width: size.width) }
 
@@ -663,7 +675,7 @@ private struct PortraitPlayer: View {
                         )
                         .docked(open: rect, shape: ArtworkShape(corner: main ? 8 : 6, castsShadow: image != nil), pose: pose)
                         .animation(reduceAnimation ? nil : .spring(response: 0.55, dampingFraction: 0.62), value: player.playWhenReady)
-                        .transition(.opacity)
+                        .transition(hero ? .opacity.animation(.easeOut(duration: 0.12).delay(NowPlayingMotion.collapseDuration - 0.06)) : .opacity)
                         .opacity(main && ShaderCoverPolicy.hidesCard(shaderID: shaderPlayerID) ? 0 : 1)
                         .allowsHitTesting(false)
                     }
