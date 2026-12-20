@@ -259,9 +259,9 @@ struct DetailArtworkHeaderBackground: View {
                         Rectangle()
                     }
                 }
-            // With a picked video the band would be a blur of the still photo, a different picture
+            // With a video (picked, or the artist's own) the band would be a blur of the still photo, a different picture
             // from the clip above it, so the gradient alone settles the clip onto the page.
-            if !reduceBlur && localVideo == nil {
+            if !reduceBlur && localVideo == nil && canvas == nil {
                 // The merge band: centred on the artwork's foot, arriving from nothing and leaving
                 // to nothing so it has no edge of its own.
                 art
