@@ -213,6 +213,10 @@ struct LyricsPanelContent: View {
     @Environment(PlayerController.self) private var player: PlayerController?
     @State private var model = LyricsPanelModel()
     @AppStorage("shaderLyricsID") private var shaderLyricsID = ""
+    /// False for the first moments after the page appears. The per-line blur is a GPU pass on every
+    /// visible row, so it waits for the opening motion to finish instead of piling onto it, which is
+    /// what made opening and closing the page over and over crawl.
+    @State private var settled = false
 
     var body: some View {
         let picking = share?.picking ?? false
@@ -230,8 +234,8 @@ struct LyricsPanelContent: View {
                     trackKey: trackKey,
                     clock: clock,
                     playing: isPlaying && chrome.active,
-                    blurEnabled: settings.lyricsBlur && !settings.reduceDynamicBlur,
-                    glowing: !reduceMotion && !settings.reduceDynamicBlur && settings.lyricsBlur && !DeviceLoad.constrained,
+                    blurEnabled: settings.lyricsBlur && !settings.reduceDynamicBlur && settled && !DeviceLoad.warm,
+                    glowing: !reduceMotion && !settings.reduceDynamicBlur && settings.lyricsBlur && settled && !DeviceLoad.warm,
                     rises: !systemReduceMotion,
                     reduceMotion: reduceMotion,
                     systemReduceMotion: systemReduceMotion,
@@ -301,6 +305,11 @@ struct LyricsPanelContent: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .contentShape(Rectangle())
         .onTapGesture { if !chrome.controlsOpen { chrome.onRevealControls() } }
+        .task {
+            settled = false
+            try? await Task.sleep(for: .milliseconds(700))
+            if !Task.isCancelled { settled = true }
+        }
     }
 }
 
@@ -1095,7 +1104,7 @@ private struct LyricsSkeleton: View {
     var body: some View {
         GeometryReader { geometry in
             let column = geometry.size.width
-            TimelineView(.animation) { timeline in
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
                 let sweep = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.period) / Self.period
                 VStack(alignment: .leading, spacing: 35) {
                     ForEach(Self.blocks.indices, id: \.self) { block in
