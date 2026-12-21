@@ -234,7 +234,7 @@ struct PlayerHeroBanner: View {
                 if let image {
                     Image(uiImage: image)
                         .resizable()
-                        .interpolation(.high)
+                        .interpolation(.medium)
                         .scaledToFill()
                         .framed(framing)
                         .scaleEffect(Self.bannerZoom)
