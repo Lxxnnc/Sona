@@ -723,7 +723,8 @@ final class PlaybackDeck: TransitionDeck {
     var transitionFilter: TransitionFilterCutoffs { filter }
 
     private func updateActionAtItemEnd() {
-        player.actionAtItemEnd = advancesAutomatically && queued != nil ? .advance : .pause
+        let action: AVPlayer.ActionAtItemEnd = advancesAutomatically && queued != nil ? .advance : .pause
+        if player.actionAtItemEnd != action { player.actionAtItemEnd = action }
     }
 
     // MARK: - Observation

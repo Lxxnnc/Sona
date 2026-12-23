@@ -53,6 +53,7 @@ final class FakeCrossfadeHost: CrossfadeHost {
 
     var armed: [(item: PlayableItem, cue: TimeInterval, rate: Float)] = []
     var handoffs = 0
+    var advancePolicyUpdates = 0
     var sleepFadesFinished = 0
     var transitioning = false
     var mixInProgress = false
@@ -66,6 +67,10 @@ final class FakeCrossfadeHost: CrossfadeHost {
     var transitionCurrentEnd: TimeInterval? { currentEnd }
     var transitionUpcomingDuration: TimeInterval? { upcomingDuration }
     var transitionPlanner: TransitionPlanning? { planner }
+
+    func updateAdvancePolicy() {
+        advancePolicyUpdates += 1
+    }
 
     func armIncoming(_ item: PlayableItem, cue: TimeInterval, rate: Float) {
         armed.append((item, cue, rate))

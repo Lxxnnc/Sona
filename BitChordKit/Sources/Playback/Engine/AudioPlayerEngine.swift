@@ -134,6 +134,7 @@ public final class AudioPlayerEngine {
         get { storedCrossfade }
         set {
             storedCrossfade = min(max(newValue, Self.crossfadeRange.lowerBound), Self.crossfadeRange.upperBound)
+            crossfade.onSettingsChanged()
             syncBackgroundLoops()
         }
     }
@@ -144,6 +145,7 @@ public final class AudioPlayerEngine {
         didSet {
             guard automixEnabled != oldValue else { return }
             if !automixEnabled { transitionWindow = nil }
+            crossfade.onSettingsChanged()
             syncBackgroundLoops()
         }
     }
@@ -696,9 +698,10 @@ public final class AudioPlayerEngine {
     }
 
     /// "Sleep after this track" must stop the queue player moving on by itself, so the next track
-    /// is never heard.
+    /// is never heard; so must a blend, which brings the next track in on the other deck (see
+    /// ``CrossfadeController/blendsNext``).
     func updateAdvancePolicy() {
-        let advances = sleepTimer?.afterTrack != true
+        let advances = sleepTimer?.afterTrack != true && !crossfade.blendsNext
         active.advancesAutomatically = advances
         standby.advancesAutomatically = advances
     }

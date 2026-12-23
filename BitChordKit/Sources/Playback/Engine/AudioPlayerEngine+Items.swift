@@ -245,6 +245,7 @@ extension AudioPlayerEngine {
             crossfade.syncTransport()
         }
         upcomingItem = nil
+        crossfade.onItemBecameCurrent()
         TrackLog.trackStarted(item.trackID)
         PlaybackLog.debug("current: \(item.id) (\(reason))", about: item.trackID)
         publishNowPlaying()
@@ -439,6 +440,8 @@ extension AudioPlayerEngine {
 
     /// The session deck stopped at the end of its item.
     func currentEnded(_ entry: DeckEntry) {
+        // Still arming: the standby never got ready in time, and the queue goes on plainly.
+        crossfade.onActiveAdvanced()
         if sleepTimer?.afterTrack == true {
             cancelSleepTimer()
             setPlayWhenReady(false)
