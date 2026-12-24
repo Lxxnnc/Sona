@@ -496,6 +496,7 @@ final class AppModel {
         player.versionFinder = { [weak self] song in await self?.otherVersion(of: song) }
         engine.transitionPlanner = automix
         _ = EffectsRuntime.shared
+        MusicHaptics.shared.bootstrap()
         let singControl = SingRuntime.shared.control
         engine.heardLag = { singControl.isDelaying ? SingControl.delaySeconds : 0 }
         SingRuntime.shared.onHeardChange = { [weak engine] in engine?.refreshNowPlaying() }

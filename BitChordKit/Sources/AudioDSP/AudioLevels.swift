@@ -14,6 +14,7 @@ public final class AudioLevels: @unchecked Sendable {
 
     private let lowMid = AtomicWord()
     private let highBeat = AtomicWord()
+    private let stamp = AtomicWord()
 
     public struct Reading: Sendable {
         public var bass: Float, mid: Float, treble: Float, beat: Float
@@ -26,9 +27,18 @@ public final class AudioLevels: @unchecked Sendable {
         return Reading(bass: bass, mid: mid, treble: treble, beat: beat)
     }
 
+    /// How long ago the audio thread last measured a block. Large when the sound has stopped, so a
+    /// reader doesn't act on the last reading forever.
+    public func secondsSincePublish() -> Double {
+        let last = UInt64(bitPattern: stamp.load())
+        guard last > 0 else { return .infinity }
+        return Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- last) / 1_000_000_000
+    }
+
     func publish(bass: Float, mid: Float, treble: Float, beat: Float) {
         lowMid.store(FloatPair.pack(bass, mid))
         highBeat.store(FloatPair.pack(treble, beat))
+        stamp.store(Int64(bitPattern: clock_gettime_nsec_np(CLOCK_UPTIME_RAW)))
     }
 }
 
