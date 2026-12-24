@@ -501,6 +501,7 @@ final class AppModel {
         engine.heardLag = { singControl.isDelaying ? SingControl.delaySeconds : 0 }
         SingRuntime.shared.onHeardChange = { [weak engine] in engine?.refreshNowPlaying() }
         lockMessages.follow(app: self)
+        DJRuntime.shared.follow(app: self)
         player.automix = automix
         player.qualityUpgrades = qualityUpgrades
         qualityUpgrades.follow(ceiling)

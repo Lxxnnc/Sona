@@ -648,6 +648,14 @@ public final class AudioPlayerEngine {
         setSleepTimerGain(1)
     }
 
+    /// Turns the music down (1 = as is) while a voice speaks over it. Read by both decks.
+    public var duckGain: Float = 1 {
+        didSet {
+            deckA.duckGain = duckGain
+            deckB.duckGain = duckGain
+        }
+    }
+
     private func setSleepTimerGain(_ gain: Float) {
         deckA.sleepTimerGain = gain
         deckB.sleepTimerGain = gain

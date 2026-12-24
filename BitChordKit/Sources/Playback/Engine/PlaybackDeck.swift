@@ -502,8 +502,15 @@ final class PlaybackDeck: TransitionDeck {
         }
     }
 
+    /// A voice speaking over the music (the DJ) turns it down without touching the blend's own gain.
+    var duckGain: Float = 1 {
+        didSet {
+            if duckGain != oldValue { applyVolume() }
+        }
+    }
+
     private func applyVolume() {
-        player.volume = volume * sleepTimerGain
+        player.volume = volume * sleepTimerGain * duckGain
     }
 
     var rate: Float {

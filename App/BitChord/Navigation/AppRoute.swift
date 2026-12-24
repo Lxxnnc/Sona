@@ -163,6 +163,7 @@ enum AppSheet: Identifiable, Hashable {
     case lyricsOffset
     case sing
     case effects
+    case dj
     case appFont
     case accentColor
     case shaders
@@ -187,6 +188,7 @@ enum AppSheet: Identifiable, Hashable {
         case .lyricsOffset: return "lyricsOffset"
         case .sing: return "sing"
         case .effects: return "effects"
+        case .dj: return "dj"
         case .appFont: return "appFont"
         case .accentColor: return "accentColor"
         case .shaders: return "shaders"

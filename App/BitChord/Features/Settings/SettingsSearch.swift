@@ -56,7 +56,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
          fullScreenCoverArt, fullScreenDetailCover, showTotalDuration, playerTheme,
          animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur, disableArtistVideo,
          artistSignatures, signatureAPIURL, syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage,
-         sing, effects, accentColor, sonaFont, shaders, downloadCovers, lyricsCover, lockMessages, artistBackup, lyricsLook
+         sing, effects, accentColor, sonaFont, shaders, downloadCovers, lyricsCover, lockMessages, artistBackup, lyricsLook, dj
     // Content Preferences
     case customizeHome, homeSpeedDial, hideHomeChips, hideRecents, hideHomeVideos, hideTopPicks, hideHomeMoods, squareVideoThumbnails
     // Storage
@@ -276,6 +276,7 @@ enum SettingsCatalog {
                 row(.translationLanguage, L10n.translationLanguage, "lyrics", "translate"),
                 row(.lyricsLook, "Lyrics style", "lyrics", "text size", "spacing", "glow", "wave", "blur", "preset"),
                 row(.sing, "Sing", "karaoke", "vocals", "beat", "voice"),
+                row(.dj, "DJ", "ai dj", "voice", "host", "mix", "vibe", "radio", "talk"),
             ]
         }
 

@@ -605,6 +605,11 @@ struct SettingsScreen: View {
                         subtitle: EffectsRuntime.shared.isOn ? "On" : "Bass boost, warmth, stereo width and reverb") {
                 router.present(.effects)
             }
+        case .dj:
+            SettingsRow(symbol: "person.wave.2.fill", title: "DJ",
+                        subtitle: DJRuntime.shared.isActive ? "On: \(DJRuntime.shared.vibe)" : "A voice between songs and a queue that follows your vibe") {
+                router.present(.dj)
+            }
         case .sing:
             SettingsRow(symbol: "mic", title: "Sing",
                         subtitle: SingRuntime.shared.enabled ? "On" : "Karaoke: vocals and beat, with a download for the voice model") {
