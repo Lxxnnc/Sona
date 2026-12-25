@@ -194,8 +194,8 @@ final class MusicHapticDriver: @unchecked Sendable {
         try? rumble?.stop(atTime: CHHapticTimeImmediate)
         rumble = nil
         rumbleLevel = -1
-        engine?.stoppedHandler = nil
-        engine?.resetHandler = nil
+        engine?.stoppedHandler = { _ in }
+        engine?.resetHandler = {}
         engine?.stop(completionHandler: nil)
         engine = nil
         beatHeld = false

@@ -25,7 +25,7 @@ struct DJSheet: View {
                         Button("Stop the DJ", role: .destructive) { dj.stop() }
                     }
                 } else {
-                    Section("Vibe") {
+                    Section {
                         TextField("Any mood, genre or moment", text: $vibe)
                             .submitLabel(.go)
                             .onSubmit(begin)
@@ -42,6 +42,8 @@ struct DJSheet: View {
                             }
                         }
                         .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                    } header: {
+                        Text("Vibe")
                     } footer: {
                         Text("Leave it empty to follow the song that is playing now.")
                     }
@@ -57,7 +59,7 @@ struct DJSheet: View {
                         .disabled(dj.isBuilding)
                     }
                 }
-                Section("Voice") {
+                Section {
                     Picker("Talks", selection: $dj.talk) {
                         ForEach(DJRuntime.Talk.allCases) { Text($0.title).tag($0) }
                     }
@@ -67,6 +69,8 @@ struct DJSheet: View {
                             Text("\(voice.name) · \(Self.quality(voice))").tag(voice.identifier)
                         }
                     }
+                } header: {
+                    Text("Voice")
                 } footer: {
                     Text("Enhanced and Premium voices sound much more natural. Download one in Settings → Accessibility → Spoken Content → Voices.")
                 }
