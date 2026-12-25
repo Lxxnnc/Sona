@@ -32,6 +32,7 @@ final class SingRuntime: ObservableObject {
         didSet {
             control.isEnabled = enabled
             defaults.set(enabled, forKey: "singEnabled")
+            if enabled { control.prewarm() }
             onHeardChange?()
         }
     }
@@ -67,6 +68,7 @@ final class SingRuntime: ObservableObject {
         level = saved.object(forKey: "singLevel") as? Double ?? 0.5
         control.isEnabled = enabled
         control.level = level
+        if enabled { control.prewarm() }
         for kind in SingModelFiles.Kind.allCases {
             models[kind] = SingModelFiles(directory: directory, kind: kind).isInstalled ? .ready : .missing
         }

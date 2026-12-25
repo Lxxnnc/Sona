@@ -130,4 +130,9 @@ public final class SingControl: @unchecked Sendable {
     }
 
     var modelURL: URL? { modelLocation() }
+
+    /// Loads the model ahead of the first song that needs it.
+    public func prewarm() {
+        if let url = modelURL { SingModelCache.prewarm(url: url) }
+    }
 }
