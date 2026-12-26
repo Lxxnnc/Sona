@@ -63,6 +63,7 @@ public final class SingStream: @unchecked Sendable {
 
     deinit {
         generation.add(1)
+        report(false)
         for pointer in [dryL, dryR, voiceL, voiceR] { pointer.deallocate() }
     }
 
@@ -81,13 +82,20 @@ public final class SingStream: @unchecked Sendable {
         reset()
     }
 
+    private var reported = false
+    private func report(_ value: Bool) {
+        guard value != reported else { return }
+        reported = value
+        control.adjustActive(value ? 1 : -1)
+    }
+
     /// The stream restarted (a seek, a new item): what was held back no longer belongs to it.
     public func reset() {
         position = 0
         // A song always starts playing as it is; the held-back sound begins once the voice is ready.
         delayActive = false
         activationPosition = 0
-        control.isActive = delayActive
+        report(delayActive)
         lastSource = nil
         epoch.add(1)
         inPosition.store(0)
@@ -109,7 +117,7 @@ public final class SingStream: @unchecked Sendable {
                 reset()
             }
             if control.state == .running || control.state == .starting { control.state = .idle }
-            control.isActive = false
+            report(false)
             return
         }
         if !wasActive {
@@ -141,7 +149,7 @@ public final class SingStream: @unchecked Sendable {
             guard ready > 0, control.state == .running else { return }
             delayActive = true
             activationPosition = base
-            control.isActive = true
+            report(true)
         }
         let vocalsGain = mix.vocalsGain, beatGain = mix.beatGain
         for index in 0..<frames {

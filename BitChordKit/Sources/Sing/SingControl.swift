@@ -108,16 +108,21 @@ public final class SingControl: @unchecked Sendable {
     }
 
     /// Whether the audio is being held back, so the lyrics should be too.
-    public var isDelaying: Bool { isEnabled && activeWord.load() != 0 }
+    public var isDelaying: Bool { isEnabled && activeWord.load() > 0 }
 
     /// Set by the stream: the sound is being held back now, not still playing as it was while the
     /// model loads.
-    var isActive: Bool {
-        get { activeWord.load() != 0 }
-        set {
-            let changed = (activeWord.load() != 0) != newValue
-            activeWord.store(newValue ? 1 : 0)
-            if changed { activationLock.lock(); let tell = onActivationChange; activationLock.unlock(); tell?(newValue) }
+    var isActive: Bool { activeWord.load() > 0 }
+
+    /// One stream starts or stops holding its sound back. Each deck has its own stream, so the count
+    /// is what tells the lyrics: an idle deck resetting must not clear it while the playing one is held.
+    func adjustActive(_ delta: Int64) {
+        let before = activeWord.load() > 0
+        let now = activeWord.add(delta)
+        if now < 0 { activeWord.store(0) }
+        let after = now > 0
+        if before != after {
+            activationLock.lock(); let tell = onActivationChange; activationLock.unlock(); tell?(after)
         }
     }
 
