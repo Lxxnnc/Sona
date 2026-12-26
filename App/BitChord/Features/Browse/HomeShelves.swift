@@ -450,6 +450,7 @@ extension View {
     /// Tap opens a card; holding it (Android's `combinedClickable` long click) opens its menu.
     func cardGestures(item: ShelfItem, onOpen: @escaping (ShelfItem) -> Void, onMenu: ((ShelfItem) -> Void)?) -> some View {
         self
+            .zoomSource(item.shelfBrowseItem?.browseId)
             .heldContextTrigger(enabled: onMenu != nil && item.hasCardMenu, onTap: { onOpen(item) }, onHold: onMenu.map { menu in { menu(item) } })
             .accessibilityAction { onOpen(item) }
             .accessibilityActions {

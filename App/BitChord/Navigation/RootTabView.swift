@@ -497,6 +497,7 @@ struct TabStack: View {
     var hostsLegacyAccessory: Bool = false
     @Environment(AppRouter.self) private var router
     @Environment(PlayerController.self) private var player
+    @Namespace private var zoomNamespace
 
     var body: some View {
         let path = router.path(for: tab)
@@ -511,8 +512,10 @@ struct TabStack: View {
                 .navigationDestination(for: AppRoute.self) { route in
                     RouteDestination(route: route)
                         .appTopBar(TopBarPlacement(tab: tab, route: route, path: path))
+                        .zoomDestination(for: route)
                 }
         }
+        .environment(\.zoomNamespace, zoomNamespace)
         .overlay(alignment: .bottom) {
             if !usesArtworkWash {
                 BottomFadeScrim(withMiniPlayer: player.currentSong != nil)

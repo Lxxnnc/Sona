@@ -229,6 +229,7 @@ struct LibraryGridShelf<Trailing: View>: View {
                 LazyHStack(alignment: .top, spacing: CollectionsMetrics.gridSpacing) {
                     ForEach(Array(row.items.enumerated()), id: \.offset) { index, item in
                         LibraryShelfCard(item: item, isCurrent: playing.contains(index), isPinned: item.browseId.map(pinned.contains) ?? false)
+                            .zoomSource(item.browseId)
                             .heldContextTrigger(
                                 enabled: item.hasCardMenu && item.browseId != LocalBrowseID.offlineBackup,
                                 onTap: { onOpen(item) },
