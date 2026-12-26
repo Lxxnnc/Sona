@@ -141,8 +141,7 @@ struct PlayerCredits: View {
             .artworkInk()
             .id("\(song.title)\u{1F}\(song.artist)")
             .onChange(of: song.videoId) { _, _ in pendingArtist = nil }
-            .transition(.opacity)
-            .animation(.easeInOut(duration: 0.3), value: "\(song.title)\u{1F}\(song.artist)")
+            .transition(.opacity.animation(.easeInOut(duration: 0.4)))
             if LocalPlaylistStore.isDeviceSong(song) || (app.accounts.isSignedIn && song.localUri == nil) {
                 let liked = player.likeStatus(of: song) == .like
                 Button {

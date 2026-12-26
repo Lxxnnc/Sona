@@ -185,7 +185,8 @@ struct PlayerSleeve: View {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
-                        .transition(.opacity)
+                        .id(ObjectIdentifier(image))
+                        .transition(.opacity.animation(.easeInOut(duration: 0.45)))
                 } else {
                     Image(systemName: AppSymbol.musicNote)
                         .font(SonaFont.sized(40, weight: .medium))
@@ -239,7 +240,8 @@ struct PlayerHeroBanner: View {
                         .framed(framing)
                         .scaleEffect(Self.bannerZoom)
                         .clipped()
-                        .transition(.opacity)
+                        .id(ObjectIdentifier(image))
+                        .transition(.opacity.animation(.easeInOut(duration: 0.45)))
                 }
             }
             .overlay {
