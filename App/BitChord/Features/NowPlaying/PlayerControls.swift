@@ -697,6 +697,8 @@ struct PlayerActionRow: View {
     var onParty: () -> Void
     var controlsLocked = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppRouter.self) private var router
+    @ObservedObject private var dj = DJRuntime.shared
 
     private var modeBadge: QueueModeIcon? {
         if repeatMode == .one { return .repeatOne }
@@ -722,6 +724,12 @@ struct PlayerActionRow: View {
                 onToggleLyrics()
             }
             .accessibilityIdentifier("nowPlaying.lyrics")
+            Spacer(minLength: 8)
+            BottomGlyph(symbol: dj.isActive ? "person.wave.2.fill" : "person.wave.2", highlighted: dj.isActive, label: "DJ") {
+                Haptics.shared.play(.tap)
+                router.present(.dj)
+            }
+            .accessibilityIdentifier("nowPlaying.dj")
             Spacer(minLength: 8)
             if settings.showListenTogetherButton || party.inParty {
                 outputPill

@@ -126,6 +126,12 @@ final class DJRuntime: ObservableObject {
         previous = nil
     }
 
+    /// Plays a sample line in the chosen voice, so the picker can be judged by ear.
+    func preview() {
+        stopSpeaking()
+        voice.speak("Hey, it's your DJ. Here's something you might like, coming up next.", voiceID: voiceID)
+    }
+
     /// The DJ says something about the song that is on now, whenever you ask.
     func speakNow() {
         guard isActive, let song = app?.player.currentSong else { return }
@@ -330,13 +336,6 @@ final class DJRuntime: ObservableObject {
         formatter.dateFormat = "h:mm a"
         return formatter.string(from: Date())
     }
-
-    /// The system's English voices, the most natural first.
-    static func voices() -> [AVSpeechSynthesisVoice] {
-        AVSpeechSynthesisVoice.speechVoices()
-            .filter { $0.language.hasPrefix("en") }
-            .sorted { ($0.quality.rawValue, $0.language == "en-US" ? 1 : 0) > ($1.quality.rawValue, $1.language == "en-US" ? 1 : 0) }
-    }
 }
 
 /// The speech synthesizer, kept away from the main actor so its delegate can be an `NSObject`.
@@ -352,7 +351,7 @@ final class DJVoice: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable 
     func speak(_ text: String, voiceID: String) {
         synthesizer.stopSpeaking(at: .immediate)
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(identifier: voiceID) ?? DJRuntimeVoice.best
+        utterance.voice = AVSpeechSynthesisVoice(identifier: voiceID) ?? DJVoices.best
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.96
         utterance.preUtteranceDelay = 0.15
         utterance.postUtteranceDelay = 0.1
@@ -367,10 +366,32 @@ final class DJVoice: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { onFinish?() }
 }
 
-private enum DJRuntimeVoice {
-    static let best: AVSpeechSynthesisVoice? = {
+/// The system's English voices without the novelty and old robotic ones, the most natural first.
+enum DJVoices {
+    /// Names that read most like a person when spoken in an announcer's tone.
+    private static let liked = ["Zoe", "Ava", "Evan", "Nathan", "Noelle", "Allison", "Samantha", "Susan", "Tom", "Serena", "Daniel", "Oliver", "Isha", "Matilda"]
+
+    static func available() -> [AVSpeechSynthesisVoice] {
         AVSpeechSynthesisVoice.speechVoices()
-            .filter { $0.language.hasPrefix("en") }
-            .max { ($0.quality.rawValue, $0.language == "en-US" ? 1 : 0) < ($1.quality.rawValue, $1.language == "en-US" ? 1 : 0) }
-    }()
+            .filter { voice in
+                voice.language.hasPrefix("en")
+                    && !voice.identifier.hasPrefix("com.apple.speech.synthesis.voice.")
+                    && !voice.identifier.hasPrefix("com.apple.eloquence.")
+            }
+            .sorted { score($0) > score($1) }
+    }
+
+    static var best: AVSpeechSynthesisVoice? { available().first }
+
+    /// Whether a voice better than the stock compact ones is on the phone.
+    static var hasNaturalVoice: Bool {
+        available().contains { $0.quality.rawValue >= AVSpeechSynthesisVoiceQuality.enhanced.rawValue }
+    }
+
+    private static func score(_ voice: AVSpeechSynthesisVoice) -> Int {
+        var value = voice.quality.rawValue * 100
+        if liked.contains(where: { voice.name.hasPrefix($0) }) { value += 20 }
+        if voice.language == "en-US" { value += 5 }
+        return value
+    }
 }
