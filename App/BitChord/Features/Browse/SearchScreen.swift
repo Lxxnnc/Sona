@@ -365,17 +365,23 @@ struct SearchScreen: View {
     private func resultList(_ rows: [SearchResult]) -> some View {
         let inLibrary = search.searchSource == .library || search.scope == .library
         let activeFilter = inLibrary ? SearchFilter.all : search.filter
-        let top = rows.lazy.compactMap { row -> Song? in
+        let serverTop = rows.lazy.compactMap { row -> Song? in
             if case .topTrack(let song) = row { return song } else { return nil }
         }.first
+        // The server's top song, or, when it names none (a misspelled title), the listed song that
+        // reads most like what was typed.
+        let top: Song? = (!inLibrary && activeFilter == .all)
+            ? (serverTop ?? SearchFuzzy.bestSong(in: rows.compactMap(\.song), for: search.query))
+            : serverTop
         // An artist at the head of the unfiltered results leads the page on a card of its own, with
         // the songs, albums and playlists under it.
         let headliner: BrowseItem? = (!inLibrary && activeFilter == .all) ? rows.lazy.compactMap { row -> BrowseItem? in
             if case .browse(let item) = row, item.type == .artist { return item } else { return nil }
         }.first : nil
-        let listed: [SearchResult] = headliner == nil ? rows : rows.compactMap { (row: SearchResult) -> SearchResult? in
+        let listed: [SearchResult] = rows.compactMap { (row: SearchResult) -> SearchResult? in
             switch row {
-            case .topTrack(let song): return .track(song)
+            case .topTrack(let song): return (top?.videoId == song.videoId) ? nil : .track(song)
+            case .track(let song) where top != nil && top?.videoId == song.videoId: return nil
             case .browse(let item) where item.browseId == headliner?.browseId: return nil
             default: return row
             }
@@ -388,7 +394,7 @@ struct SearchScreen: View {
         let ordered = sections.flatMap(\.rows)
         let total = ordered.count
         // Rank the promoted result and the list together so the same hit only lights up once.
-        let promoted = !inLibrary && activeFilter == .all && headliner == nil ? top : nil
+        let promoted = !inLibrary && activeFilter == .all ? top : nil
         let displayed = (promoted.map { [SearchResult.topTrack($0)] } ?? []) + ordered
         let current = PlayingMatch.index(in: displayed, current: model.player.currentSong, song: \.song)
         let offset = promoted == nil ? 0 : 1
