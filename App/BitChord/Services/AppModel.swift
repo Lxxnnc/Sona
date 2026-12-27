@@ -497,6 +497,7 @@ final class AppModel {
         engine.transitionPlanner = automix
         _ = EffectsRuntime.shared
         MusicHaptics.shared.bootstrap()
+        AirPodsGestures.shared.follow(app: self)
         let singControl = SingRuntime.shared.control
         engine.heardLag = { singControl.isDelaying ? SingControl.delaySeconds : 0 }
         SingRuntime.shared.onHeardChange = { [weak engine] in engine?.refreshNowPlaying() }

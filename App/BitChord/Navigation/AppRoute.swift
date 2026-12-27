@@ -164,6 +164,7 @@ enum AppSheet: Identifiable, Hashable {
     case sing
     case effects
     case dj
+    case airpodsGestures
     case appFont
     case accentColor
     case shaders
@@ -189,6 +190,7 @@ enum AppSheet: Identifiable, Hashable {
         case .sing: return "sing"
         case .effects: return "effects"
         case .dj: return "dj"
+        case .airpodsGestures: return "airpodsGestures"
         case .appFont: return "appFont"
         case .accentColor: return "accentColor"
         case .shaders: return "shaders"

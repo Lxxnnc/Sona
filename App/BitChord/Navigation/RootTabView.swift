@@ -700,6 +700,9 @@ struct SheetDestination: View {
         case .dj:
             DJSheet()
                 .presentationDetents([.large])
+        case .airpodsGestures:
+            AirPodsGesturesSheet()
+                .presentationDetents([.large])
         case .lyricsOffset:
             LyricsOffsetSheet()
                 .presentationDetents([.medium])

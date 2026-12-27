@@ -610,6 +610,12 @@ struct SettingsScreen: View {
                         subtitle: EffectsRuntime.shared.isOn ? "On" : "Bass boost, warmth, stereo width and reverb") {
                 router.present(.effects)
             }
+        case .airpodsGestures:
+            SettingsRow(symbol: "airpodspro", title: "AirPods gestures",
+                        subtitle: "Nod twice or shake your head to pause, skip or like",
+                        value: AirPodsGestures.shared.enabled ? "On" : "Off") {
+                router.present(.airpodsGestures)
+            }
         case .dj:
             SettingsRow(symbol: "person.wave.2.fill", title: "DJ",
                         subtitle: DJRuntime.shared.isActive ? "On: \(DJRuntime.shared.vibe)" : "A voice between songs and a queue that follows your vibe") {

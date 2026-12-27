@@ -56,7 +56,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
          fullScreenCoverArt, fullScreenDetailCover, showTotalDuration, playerTheme,
          animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur, disableArtistVideo,
          artistSignatures, signatureAPIURL, syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage,
-         sing, effects, accentColor, sonaFont, shaders, downloadCovers, lyricsCover, lockMessages, artistBackup, lyricsLook, dj
+         sing, effects, accentColor, sonaFont, shaders, downloadCovers, lyricsCover, lockMessages, artistBackup, lyricsLook, dj, airpodsGestures
     // Content Preferences
     case customizeHome, homeSpeedDial, hideHomeChips, hideRecents, hideHomeVideos, hideTopPicks, hideHomeMoods, squareVideoThumbnails
     // Storage
@@ -82,6 +82,11 @@ enum SettingsRowID: String, CaseIterable, Hashable {
 enum SettingsCategory: String, CaseIterable, Hashable, Identifiable {
     case downloads
     case playback
+    case automix
+    case lyrics
+    case albums
+    case artists
+    case gestures
     case appearance
     case contentPreferences
     case storage
@@ -96,6 +101,11 @@ enum SettingsCategory: String, CaseIterable, Hashable, Identifiable {
         switch self {
         case .downloads: L10n.downloads
         case .playback: L10n.playback
+        case .automix: L10n.automix
+        case .lyrics: "Lyrics & karaoke"
+        case .albums: "Albums & covers"
+        case .artists: "Artists"
+        case .gestures: "Gestures & DJ"
         case .appearance: L10n.appearance
         case .contentPreferences: L10n.contentPreferences
         case .storage: L10n.storage
@@ -110,6 +120,11 @@ enum SettingsCategory: String, CaseIterable, Hashable, Identifiable {
         switch self {
         case .downloads: "arrow.down.circle"
         case .playback: "play.circle"
+        case .automix: "waveform.path"
+        case .lyrics: "quote.bubble"
+        case .albums: "square.stack"
+        case .artists: "music.mic"
+        case .gestures: "airpodspro"
         case .appearance: "circle.lefthalf.filled"
         case .contentPreferences: "slider.horizontal.3"
         case .storage: "internaldrive"
@@ -207,12 +222,7 @@ enum SettingsCatalog {
             row(.loudnessOffOnSpeaker, L10n.loudnessOffOnSpeaker, L10n.loudnessNormalization,
                 "loudness", "speaker", "normalize", sub: true),
         ]
-        if !v.automix {
-            playback.append(row(.crossfade, L10n.crossfade, "fade", "gapless"))
-        }
         playback += [
-            row(.automix, L10n.automix, "crossfade", "smart fade", "mix"),
-            row(.automixPerformance, L10n.automixPerformance, "cpu", "battery"),
             row(.skipSilence, L10n.skipSilence, "silence"),
             row(.hapticFeedback, L10n.hapticFeedback, L10n.hapticFeedbackSubtitle,
                 "haptics", "vibration", "vibrate", "touch", "feedback", "buzz"),
@@ -225,61 +235,87 @@ enum SettingsCatalog {
             row(.effects, "Audio effects", "reverb", "bass boost", "warmth", "stereo", "width", "preset"),
         ]
 
-        var appearance = [
+        var automix: [SettingsRowSpec] = []
+        if !v.automix {
+            automix.append(row(.crossfade, L10n.crossfade, "fade", "gapless"))
+        }
+        automix += [
+            row(.automix, L10n.automix, "crossfade", "smart fade", "mix"),
+            row(.automixPerformance, L10n.automixPerformance, "cpu", "battery"),
+        ]
+
+        let appearance = [
             row(.theme, L10n.theme, "dark mode", "light mode"),
             row(.shaders, "Shaders", "metal", "clover", "visual", "background", "player effect"),
             row(.accentColor, "Accent colour", "accent color", "tint", "colour", "color", "theme color"),
-            row(.downloadCovers, "Download animated covers with songs", "offline", "canvas", "animated artwork", "download"),
             row(.sonaFont, "Font (import your own)", "typeface", "text", "custom font", "import font"),
-            row(.lyricsCover, "Animated cover behind lyrics", "lyrics", "canvas", "animated artwork", "performance", "smooth"),
             row(.lockMessages, "Messages lock screen", "lock screen", "lyrics", "chat", "imessage", "bubbles"),
-            row(.artistBackup, "Artist videos and logos backup", "backup", "restore", "export", "import", "artist"),
             row(.appFont, L10n.appFont, L10n.fontDefault, L10n.fontLegacy, "font", "typography", "weight", "text"),
             row(.playerTheme, L10n.playerTheme, L10n.legacyMeshGradient, L10n.playerThemeSimple, L10n.playerThemeDefault, L10n.playerThemeLegacy,
                 "player", "background", "mesh", "gradient", "legacy", "simple", "blur"),
             row(.reduceAnimation, L10n.reduceAnimation, "motion"),
             row(.reduceDynamicBlur, L10n.reduceDynamicBlur, "blur", "performance"),
             row(.disableBlendEffects, L10n.disableBlendEffects, L10n.disableBlendEffectsSubtitle, "blend", "tint", "menu", "player"),
-            row(.artistPlayButton, "Small artist play button", "a round play button on artist pages", "artist", "play", "button", "compact"),
             row(.showListenTogetherButton, L10n.showListenTogetherButton, L10n.listenTogether, "player", "party", "jam"),
-        ]
-        if v.fullScreenCoverArt {
-            appearance.append(row(.fullScreenCoverArt, L10n.fullScreenCoverArt, "artwork", "player"))
-        }
-        appearance += [
-            row(.fullScreenDetailCover, L10n.fullScreenDetailCover, "artwork", "album", "playlist", "cover"),
             row(.showTotalDuration, L10n.showTotalDuration, L10n.showTotalDurationSubtitle,
                 "player", "progress bar", "seek bar", "remaining time", "duration", "song length"),
+        ]
+
+        // Albums, playlists and every cover the app draws.
+        var albums: [SettingsRowSpec] = []
+        if v.fullScreenCoverArt {
+            albums.append(row(.fullScreenCoverArt, L10n.fullScreenCoverArt, "artwork", "player"))
+        }
+        albums += [
+            row(.fullScreenDetailCover, L10n.fullScreenDetailCover, "artwork", "album", "playlist", "cover"),
+            row(.squareVideoThumbnails, L10n.squareVideoThumbnails, L10n.squareVideoThumbnailsSubtitle,
+                "video", "thumbnail", "cover", "artwork", "player"),
+            row(.downloadCovers, "Download animated covers with songs", "offline", "canvas", "animated artwork", "download"),
             // Carries the keywords of the rows that only appear once it is on, so searching
             // "spotify" with animated covers off turns up the switch that brings that row back.
             row(.animatedCoverArt, L10n.animatedCoverArt, "canvas", "video", "spotify", L10n.disableSpotifyCanvas),
         ]
         if v.animatedCanvas {
-            appearance += [
+            albums += [
                 row(.animatedCoverCellular, L10n.animatedCoverCellular, "canvas", "cellular", sub: true),
                 row(.spotifyCanvas, L10n.integrateSpotifyCanvas, "spotify", "canvas", L10n.disableSpotifyCanvas,
                     L10n.spotifyCanvasAutoHide, L10n.prioritizeSpotifyCanvas, sub: true),
-                row(.lyricsCanvasBlur, L10n.lyricsCanvasBlur, "lyrics", "canvas", "blur", "background", sub: true),
             ]
         }
-        appearance.append(row(.disableArtistVideo, L10n.disableArtistVideo, L10n.disableArtistVideoSubtitle,
-                              "artist", "video", "motion", "loop", "top picks"))
-        appearance.append(row(.artistSignatures, L10n.tr("artist_signatures"), "autograph", L10n.tr("artist_signatures_url")))
+
+        var artists = [
+            row(.disableArtistVideo, L10n.disableArtistVideo, L10n.disableArtistVideoSubtitle,
+                "artist", "video", "motion", "loop", "top picks"),
+            row(.artistSignatures, L10n.tr("artist_signatures"), "autograph", L10n.tr("artist_signatures_url"), "artist", "logo"),
+        ]
         if v.artistSignatures {
-            appearance.append(row(.signatureAPIURL, L10n.tr("artist_signatures_url"), L10n.tr("artist_signatures"), sub: true))
+            artists.append(row(.signatureAPIURL, L10n.tr("artist_signatures_url"), L10n.tr("artist_signatures"), "artist", sub: true))
         }
-        appearance.append(row(.syncedLyrics, L10n.syncedLyrics, "lyrics", "translation", "lrclib", L10n.hideLyricsPreview))
+        artists += [
+            row(.artistBackup, "Artist videos and logos backup", "backup", "restore", "export", "import", "artist"),
+            row(.artistPlayButton, "Small artist play button", "a round play button on artist pages", "artist", "play", "button", "compact"),
+        ]
+
+        var lyrics = [row(.syncedLyrics, L10n.syncedLyrics, "lyrics", "translation", "lrclib", L10n.hideLyricsPreview)]
         if v.syncedLyrics {
-            appearance += [
+            lyrics += [
                 row(.hideLyricsPreview, L10n.hideLyricsPreview, "lyrics preview", "player", "progress bar", sub: true),
                 row(.lyricsBlur, L10n.blurUnfocusedLyrics, "lyrics", "blur"),
                 row(.lyricsSources, L10n.lyricsSources, "lyrics", "lrclib"),
                 row(.translationLanguage, L10n.translationLanguage, "lyrics", "translate"),
                 row(.lyricsLook, "Lyrics style", "lyrics", "text size", "spacing", "glow", "wave", "blur", "preset"),
-                row(.sing, "Sing", "karaoke", "vocals", "beat", "voice"),
-                row(.dj, "DJ", "ai dj", "voice", "host", "mix", "vibe", "radio", "talk"),
+                row(.lyricsCover, "Animated cover behind lyrics", "lyrics", "canvas", "animated artwork", "performance", "smooth"),
             ]
+            if v.animatedCanvas {
+                lyrics.append(row(.lyricsCanvasBlur, L10n.lyricsCanvasBlur, "lyrics", "canvas", "blur", "background", sub: true))
+            }
+            lyrics.append(row(.sing, "Sing", "karaoke", "vocals", "beat", "voice"))
         }
+
+        let gestures = [
+            row(.airpodsGestures, "AirPods gestures", "nod", "shake", "head", "airpods", "headphones", "skip", "pause", "like"),
+            row(.dj, "DJ", "ai dj", "voice", "host", "mix", "vibe", "radio", "talk"),
+        ]
 
         return [
             SettingsGroupSpec(id: "account", header: nil, rows: [
@@ -305,6 +341,11 @@ enum SettingsCatalog {
                 row(.syncedPlaylists, "Synced playlists", "playlists", "auto sync", "offline", sub: true),
             ] + (v.offlineSyncEnabled ? [row(.syncNow, "Sync downloads now", "sync", "liked", "playlists", sub: true)] : [])),
             SettingsGroupSpec(id: "playback", header: L10n.playback, rows: playback),
+            SettingsGroupSpec(id: "automix", header: L10n.automix, rows: automix),
+            SettingsGroupSpec(id: "lyrics", header: "Lyrics & karaoke", rows: lyrics),
+            SettingsGroupSpec(id: "albums", header: "Albums & covers", rows: albums),
+            SettingsGroupSpec(id: "artists", header: "Artists", rows: artists),
+            SettingsGroupSpec(id: "gestures", header: "Gestures & DJ", rows: gestures),
             SettingsGroupSpec(id: "appearance", header: L10n.appearance, rows: appearance),
             SettingsGroupSpec(id: "contentPreferences", header: L10n.contentPreferences, rows: [
                 row(.customizeHome, L10n.customizeHome, L10n.customizeHomeSubtitle,
@@ -316,8 +357,6 @@ enum SettingsCatalog {
                 row(.hideHomeVideos, L10n.hideHomeVideos, L10n.hideHomeVideosSubtitle, "video", "feed", "home"),
                 row(.hideTopPicks, BrowseStrings.hideTopPicks, "top picks", "recommendations", "feed", "home"),
                 row(.hideHomeMoods, L10n.hideHomeMoods, "mood", "feed", "home"),
-                row(.squareVideoThumbnails, L10n.squareVideoThumbnails, L10n.squareVideoThumbnailsSubtitle,
-                    "video", "thumbnail", "cover", "artwork", "player"),
             ]),
             SettingsGroupSpec(id: "storage", header: L10n.storage, rows: [
                 row(.cachedSongs, DownloadsText.offlineBackup, DownloadsText.offlineBackupSubtitle, "cache", "offline", "songs"),
