@@ -143,9 +143,10 @@ struct PlayerCredits: View {
             .onChange(of: song.videoId) { _, _ in pendingArtist = nil }
             .transition(
                 .asymmetric(
-                    insertion: .opacity.combined(with: .offset(x: 28)),
-                    removal: .opacity.combined(with: .offset(x: -28))
-                ).animation(.easeOut(duration: 0.3))
+                    insertion: .opacity.combined(with: .offset(x: 14))
+                        .animation(.easeOut(duration: 0.28).delay(0.1)),
+                    removal: .opacity.animation(.easeOut(duration: 0.1))
+                )
             )
             if LocalPlaylistStore.isDeviceSong(song) || (app.accounts.isSignedIn && song.localUri == nil) {
                 let liked = player.likeStatus(of: song) == .like
