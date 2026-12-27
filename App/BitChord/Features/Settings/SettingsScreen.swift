@@ -610,6 +610,12 @@ struct SettingsScreen: View {
                         subtitle: EffectsRuntime.shared.isOn ? "On" : "Bass boost, warmth, stereo width and reverb") {
                 router.present(.effects)
             }
+        case .libraryLayout:
+            SettingsRow(symbol: "square.grid.2x2", title: "Library layout",
+                        subtitle: "List, compact or grid, what shows under the names, and the sort order",
+                        value: (LibraryLayout(rawValue: UserDefaults.standard.string(forKey: LibraryLayout.storageKey) ?? "") ?? .shelves).label) {
+                router.present(.libraryLayout)
+            }
         case .airpodsGestures:
             SettingsRow(symbol: "airpodspro", title: "AirPods gestures",
                         subtitle: "Nod twice or shake your head to pause, skip or like",

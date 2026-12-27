@@ -56,7 +56,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
          fullScreenCoverArt, fullScreenDetailCover, showTotalDuration, playerTheme,
          animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur, disableArtistVideo,
          artistSignatures, signatureAPIURL, syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage,
-         sing, effects, accentColor, sonaFont, shaders, downloadCovers, lyricsCover, lockMessages, artistBackup, lyricsLook, dj, airpodsGestures
+         sing, effects, accentColor, sonaFont, shaders, downloadCovers, lyricsCover, lockMessages, artistBackup, lyricsLook, dj, airpodsGestures, libraryLayout
     // Content Preferences
     case customizeHome, homeSpeedDial, hideHomeChips, hideRecents, hideHomeVideos, hideTopPicks, hideHomeMoods, squareVideoThumbnails
     // Storage
@@ -246,6 +246,7 @@ enum SettingsCatalog {
 
         let appearance = [
             row(.theme, L10n.theme, "dark mode", "light mode"),
+            row(.libraryLayout, "Library layout", "library", "list", "grid", "compact", "small grid", "under the name", "sort", "shelves"),
             row(.shaders, "Shaders", "metal", "clover", "visual", "background", "player effect"),
             row(.accentColor, "Accent colour", "accent color", "tint", "colour", "color", "theme color"),
             row(.sonaFont, "Font (import your own)", "typeface", "text", "custom font", "import font"),
