@@ -211,6 +211,7 @@ struct LyricsPanelContent: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(LyricsShareController.self) private var share: LyricsShareController?
     @Environment(PlayerController.self) private var player: PlayerController?
+    @Environment(AppRouter.self) private var router: AppRouter?
     @State private var model = LyricsPanelModel()
     @AppStorage("shaderLyricsID") private var shaderLyricsID = ""
     /// False for the first moments after the page appears. The per-line blur is a GPU pass on every
@@ -219,6 +220,8 @@ struct LyricsPanelContent: View {
     @State private var settled = false
 
     var body: some View {
+        // While the player is being pulled down or up, the per-row blur would be redone every frame.
+        let pulling = router?.nowPlaying.isMoving ?? false
         let picking = share?.picking ?? false
         ZStack(alignment: .bottom) {
             if lines.isEmpty {
@@ -234,8 +237,8 @@ struct LyricsPanelContent: View {
                     trackKey: trackKey,
                     clock: clock,
                     playing: isPlaying && chrome.active,
-                    blurEnabled: settings.lyricsBlur && !settings.reduceDynamicBlur && settled && !DeviceLoad.warm,
-                    glowing: !reduceMotion && !settings.reduceDynamicBlur && settings.lyricsBlur && settled && !DeviceLoad.warm,
+                    blurEnabled: settings.lyricsBlur && !settings.reduceDynamicBlur && settled && !pulling && !DeviceLoad.warm,
+                    glowing: !reduceMotion && !settings.reduceDynamicBlur && settings.lyricsBlur && settled && !pulling && !DeviceLoad.warm,
                     rises: !systemReduceMotion,
                     reduceMotion: reduceMotion,
                     systemReduceMotion: systemReduceMotion,
