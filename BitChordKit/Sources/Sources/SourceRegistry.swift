@@ -213,8 +213,7 @@ public final class SourceRegistry {
     /// `manifest.json`, or a module index all end here. `existing` keeps an edited source's id and
     /// on/off state.
     ///
-    /// iOS difference (PORTING Q4): a module index is accepted only when editing a source that is
-    /// already a custom module. Legacy configs keep running; new ones can't be added.
+    /// A module index is accepted as a new source or when editing an existing custom module.
     public nonisolated func identify(_ url: String, editing existing: SourceConfig? = nil, newAddonID: String? = nil) async throws -> SourceConfig {
         let environment = environment
         let id = existing?.id ?? newAddonID ?? UUID().uuidString.lowercased()
@@ -231,11 +230,10 @@ public final class SourceRegistry {
             config.label = manifest.displayName
             return config
         case .moduleIndex(_, let indexUrl):
-            guard var config = existing, config.kind == .customModule else {
-                throw AddonError.rejected(
-                    "That is a module index. Module sources are no longer supported — existing ones keep working, but new ones can't be added. Ask for an addon link instead."
-                )
-            }
+            // Sona runs modules again: a module index can be added as well as edited. Its scripts are
+            // code from whoever hosts the index, so the Sources screen says so.
+            var config = existing ?? SourceConfig(id: id, kind: .customModule)
+            config.kind = .customModule
             // The index URL itself, not a base: a module index is the document.
             config.baseUrl = indexUrl
             return config

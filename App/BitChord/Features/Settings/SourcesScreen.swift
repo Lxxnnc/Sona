@@ -8,8 +8,8 @@ import SwiftUI
 //
 // Where the app may get audio from. Addons are tried first (the sources chosen on purpose), in the
 // user's drag order; then the legacy module sources, JioSaavn and YouTube Music by rank. Nothing
-// here downloads code: an addon answers with JSON. Legacy modules still run and can be re-pointed
-// or removed, but a new one can't be added (the registry refuses a new module index).
+// here downloads code: an addon answers with JSON. A module source is the exception: its index lists
+// scripts that run in JavaScriptCore, so add one only from someone you trust.
 
 /// `AppRoute.sources`, from Settings › Audio quality › Source.
 struct SourcesScreen: View {

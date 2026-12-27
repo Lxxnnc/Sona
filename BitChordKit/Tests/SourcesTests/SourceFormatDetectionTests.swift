@@ -137,20 +137,16 @@ final class SourceFormatDetectionTests: XCTestCase {
         XCTAssertTrue(reason(found).contains("not a web address"))
     }
 
-    /// PORTING Q4: a module index can't be *added* on iOS; an existing custom-module config can be
-    /// re-pointed at one.
+    /// Sona accepts a module index as a new source, and re-pointing an existing custom module at one.
     @MainActor
-    func testTheRegistryRefusesToAddANewModuleIndexButKeepsEditingAnExistingOne() async throws {
+    func testTheRegistryAcceptsANewModuleIndexAndKeepsEditingAnExistingOne() async throws {
         let stub = URLProtocolStub()
         stub.register(matching: { _ in true }) { _ in .status(404) }
         stub.register(url: URL(string: "https://modules.example/index.json")!, response: .json(#"{"category:music":[{"id":"m","name":"M","download":"m.js"}]}"#))
         let registry = SourceRegistry(store: nil, environment: SourceEnvironment(session: stub.makeSession(), deviceCodecs: .fixed(false), dolbyAtmosEnabled: { false }))
-        do {
-            _ = try await registry.identify("https://modules.example/index.json")
-            XCTFail("a new module index was accepted")
-        } catch {
-            XCTAssertTrue(error.localizedDescription.contains("no longer supported"), error.localizedDescription)
-        }
+        let added = try await registry.identify("https://modules.example/index.json")
+        XCTAssertEqual(added.kind, .customModule)
+        XCTAssertEqual(added.baseUrl, "https://modules.example/index.json")
         let existing = SourceConfig(kind: .customModule, label: "Mine", baseUrl: "https://old.example/index.json")
         let edited = try await registry.identify("https://modules.example/index.json", editing: existing)
         XCTAssertEqual(edited.id, existing.id)
