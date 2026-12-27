@@ -30,6 +30,7 @@ struct ArtistScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(PlayerController.self) private var player
     @Environment(AppSettings.self) private var settings
+    @AppStorage("artistCompactPlay") private var compactPlay = true
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @State private var opened = false
@@ -440,15 +441,15 @@ struct ArtistScreen: View {
             // Subscribing sits where saving does on a release, with the same pair of icons.
             if let subscription {
                 CircleIconButton(symbol: subscription.subscribed ? AppSymbol.check : AppSymbol.plus,
-                                 label: subscription.subscribed ? L10n.unsubscribe : L10n.subscribe,
+                                 label: subscription.subscribed ? L10n.unsubscribe : L10n.subscribe, size: compactPlay ? 42 : 50,
                                  haptic: subscription.subscribed ? .toggleOff : .toggleOn, identifier: "artist.subscribe") {
                     Task { await store.toggleSubscription(browseId) }
                 }
             }
-            PlayPill(fill: playColor(on: palette)) {
+            PlayPill(iconOnly: compactPlay, size: compactPlay ? 58 : 50, fill: playColor(on: palette)) {
                 player.play(songs, startAt: 0, source: source(page))
             }
-            CircleIconButton(symbol: AppSymbol.shuffle, label: L10n.shuffle, haptic: .resume, identifier: "detail.shuffle") {
+            CircleIconButton(symbol: AppSymbol.shuffle, label: L10n.shuffle, size: compactPlay ? 42 : 50, haptic: .resume, identifier: "detail.shuffle") {
                 player.shufflePlay(songs, source: source(page))
             }
         }

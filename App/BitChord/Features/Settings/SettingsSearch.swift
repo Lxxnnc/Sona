@@ -52,7 +52,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     case preferMusicOnly, loudnessNormalization, loudnessOffOnSpeaker, crossfade, automix,
          automixPerformance, skipSilence, hapticFeedback, musicHaptics, sleepTimerFadeOut, bluetoothAutoPlay, spatialAudio, equalizer
     // Appearance
-    case theme, appFont, reduceAnimation, reduceDynamicBlur, disableBlendEffects, showListenTogetherButton,
+    case theme, appFont, reduceAnimation, reduceDynamicBlur, disableBlendEffects, artistPlayButton, showListenTogetherButton,
          fullScreenCoverArt, fullScreenDetailCover, showTotalDuration, playerTheme,
          animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur, disableArtistVideo,
          artistSignatures, signatureAPIURL, syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage,
@@ -240,6 +240,7 @@ enum SettingsCatalog {
             row(.reduceAnimation, L10n.reduceAnimation, "motion"),
             row(.reduceDynamicBlur, L10n.reduceDynamicBlur, "blur", "performance"),
             row(.disableBlendEffects, L10n.disableBlendEffects, L10n.disableBlendEffectsSubtitle, "blend", "tint", "menu", "player"),
+            row(.artistPlayButton, "Small artist play button", "a round play button on artist pages", "artist", "play", "button", "compact"),
             row(.showListenTogetherButton, L10n.showListenTogetherButton, L10n.listenTogether, "player", "party", "jam"),
         ]
         if v.fullScreenCoverArt {

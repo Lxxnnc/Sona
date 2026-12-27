@@ -35,6 +35,7 @@ struct SettingsScreen: View {
     @State private var pickingSyncedPlaylists = false
     @State private var pickingAutomixPerformance = false
     @State private var pickingFont = false
+    @AppStorage("artistCompactPlay") private var artistCompactPlay = true
     @State private var pickingYouTubeAudioCodec = false
     @State private var pickingDirectSourceStream = false
     @State private var pickingLanguage = false
@@ -467,6 +468,10 @@ struct SettingsScreen: View {
                 ) { settings.playerTheme = $0 }
             }
             .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 14, trailing: 16))
+        case .artistPlayButton:
+            SettingsToggleRow(symbol: "play.circle.fill", title: "Small artist play button",
+                              subtitle: "A round play button on artist pages. Off keeps the wide Play button.",
+                              titleLineLimit: 2, isOn: $artistCompactPlay)
         case .disableBlendEffects:
             SettingsToggleRow(symbol: "circle.lefthalf.filled.inverse", title: L10n.disableBlendEffects,
                               subtitle: L10n.disableBlendEffectsSubtitle, titleLineLimit: 2, isOn: $settings.disableBlendEffects)
