@@ -524,7 +524,10 @@ private struct LyricsList: View {
         }
         // Moving now: a wait still under way is for a line this move already covers.
         if catchUpAt != nil { catchUpAt = nil }
-        let runUp = runUpMs
+        // A tapped line is a request, not the song arriving: the page answers briskly (as Apple
+        // Music does) instead of riding the run-up's slow glide.
+        let tapped = seekTappedAt.map { Date().timeIntervalSince($0) < 1.0 } ?? false
+        let runUp = tapped ? min(runUpMs, 320) : runUpMs
         let motion = LyricMotion.follow(
             placed: placedTrack == trackKey,
             systemReduceMotion: systemReduceMotion,
@@ -704,12 +707,15 @@ private struct LyricsList: View {
         }
     }
 
+    @State private var seekTappedAt: Date?
+
     private func seek(_ line: LyricLine) {
         guard model.isSynced else { return }
         // A lower-half tap that just brought the controls back isn't also a seek. The two
         // gestures end on the same touch, in either order, so the check waits a turn.
         DispatchQueue.main.async {
             if let revealed = tapRevealedAt, Date().timeIntervalSince(revealed) < 0.4 { return }
+            seekTappedAt = Date()
             onSeek(line.timeMs)
         }
     }
