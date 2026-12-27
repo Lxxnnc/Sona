@@ -177,6 +177,10 @@ struct PlayerScrubberView: View {
                     Text(duration > 0 ? trailing : "--:--")
                 }
                 .font(AppTheme.Typeface.styled(.caption, .medium).monospacedDigit())
+                // Each digit rolls as the second changes, like Apple Music; not while scrubbing.
+                .contentTransition(.numericText(countsDown: false))
+                .animation(scrub.scrubbing ? nil : .smooth(duration: 0.4), value: labels.elapsed)
+                .animation(scrub.scrubbing ? nil : .smooth(duration: 0.4), value: trailing)
                 .foregroundStyle(.white.opacity(0.55))
                 .artworkInk()
                 // Reserve the pill's vertical padding while the decoder is still measuring.
