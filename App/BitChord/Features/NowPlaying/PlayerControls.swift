@@ -279,7 +279,6 @@ struct PlayerQualityBadgeView: View {
         .minimumScaleFactor(0.8)
         .padding(.horizontal, 8)
         .padding(.vertical, 2)
-        .background(.white.opacity(0.1), in: Capsule())
         .accessibilityElement(children: .combine)
     }
 }
@@ -725,7 +724,7 @@ struct PlayerActionRow: View {
             }
             .accessibilityIdentifier("nowPlaying.lyrics")
             Spacer(minLength: 8)
-            BottomGlyph(symbol: dj.isActive ? "person.wave.2.fill" : "person.wave.2", highlighted: dj.isActive, label: "DJ") {
+            BottomGlyph(symbol: dj.isActive ? "person.wave.2.fill" : "person.wave.2", highlighted: dj.isActive, disc: false, label: "DJ") {
                 Haptics.shared.play(.tap)
                 router.present(.dj)
             }
@@ -825,6 +824,8 @@ enum PlayerRepeatText {
 private struct BottomGlyph: View {
     let symbol: String
     var highlighted = false
+    /// Whether the lit state draws a disc behind the glyph; off, it only brightens.
+    var disc = true
     let label: String
     let action: () -> Void
 
@@ -836,7 +837,7 @@ private struct BottomGlyph: View {
                 .artworkInk()
                 .frame(width: 44, height: 44)
                 .background {
-                    if highlighted {
+                    if highlighted && disc {
                         if #available(iOS 26.0, *) {
                             Circle()
                                 .fill(Color.white.opacity(0.14))
@@ -847,7 +848,7 @@ private struct BottomGlyph: View {
                     }
                 }
                 .overlay {
-                    if highlighted {
+                    if highlighted && disc {
                         Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5)
                     }
                 }
