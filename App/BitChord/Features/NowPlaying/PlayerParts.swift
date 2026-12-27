@@ -106,16 +106,30 @@ struct PlayerCredits: View {
     @Environment(AppRouter.self) private var router
     @State private var titleOverflowing = false
     @State private var pendingArtist: String?
+    /// The song whose words are on screen. It trails `song` by the length of the fade-out, so the old
+    /// title leaves before the new one is put in its place.
+    @State private var shown: Song?
+    @State private var textOffset: CGFloat = 0
+    @State private var textAlpha: Double = 1
+
+    private static func key(_ song: Song) -> String { "\(song.title)\u{1F}\(song.artist)" }
+
+    /// A swap in flight draws the old words; once they match the current song, the current one.
+    private var displayedSong: Song {
+        guard let shown, Self.key(shown) != Self.key(song) else { return song }
+        return shown
+    }
 
     var body: some View {
+        let display = displayedSong
         let creditFont: Font = controlScale > 1 ? .system(size: creditSize * controlScale) : .title3
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: compact ? 0 : 1) {
                 HStack(spacing: 6) {
-                    PlayerMarqueeText(text: song.title, font: AppTheme.Typeface.styled(compact ? .headline : creditFont, compact ? .semibold : .bold), enabled: !compact,
+                    PlayerMarqueeText(text: display.title, font: AppTheme.Typeface.styled(compact ? .headline : creditFont, compact ? .semibold : .bold), enabled: !compact,
                                 onOverflowChange: { titleOverflowing = $0 })
                         .accessibilityIdentifier("nowPlaying.title")
-                    if song.isExplicit == true {
+                    if display.isExplicit == true {
                         Image(systemName: AppSymbol.explicit)
                             .font(.caption)
                             .foregroundStyle(.white.opacity(0.8))
@@ -127,10 +141,10 @@ struct PlayerCredits: View {
                 .onTapGesture { open(song.albumId) }
                 .accessibilityAddTraits(song.albumId == nil ? [] : .isLink)
                 PlayerMarqueeText(
-                    text: song.artist, font: AppTheme.Typeface.styled(compact ? .subheadline : creditFont, .medium),
+                    text: display.artist, font: AppTheme.Typeface.styled(compact ? .subheadline : creditFont, .medium),
                     color: .white.opacity(0.55), enabled: !compact,
                     startDelay: titleOverflowing ? PlayerMarqueeText.artistStagger : 0,
-                    credits: PlayerArtistSegment.line(for: song), onArtist: openArtist
+                    credits: PlayerArtistSegment.line(for: display), onArtist: openArtist
                 )
                 .task(id: pendingArtist) {
                     guard let name = pendingArtist else { return }
@@ -139,15 +153,11 @@ struct PlayerCredits: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .artworkInk()
-            .id("\(song.title)\u{1F}\(song.artist)")
+            .id(Self.key(display))
+            .opacity(textAlpha)
+            .offset(x: textOffset)
             .onChange(of: song.videoId) { _, _ in pendingArtist = nil }
-            .transition(
-                .asymmetric(
-                    insertion: .opacity.combined(with: .offset(x: 14))
-                        .animation(.easeOut(duration: 0.28).delay(0.1)),
-                    removal: .opacity.animation(.easeOut(duration: 0.1))
-                )
-            )
+            .task(id: Self.key(song)) { await swapText() }
             if LocalPlaylistStore.isDeviceSong(song) || (app.accounts.isSignedIn && song.localUri == nil) {
                 let liked = player.likeStatus(of: song) == .like
                 Button {
@@ -163,6 +173,36 @@ struct PlayerCredits: View {
             PlayerMenuButton(model: model)
         }
         .frame(height: compact ? NowPlayingLayout.thumbSize : NowPlayingLayout.headerHeight * controlScale)
+    }
+
+    /// The old title and artist drift left as they fade; the new ones come in from the right.
+    private func swapText() async {
+        guard let current = shown, Self.key(current) != Self.key(song) else {
+            shown = song
+            if textAlpha != 1 || textOffset != 0 {
+                withAnimation(.easeOut(duration: 0.25)) {
+                    textOffset = 0
+                    textAlpha = 1
+                }
+            }
+            return
+        }
+        withAnimation(.easeIn(duration: 0.18)) {
+            textOffset = -22
+            textAlpha = 0
+        }
+        try? await Task.sleep(for: .milliseconds(170))
+        if Task.isCancelled { return }
+        var none = Transaction()
+        none.disablesAnimations = true
+        withTransaction(none) {
+            shown = song
+            textOffset = 22
+        }
+        withAnimation(.easeOut(duration: 0.32)) {
+            textOffset = 0
+            textAlpha = 1
+        }
     }
 
     private func openArtist(_ artist: ArtistCredit.Reference) {
