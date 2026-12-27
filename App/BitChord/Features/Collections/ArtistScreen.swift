@@ -446,7 +446,7 @@ struct ArtistScreen: View {
                     Task { await store.toggleSubscription(browseId) }
                 }
             }
-            PlayPill(iconOnly: compactPlay, size: compactPlay ? 58 : 50, fill: playColor(on: palette),
+            PlayPill(iconOnly: compactPlay, size: compactPlay ? 58 : 50, fill: compactPlay ? .white : playColor(on: palette),
                      isPlaying: playingFromHere && player.playWhenReady) {
                 if playingFromHere {
                     player.togglePlayPause()
