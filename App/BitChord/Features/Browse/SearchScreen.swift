@@ -368,16 +368,42 @@ struct SearchScreen: View {
         let top = rows.lazy.compactMap { row -> Song? in
             if case .topTrack(let song) = row { return song } else { return nil }
         }.first
-        let sections = SearchSection.sections(rows, filter: activeFilter)
+        // An artist at the head of the unfiltered results leads the page on a card of its own, with
+        // the songs, albums and playlists under it.
+        let headliner: BrowseItem? = (!inLibrary && activeFilter == .all) ? rows.lazy.compactMap { row -> BrowseItem? in
+            if case .browse(let item) = row, item.type == .artist { return item } else { return nil }
+        }.first : nil
+        let listed: [SearchResult] = headliner == nil ? rows : rows.compactMap { (row: SearchResult) -> SearchResult? in
+            switch row {
+            case .topTrack(let song): return .track(song)
+            case .browse(let item) where item.browseId == headliner?.browseId: return nil
+            default: return row
+            }
+        }
+        var sections = SearchSection.sections(listed, filter: activeFilter)
+        if headliner != nil {
+            let shelves = sections.filter { $0.title == L10n.albums || $0.title == L10n.playlists }
+            sections = shelves + sections.filter { $0.title != L10n.albums && $0.title != L10n.playlists }
+        }
         let ordered = sections.flatMap(\.rows)
         let total = ordered.count
         // Rank the promoted result and the list together so the same hit only lights up once.
-        let promoted = !inLibrary && activeFilter == .all ? top : nil
+        let promoted = !inLibrary && activeFilter == .all && headliner == nil ? top : nil
         let displayed = (promoted.map { [SearchResult.topTrack($0)] } ?? []) + ordered
         let current = PlayingMatch.index(in: displayed, current: model.player.currentSong, song: \.song)
         let offset = promoted == nil ? 0 : 1
         let librarySongs = inLibrary ? rows.compactMap(\.song) : []
         return LazyVStack(alignment: .leading, spacing: 0) {
+            if let artist = headliner {
+                ArtistTopResultCard(item: artist) { openBrowse(artist) } onPlay: {
+                    let songs = rows.compactMap(\.song).filter { $0.artist.localizedCaseInsensitiveContains(artist.title) }
+                    if songs.isEmpty {
+                        openBrowse(artist)
+                    } else {
+                        _ = model.player.play(songs, startAt: 0, source: QueueSource(title: artist.title, type: .search))
+                    }
+                }
+            }
             if let top = promoted {
                 TopResultCard(song: top, isCurrent: current == 0) { playSong(top) } onPlaylist: {
                     history.record(SearchHistoryEntity(song: top))
@@ -387,7 +413,7 @@ struct SearchScreen: View {
                 }
             }
             ForEach(Array(sections.enumerated()), id: \.element.id) { sectionIndex, section in
-                if let title = section.title {
+                if let title = section.title, !(headliner != nil && (section.title == L10n.albums || section.title == L10n.playlists)) {
                     Text(title)
                         .font(BrowseFont.titleSmall)
                         .foregroundStyle(.primary)
@@ -397,6 +423,13 @@ struct SearchScreen: View {
                         .padding(.bottom, 6)
                 }
                 let before = sections[..<sectionIndex].reduce(0) { $0 + $1.rows.count }
+                let shelfItems: [BrowseItem] = headliner == nil ? [] : section.rows.compactMap { row in
+                    if case .browse(let item) = row, item.type == .album || item.type == .playlist { return item } else { return nil }
+                }
+                if !shelfItems.isEmpty {
+                    SearchCoverShelf(title: section.title ?? "", items: shelfItems, onOpen: { openBrowse($0) },
+                                     onMenu: { model.router.present(.browseActions($0)) })
+                } else {
                 ForEach(Array(section.rows.enumerated()), id: \.element.id) { index, row in
                     resultRow(row, isCurrent: current == offset + before + index, librarySongs: librarySongs)
                         .onAppear { search.rowAppeared(at: before + index, of: total) }
@@ -405,10 +438,14 @@ struct SearchScreen: View {
                         Divider().padding(.leading, BrowseMetrics.rowDividerInset)
                     }
                 }
+                }
             }
             if search.loadingMore {
                 ForEach(0..<3, id: \.self) { BrowseRowSkeleton(index: $0, circular: search.filter == .artists) }
             }
+        }
+        .background(alignment: .top) {
+            if let headliner { SearchTintBackground(artwork: headliner.thumbnailUrl) }
         }
     }
 
