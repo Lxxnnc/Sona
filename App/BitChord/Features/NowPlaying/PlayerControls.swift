@@ -181,10 +181,15 @@ struct PlayerScrubberView: View {
                 .artworkInk()
                 // Reserve the pill's vertical padding while the decoder is still measuring.
                 .padding(.vertical, 2)
-                if let badge {
-                    PlayerQualityBadgeView(badge: badge)
-                        .padding(.horizontal, 44)
+                Group {
+                    if let badge {
+                        PlayerQualityBadgeView(badge: badge)
+                            .padding(.horizontal, 44)
+                            .transition(.opacity)
+                            .id(badge.playerLabel)
+                    }
                 }
+                .animation(.easeInOut(duration: 0.6), value: badge?.playerLabel)
             }
             .offset(y: -9)
         }
