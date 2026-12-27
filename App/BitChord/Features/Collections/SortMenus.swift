@@ -167,10 +167,16 @@ struct SongSortPanel: View {
 /// tick on the current order.
 struct LibrarySortButton: View {
     @Environment(AppSettings.self) private var settings
+    @State private var showsLayout = false
 
     var body: some View {
         @Bindable var settings = settings
         Menu {
+            Button {
+                showsLayout = true
+            } label: {
+                Label("Layout", systemImage: "square.grid.2x2")
+            }
             Picker(L10n.sortLibrary, selection: $settings.librarySort) {
                 ForEach(LibrarySort.allCases, id: \.self) { option in
                     Text(option.label).tag(option)
@@ -179,6 +185,7 @@ struct LibrarySortButton: View {
         } label: {
             Image(systemName: "line.3.horizontal.decrease")
         }
+        .sheet(isPresented: $showsLayout) { LibraryLayoutSheet() }
         .accessibilityLabel(L10n.sortLibrary)
         .accessibilityIdentifier("library.sort")
     }

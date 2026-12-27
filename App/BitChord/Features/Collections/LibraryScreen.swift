@@ -208,6 +208,8 @@ struct LibraryGridShelf<Trailing: View>: View {
     let onLongPress: (ShelfItem) -> Void
     let trailing: Trailing?
     let onShowAll: () -> Void
+    @AppStorage(LibraryLayout.storageKey) private var layoutRaw = LibraryLayout.shelves.rawValue
+    @AppStorage(LibrarySubtitleMode.storageKey) private var subtitleRaw = LibrarySubtitleMode.typeAndCreator.rawValue
 
     init(shelf: HomeShelf, pinned: [String] = [], onOpen: @escaping (ShelfItem) -> Void, onLongPress: @escaping (ShelfItem) -> Void,
          @ViewBuilder trailing: () -> Trailing, onShowAll: @escaping () -> Void) {
@@ -219,7 +221,97 @@ struct LibraryGridShelf<Trailing: View>: View {
         self.onShowAll = onShowAll
     }
 
+    private var layout: LibraryLayout { LibraryLayout(rawValue: layoutRaw) ?? .shelves }
+    private var showsSubtitle: Bool { subtitleRaw != LibrarySubtitleMode.none.rawValue }
+
     var body: some View {
+        if layout == .shelves {
+            shelvesBody
+        } else {
+            listedBody
+        }
+    }
+
+    /// Every item down the page, in the layout the person picked.
+    private var listedBody: some View {
+        let playing = PlayingMatch.shelf(shelf.items, current: player.currentSong)
+        let layout = layout
+        return VStack(alignment: .leading, spacing: 0) {
+            CollectionsSectionHeader(title: localizedLibraryShelfTitle(shelf.title), subtitle: shelf.subtitle, onShowAll: nil)
+            if let trailing {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    trailing.padding(.horizontal, CollectionsMetrics.gutter)
+                }
+                .scrollClipDisabled()
+                .padding(.bottom, 14)
+            }
+            switch layout {
+            case .list, .compact:
+                LazyVStack(alignment: .leading, spacing: layout == .list ? 10 : 4) {
+                    ForEach(Array(shelf.items.enumerated()), id: \.offset) { index, item in
+                        listedRow(item, current: playing.contains(index), art: layout == .list ? 58 : 40)
+                    }
+                }
+                .padding(.horizontal, CollectionsMetrics.gutter)
+            default:
+                let columns = Array(repeating: GridItem(.flexible(), spacing: CollectionsMetrics.gridSpacing, alignment: .top),
+                                    count: layout == .grid ? 2 : 3)
+                LazyVGrid(columns: columns, alignment: .leading, spacing: layout == .grid ? 18 : 14) {
+                    ForEach(Array(shelf.items.enumerated()), id: \.offset) { index, item in
+                        LibraryShelfCard(item: item, isCurrent: playing.contains(index),
+                                         width: nil, isPinned: item.browseId.map(pinned.contains) ?? false, showsSubtitle: showsSubtitle)
+                            .zoomSource(item.browseId)
+                            .heldContextTrigger(
+                                enabled: item.hasCardMenu && item.browseId != LocalBrowseID.offlineBackup,
+                                onTap: { onOpen(item) },
+                                onHold: { onLongPress(item) }
+                            )
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityIdentifier("libraryCard")
+                    }
+                }
+                .padding(.horizontal, CollectionsMetrics.gutter)
+            }
+        }
+        .padding(.bottom, 26)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("libraryShelf")
+    }
+
+    private func listedRow(_ item: ShelfItem, current: Bool, art: CGFloat) -> some View {
+        let card = LibraryShelfCard(item: item, isCurrent: current, width: nil)
+        return HStack(spacing: 12) {
+            card.cover
+                .aspectRatio(1, contentMode: .fit)
+                .frame(width: art, height: art)
+                .clipShape(RoundedRectangle(cornerRadius: art > 50 ? 9 : 7, style: .continuous))
+                .playingOverlay(current)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 4) {
+                    if item.browseId.map(pinned.contains) ?? false {
+                        Image(systemName: "pin.fill").font(SonaFont.text(.caption2)).foregroundStyle(.secondary)
+                    }
+                    Text(item.title).font(CollectionsType.title).lineLimit(1)
+                }
+                if showsSubtitle {
+                    Text(item.subtitle).font(CollectionsType.bodySmall).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
+        .zoomSource(item.browseId)
+        .heldContextTrigger(
+            enabled: item.hasCardMenu && item.browseId != LocalBrowseID.offlineBackup,
+            onTap: { onOpen(item) },
+            onHold: { onLongPress(item) }
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("libraryCard")
+    }
+
+    private var shelvesBody: some View {
         let row = shelf.libraryRow(hasLeadingCard: trailing != nil)
         let playing = PlayingMatch.shelf(row.items, current: player.currentSong)
         VStack(alignment: .leading, spacing: 0) {
@@ -228,7 +320,7 @@ struct LibraryGridShelf<Trailing: View>: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: CollectionsMetrics.gridSpacing) {
                     ForEach(Array(row.items.enumerated()), id: \.offset) { index, item in
-                        LibraryShelfCard(item: item, isCurrent: playing.contains(index), isPinned: item.browseId.map(pinned.contains) ?? false)
+                        LibraryShelfCard(item: item, isCurrent: playing.contains(index), isPinned: item.browseId.map(pinned.contains) ?? false, showsSubtitle: showsSubtitle)
                             .zoomSource(item.browseId)
                             .heldContextTrigger(
                                 enabled: item.hasCardMenu && item.browseId != LocalBrowseID.offlineBackup,

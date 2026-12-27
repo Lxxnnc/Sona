@@ -124,6 +124,7 @@ struct LibraryShelfCard: View {
     let isCurrent: Bool
     var width: CGFloat? = CollectionsMetrics.shelfCardWidth
     var isPinned = false
+    var showsSubtitle = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -144,10 +145,12 @@ struct LibraryShelfCard: View {
                     .lineLimit(1)
             }
             .padding(.top, 10)
-            Text(item.subtitle)
-                .font(CollectionsType.bodySmall)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            if showsSubtitle {
+                Text(item.subtitle)
+                    .font(CollectionsType.bodySmall)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
         .frame(width: width)
         .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
@@ -157,7 +160,7 @@ struct LibraryShelfCard: View {
     }
 
     @ViewBuilder
-    private var cover: some View {
+    var cover: some View {
         switch item.browseId {
         case LocalBrowseID.downloads:
             FolderTile(colors: [Color(argb: 0xFF1E_3C72), Color(argb: 0xFF2A_5298)], symbol: AppSymbol.download)
