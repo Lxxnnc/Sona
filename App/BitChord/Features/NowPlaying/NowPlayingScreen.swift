@@ -371,7 +371,7 @@ private struct PortraitPlayer: View {
                     image: artworkImage,
                     canvas: main ? model.canvas.canvas : nil,
                     isPlaying: player.isPlaying,
-                    pausedForTransition: moving || model.sheet != nil || paneSwitching,
+                    pausedForTransition: moving || (model.sheet != nil && model.sheet != .songActions) || paneSwitching,
                     onCanvasRendered: { rendered in
                         model.canvas.rendered = rendered
                         if !rendered { canvasAspect = nil }
@@ -602,7 +602,7 @@ private struct PortraitPlayer: View {
                 PlayerCanvasBlurBackdrop(
                     canvas: canvas.lyricsBackdropCanvas,
                     isPlaying: player.isPlaying,
-                    pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil || paneSwitching,
+                    pausedForTransition: router.nowPlaying.isMoving || (model.sheet != nil && model.sheet != .songActions) || paneSwitching,
                     blurRadius: CGFloat(settings.lyricsCanvasBlurRadius)
                 )
                 .transition(.opacity.animation(.easeInOut(duration: 0.36)))
@@ -708,7 +708,7 @@ private struct PortraitPlayer: View {
                             image: image,
                             canvas: sleeveCanvas,
                             isPlaying: player.isPlaying,
-                            pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil || paneSwitching,
+                            pausedForTransition: router.nowPlaying.isMoving || (model.sheet != nil && model.sheet != .songActions) || paneSwitching,
                             onCanvasRendered: { model.canvas.rendered = $0 },
                             onCanvasFrame: canvasFrameHandler(main: main)
                         )

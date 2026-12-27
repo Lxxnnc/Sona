@@ -53,7 +53,7 @@ struct LandscapePlayer: View {
                 PlayerCanvasBlurBackdrop(
                     canvas: canvas.lyricsBackdropCanvas,
                     isPlaying: player.isPlaying,
-                    pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil,
+                    pausedForTransition: router.nowPlaying.isMoving || (model.sheet != nil && model.sheet != .songActions),
                     blurRadius: CGFloat(settings.lyricsCanvasBlurRadius)
                 )
                 .dockFade()
@@ -337,7 +337,7 @@ struct LandscapePlayer: View {
                         image: image,
                         canvas: sleeveCanvas,
                         isPlaying: player.isPlaying,
-                        pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil,
+                        pausedForTransition: router.nowPlaying.isMoving || (model.sheet != nil && model.sheet != .songActions),
                         onCanvasRendered: { model.canvas.rendered = $0 },
                         framing: framing
                     )
