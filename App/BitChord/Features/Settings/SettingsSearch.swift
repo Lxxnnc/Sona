@@ -56,7 +56,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
          fullScreenCoverArt, fullScreenDetailCover, showTotalDuration, playerTheme,
          animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur, disableArtistVideo,
          artistSignatures, signatureAPIURL, syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage,
-         sing, effects, accentColor, sonaFont, shaders, downloadCovers, lyricsCover, lockMessages, artistBackup, lyricsLook, dj, airpodsGestures, libraryLayout
+         sing, effects, accentColor, sonaFont, shaders, downloadCovers, lyricsCover, lockMessages, artistBackup, lyricsLook, dj, airpodsGestures, libraryLayout, albumVinyl
     // Content Preferences
     case customizeHome, homeSpeedDial, hideHomeChips, hideRecents, hideHomeVideos, hideTopPicks, hideHomeMoods, squareVideoThumbnails
     // Storage
@@ -269,6 +269,7 @@ enum SettingsCatalog {
         }
         albums += [
             row(.fullScreenDetailCover, L10n.fullScreenDetailCover, "artwork", "album", "playlist", "cover"),
+            row(.albumVinyl, "Vinyl album cover", "record", "disc", "cd", "album", "cover", "sleeve"),
             row(.squareVideoThumbnails, L10n.squareVideoThumbnails, L10n.squareVideoThumbnailsSubtitle,
                 "video", "thumbnail", "cover", "artwork", "player"),
             row(.downloadCovers, "Download animated covers with songs", "offline", "canvas", "animated artwork", "download"),

@@ -30,6 +30,7 @@ struct AlbumPlaylistScreen: View {
     @State private var trackList = ViewMemo<DetailTrackList.Input, DetailTrackList>()
     /// The album's looping clip over the sleeve, when its label published one.
     @State private var canvas: CanvasArtwork?
+    @AppStorage("albumVinylCover") private var vinylCover = false
     @State private var failedCover: String?
     @FocusState private var searchFocused: Bool
 
@@ -107,7 +108,9 @@ struct AlbumPlaylistScreen: View {
     private func content(page: DetailPage, palette: ArtworkPalette, size: CGSize, topInset: CGFloat, bottomInset: CGFloat) -> some View {
         // Keep the title visible in wide windows, and never expand a placeholder.
         let viewportHeight = size.height + topInset + bottomInset
-        let fullBleed = settings.fullBleedDetailArtwork && size.width <= viewportHeight * 0.62
+        // The record needs the framed sleeve, so it takes the place of the full-bleed cover.
+        let vinyl = vinylCover && page.type == .album && page.thumbnailUrl?.isEmpty == false && page.thumbnailUrl != failedCover
+        let fullBleed = !vinyl && settings.fullBleedDetailArtwork && size.width <= viewportHeight * 0.62
             && page.thumbnailUrl?.isEmpty == false && page.thumbnailUrl != failedCover
         let sleeveSize = fullBleed ? size.width : framedSleeveSize(for: size)
         let tracks = trackList.value(for: DetailTrackList.Input(songs: page.songs.value ?? [], suggested: page.suggestedSongs,
@@ -124,7 +127,7 @@ struct AlbumPlaylistScreen: View {
                 // and a lazy stack drops it once it is out of sight — which put the bar's title
                 // back to hidden just as the header's own title had gone under it.
                 VStack(spacing: 0) {
-                    header(page: page, palette: palette, sleeveSize: sleeveSize, fullBleed: fullBleed,
+                    header(page: page, palette: palette, sleeveSize: sleeveSize, fullBleed: fullBleed, vinyl: vinyl,
                            topInset: topInset, songs: tracks.sorted, playtime: tracks.playtime)
                         .id("header")
                         .zIndex(1)
@@ -207,7 +210,7 @@ struct AlbumPlaylistScreen: View {
         return max(140, min(widthCap, min(heightCap, 380)))
     }
 
-    private func header(page: DetailPage, palette: ArtworkPalette, sleeveSize: CGFloat, fullBleed: Bool,
+    private func header(page: DetailPage, palette: ArtworkPalette, sleeveSize: CGFloat, fullBleed: Bool, vinyl: Bool,
                         topInset: CGFloat, songs: [Song], playtime: String?) -> some View {
         let lines = DetailText.headerLines(subtitle: page.subtitle, type: page.type, trackCount: songs.count,
                                            playtime: playtime)
@@ -215,9 +218,10 @@ struct AlbumPlaylistScreen: View {
         let credit = lines.credit.isEmpty ? (songs.first?.artist ?? "") : lines.credit
         let artist = songs.first
         let overlap: CGFloat = fullBleed ? 44 : 0
+        let coverSide = vinyl ? sleeveSize / 1.47 : sleeveSize
         let artwork = ArtworkImage(page.thumbnailUrl, pixels: fullBleed ? ArtworkSize.player : ArtworkSize.header,
                                    cornerRadius: 0, onLoadFailure: { failedCover = page.thumbnailUrl })
-            .frame(width: sleeveSize, height: sleeveSize)
+            .frame(width: coverSide, height: coverSide)
             .overlay {
                 if let canvas {
                     PlayerCanvasView(canvas: canvas, isPlaying: true)
@@ -233,11 +237,16 @@ struct AlbumPlaylistScreen: View {
                     .padding(.bottom, -overlap)
             } else {
                 let sleeveShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-                artwork
+                let framed = artwork
                     .clipShape(sleeveShape)
                     .overlay(sleeveShape.strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.65))
                     .shadow(color: .black.opacity(0.38), radius: 18, y: 10)
-                    .padding(.top, topInset + 56)
+                if vinyl {
+                    VinylSleeve(artwork: page.thumbnailUrl, side: coverSide) { framed }
+                        .padding(.top, topInset + 56)
+                } else {
+                    framed.padding(.top, topInset + 56)
+                }
             }
 
             VStack(spacing: 0) {

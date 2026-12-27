@@ -36,6 +36,7 @@ struct SettingsScreen: View {
     @State private var pickingAutomixPerformance = false
     @State private var pickingFont = false
     @AppStorage("artistCompactPlay") private var artistCompactPlay = true
+    @AppStorage("albumVinylCover") private var albumVinylCover = false
     @State private var pickingYouTubeAudioCodec = false
     @State private var pickingDirectSourceStream = false
     @State private var pickingLanguage = false
@@ -610,6 +611,10 @@ struct SettingsScreen: View {
                         subtitle: EffectsRuntime.shared.isOn ? "On" : "Bass boost, warmth, stereo width and reverb") {
                 router.present(.effects)
             }
+        case .albumVinyl:
+            SettingsToggleRow(symbol: "opticaldisc", title: "Vinyl album cover",
+                              subtitle: "A record slides out from behind the cover on album pages",
+                              titleLineLimit: 2, isOn: $albumVinylCover)
         case .libraryLayout:
             SettingsRow(symbol: "square.grid.2x2", title: "Library layout",
                         subtitle: "List, compact or grid, what shows under the names, and the sort order",
