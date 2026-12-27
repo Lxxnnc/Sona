@@ -137,7 +137,7 @@ struct PlayerSongMenuOverlayHost: View {
                 guard !Task.isCancelled else { return }
                 let anim: Animation = reduceAnimation
                     ? .linear(duration: 0.14)
-                    : .easeOut(duration: 0.20)
+                    : .spring(response: 0.42, dampingFraction: 0.82)
                 withAnimation(anim) { isExpanded = true }
             } else if presentedSong != nil {
                 collapseOut(immediately: false, completion: nil)
@@ -260,7 +260,7 @@ private struct PlayerSongMenuOverlay: View {
                 .frame(width: panelWidth)
                 .frame(maxHeight: maxPanelHeight)
                 .fixedSize(horizontal: false, vertical: true)
-                .background {
+                .modifier(MenuGlassSurface(shape: shape) {
                     MenuFrostedBackdrop(
                         shape: shape,
                         origin: panelOrigin,
@@ -270,13 +270,9 @@ private struct PlayerSongMenuOverlay: View {
                         artworkImage: artworkImage,
                         reduceBlur: reduceBlur
                     )
-                    .allowsHitTesting(false)
-                }
-                .clipShape(shape)
-                .contentShape(shape)
-                .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.65))
-                .compositingGroup()
-                .shadow(color: .black.opacity(0.48), radius: 26, y: 14)
+                })
+                .shadow(color: .black.opacity(isExpanded ? 0.36 : 0), radius: 26, y: 14)
+                .scaleEffect(reduceMotion ? 1 : (isExpanded ? 1 : 0.5), anchor: .topTrailing)
                 .padding(.top, topPadding)
                 .padding(.trailing, trailingMargin)
                 .opacity(isExpanded ? 1 : 0)
@@ -885,6 +881,28 @@ private struct MenuHostWindowFinder: UIViewRepresentable {
             super.didMoveToWindow()
             let current = window
             DispatchQueue.main.async { [onWindow] in onWindow?(current) }
+        }
+    }
+}
+
+
+/// The song menu's surface: real Liquid Glass on iOS 26, the snapshot-blur panel below it.
+private struct MenuGlassSurface<Fallback: View>: ViewModifier {
+    let shape: RoundedRectangle
+    @ViewBuilder let fallback: () -> Fallback
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .glassEffect(.regular, in: shape)
+                .environment(\.colorScheme, .dark)
+        } else {
+            content
+                .background { fallback().allowsHitTesting(false) }
+                .clipShape(shape)
+                .contentShape(shape)
+                .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.65))
+                .compositingGroup()
         }
     }
 }
