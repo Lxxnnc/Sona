@@ -446,8 +446,13 @@ struct ArtistScreen: View {
                     Task { await store.toggleSubscription(browseId) }
                 }
             }
-            PlayPill(iconOnly: compactPlay, size: compactPlay ? 58 : 50, fill: playColor(on: palette)) {
-                player.play(songs, startAt: 0, source: source(page))
+            PlayPill(iconOnly: compactPlay, size: compactPlay ? 58 : 50, fill: playColor(on: palette),
+                     isPlaying: playingFromHere && player.playWhenReady) {
+                if playingFromHere {
+                    player.togglePlayPause()
+                } else {
+                    player.play(songs, startAt: 0, source: source(page))
+                }
             }
             CircleIconButton(symbol: AppSymbol.shuffle, label: L10n.shuffle, size: compactPlay ? 42 : 50, haptic: .resume, identifier: "detail.shuffle") {
                 player.shufflePlay(songs, source: source(page))
@@ -505,6 +510,9 @@ struct ArtistScreen: View {
             }
         }
     }
+
+    /// The queue is this artist's, so Play pauses and resumes it instead of starting over.
+    private var playingFromHere: Bool { player.queue.playingFrom?.id == browseId }
 
     private func source(_ page: DetailPage) -> QueueSource {
         QueueSource(title: page.title, type: .browse, id: browseId)

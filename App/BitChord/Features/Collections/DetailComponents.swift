@@ -337,6 +337,8 @@ struct PlayPill: View {
     var expanded = false
     var size: CGFloat = 50
     var fill: ThemeColor = .white
+    /// Shows the two pause bars while what this page plays is playing.
+    var isPlaying = false
     let action: () -> Void
 
     private var ink: Color {
@@ -349,12 +351,15 @@ struct PlayPill: View {
             action()
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: AppSymbol.play)
+                Image(systemName: isPlaying ? AppSymbol.pause : AppSymbol.play)
                     .font(.system(size: iconOnly ? size * 0.4 : 17, weight: .bold))
+                    .contentTransition(.symbolEffect(.replace.downUp.byLayer))
                 if !iconOnly {
-                    Text(L10n.play).font(CollectionsType.title)
+                    Text(isPlaying ? L10n.pause : L10n.play).font(CollectionsType.title)
+                        .contentTransition(.interpolate)
                 }
             }
+            .animation(.smooth(duration: 0.3), value: isPlaying)
             .foregroundStyle(ink)
             .frame(width: iconOnly ? size : nil, height: size)
             .frame(maxWidth: expanded ? .infinity : nil)
@@ -363,7 +368,7 @@ struct PlayPill: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(L10n.play)
+        .accessibilityLabel(isPlaying ? L10n.pause : L10n.play)
         .accessibilityIdentifier("detail.play")
     }
 }
