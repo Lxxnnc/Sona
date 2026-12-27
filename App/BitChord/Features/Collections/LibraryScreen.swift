@@ -311,6 +311,7 @@ struct LibraryGridShelf<Trailing: View>: View {
         .accessibilityIdentifier("libraryCard")
     }
 
+    @ViewBuilder
     private var shelvesBody: some View {
         let row = shelf.libraryRow(hasLeadingCard: trailing != nil)
         let playing = PlayingMatch.shelf(row.items, current: player.currentSong)
