@@ -548,8 +548,7 @@ private struct DetailTopBarFadeScrim: View {
     let fullBleed: Bool
 
     var body: some View {
-        let dark = palette.background.luminance < 0.5
-        let edgeColor = dark ? Color(red: 0.04, green: 0.04, blue: 0.05) : palette.backgroundColor
+        let edgeColor = palette.detailFloor
         LinearGradient(
             stops: [
                 .init(color: edgeColor.opacity(0.92), location: 0),

@@ -116,10 +116,10 @@ struct ReleaseBlurBackdrop: View {
 
     var body: some View {
         let dark = palette.background.luminance < 0.5
-        let floorColor = dark ? Color(red: 0.04, green: 0.04, blue: 0.05) : palette.backgroundColor
+        let floorColor = palette.detailFloor
 
         GeometryReader { proxy in
-            let glowHeight = max(420, proxy.size.height * 0.68)
+            let glowHeight = max(520, proxy.size.height * 0.82)
             ZStack(alignment: .top) {
                 floorColor
 
@@ -777,5 +777,20 @@ extension View {
     func artworkFrame(_ side: CGFloat, cornerRadius: CGFloat) -> some View {
         frame(width: side, height: side)
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+    }
+}
+
+
+extension ArtworkPalette {
+    /// The page's ground: a deep shade of the cover's own colour, so the whole album or playlist
+    /// page reads as that cover (a red cover gives a dark red page) instead of neutral black.
+    var detailFloor: Color {
+        guard background.luminance < 0.5 else { return backgroundColor }
+        var hue: CGFloat = 0, sat: CGFloat = 0, bright: CGFloat = 0, alpha: CGFloat = 0
+        let source = UIColor(accentColor)
+        guard source.getHue(&hue, saturation: &sat, brightness: &bright, alpha: &alpha), sat > 0.12 else {
+            return Color(red: 0.04, green: 0.04, blue: 0.05)
+        }
+        return Color(UIColor(hue: hue, saturation: min(1, sat * 0.9 + 0.05), brightness: 0.20, alpha: 1))
     }
 }
