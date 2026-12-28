@@ -42,6 +42,7 @@ public enum EmbeddedLyrics {
     static func read(_ url: URL) -> String? {
         guard url.isFileURL else { return nil }
         if let sidecar = sidecar(path: url.path) { return sidecar }
+        if let named = namedSidecar(for: url) { return named }
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
         guard let head = try? handle.read(upToCount: maxTagBytes) else { return nil }
@@ -122,12 +123,26 @@ public enum EmbeddedLyrics {
         return text.kIsBlank ? nil : text
     }
 
+    /// `Song.lrc` beside `Song.mp3` (any audio file), the form every desktop tagger writes.
+    static func namedSidecar(for url: URL) -> String? {
+        let file = url.deletingPathExtension().appendingPathExtension("lrc")
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
+              (attributes[.type] as? FileAttributeType) == .typeRegular,
+              let size = (attributes[.size] as? NSNumber)?.intValue, (1...maxTagBytes).contains(size),
+              let data = try? Data(contentsOf: file)
+        else { return nil }
+        let text = String(decoding: data, as: UTF8.self)
+        return text.kIsBlank ? nil : text
+    }
+
     /// The raw LRC text in `head`, whichever of the three containers it is. Split out so the
     /// parsing can be tested against bytes a tagger just produced.
     public static func fromBytes(_ head: Data) -> String? {
         let bytes = [UInt8](head)
         let found: String?
-        if bytes.starts(with: flacMagic) {
+        if ID3Reader.isID3(bytes) {
+            found = ID3Reader.lyricsText(in: bytes)
+        } else if bytes.starts(with: flacMagic) {
             found = flac(bytes)
         } else if bytes.starts(with: matroskaMagic) {
             found = matroska(bytes)

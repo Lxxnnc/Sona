@@ -210,6 +210,13 @@ public final class LocalMusicImporter {
             return nil
         }
         guard let path = store.relativePath(of: destination) else { return nil }
+        // A `Song.lrc` kept beside the file comes with it, so the lyrics stay found.
+        let lrcSource = source.deletingPathExtension().appendingPathExtension("lrc")
+        if FileManager.default.fileExists(atPath: lrcSource.path) {
+            let lrcDestination = destination.deletingPathExtension().appendingPathExtension("lrc")
+            try? FileManager.default.removeItem(at: lrcDestination)
+            try? FileManager.default.copyItem(at: lrcSource, to: lrcDestination)
+        }
 
         var artworkPath: String?
         let tagger = MediaTagger(store: store, http: .shared)

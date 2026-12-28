@@ -85,7 +85,29 @@ public struct EmbeddedTags: Hashable, Sendable {
                 }
             }
         }
+        if tags.artwork == nil || tags.lyrics == nil, let head = headBytes(of: url), ID3Reader.isID3(head) {
+            // AVFoundation drops some ID3 pictures and synced lyrics; read the frames directly.
+            if tags.artwork == nil, let picture = ID3Reader.coverData(in: head) {
+                let image = pictureBytes(picture)
+                tags.artwork = image
+                tags.artworkMime = ImageKind.sniff(image)?.mime
+            }
+            if tags.lyrics == nil { tags.lyrics = ID3Reader.lyricsText(in: head) }
+        }
         return tags
+    }
+
+    private static func headBytes(of url: URL) -> [UInt8]? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard let first = try? handle.read(upToCount: 10), first.count == 10 else { return nil }
+        let b = [UInt8](first)
+        guard b[0] == 0x49, b[1] == 0x44, b[2] == 0x33 else { return nil }
+        let size = Int(b[6] & 0x7F) << 21 | Int(b[7] & 0x7F) << 14 | Int(b[8] & 0x7F) << 7 | Int(b[9] & 0x7F)
+        guard size > 0, size <= 32 * 1024 * 1024 else { return nil }
+        try? handle.seek(toOffset: 0)
+        guard let all = try? handle.read(upToCount: size + 10) else { return nil }
+        return [UInt8](all)
     }
 
     private static func text(_ item: AVMetadataItem) async -> String? {
