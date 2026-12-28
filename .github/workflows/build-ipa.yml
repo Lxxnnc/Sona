@@ -23,14 +23,15 @@ jobs:
     name: Build IPA
     # GitHub's own macOS 26 image: always has a runner. The custom `xcode-27` label sat unassigned
     # (job cancelled with no steps) whenever that machine was busy or gone.
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Select Xcode
         run: |
-          for candidate in /Applications/Xcode_27.0.app /Applications/Xcode_27.app /Applications/Xcode_26.6.app /Applications/Xcode_26.app /Applications/Xcode.app; do
+          # Newest Xcode 26+ the image carries (the redesign needs the iOS 26 SDK).
+          for candidate in $(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | sort -rV) /Applications/Xcode.app; do
             if [ -d "$candidate/Contents/Developer" ]; then
               echo "DEVELOPER_DIR=$candidate/Contents/Developer" >> "$GITHUB_ENV"
               break
