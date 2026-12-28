@@ -1,4 +1,5 @@
 import AVFoundation
+import BitChordCore
 import Foundation
 
 /// The tags inside an audio file, as AVFoundation reads them.
