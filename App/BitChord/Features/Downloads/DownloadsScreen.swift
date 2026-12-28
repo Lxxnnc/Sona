@@ -232,7 +232,12 @@ private struct LocalMusicFileImporter: ViewModifier {
                     run(urls, edits: [:])
                 } else {
                     pending = urls
-                    editing = true
+                    // The Files picker is still sliding away when this runs, and a sheet started
+                    // over it is dropped silently: wait for it to finish leaving.
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(550))
+                        editing = true
+                    }
                 }
             }
             .sheet(isPresented: $editing) {
