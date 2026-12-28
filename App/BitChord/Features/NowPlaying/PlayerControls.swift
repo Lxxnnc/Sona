@@ -639,24 +639,12 @@ struct PlayerCircleGlyph: View {
     var active = false
 
     var body: some View {
-        let shape = Circle()
         Image(systemName: symbol)
-            .font(.system(size: 16, weight: .semibold))
+            .font(.system(size: 20, weight: .semibold))
             .contentTransition(.symbolEffect(.replace))
             .foregroundStyle(.white)
             .artworkInk()
             .frame(width: 34, height: 34)
-            .background {
-                if #available(iOS 26.0, *) {
-                    shape.fill(Color.white.opacity(active ? 0.14 : 0.04))
-                        .glassEffect(.clear.tint(Color.black.opacity(0.18)).interactive(), in: shape)
-                } else {
-                    shape.fill(Color.white.opacity(active ? 0.34 : 0.18))
-                }
-            }
-            .overlay {
-                shape.strokeBorder(Color.white.opacity(active ? 0.30 : 0.14), lineWidth: 0.5)
-            }
             .frame(width: 44, height: 44)
             .contentShape(Circle())
             .animation(.easeOut(duration: 0.18), value: active)

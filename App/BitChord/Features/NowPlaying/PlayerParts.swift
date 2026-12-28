@@ -164,7 +164,7 @@ struct PlayerCredits: View {
                     Haptics.shared.play(liked ? .toggleOff : .toggleOn)
                     player.toggleLike(song)
                 } label: {
-                    PlayerCircleGlyph(symbol: liked ? AppSymbol.heartFilled : AppSymbol.heart, active: liked)
+                    PlayerCircleGlyph(symbol: liked ? "star.fill" : "star", active: liked)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(liked ? L10n.removeFromLiked : L10n.like)
