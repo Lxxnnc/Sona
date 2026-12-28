@@ -435,27 +435,20 @@ final class SearchModel {
         suggestTask?.cancel()
         typeaheadTask?.cancel()
         guard searchSource == .youtube, let catalog else { return }
-        let suggestDelay = self.suggestDelay
-        let typeaheadDelay = self.typeaheadDelay
+        // No completion list: the results themselves follow the typing, so the artist card and the
+        // matched song are up without pressing Search. The page below keeps showing the last
+        // results until the new ones land.
+        suggestions = []
+        typeahead = []
         suggestTask = Task {
-            try? await Task.sleep(for: suggestDelay)
-            guard !Task.isCancelled, stillWanted(input) else { return }
-            let fetched = (try? await catalog.searchSuggestions(input: input)) ?? []
-            guard !Task.isCancelled, stillWanted(input) else { return }
-            suggestions = [input] + fetched.filter { $0.caseInsensitiveCompare(input) != .orderedSame }
-        }
-        typeaheadTask = Task {
-            try? await Task.sleep(for: typeaheadDelay)
-            guard !Task.isCancelled else { return }
-            if searchSubmitted {
-                typeahead = []
-                return
-            }
-            let page = try? await catalog.searchTypeahead(input: input)
-            guard !Task.isCancelled, stillWanted(input) else { return }
-            typeahead = Array((page?.rows ?? []).prefix(Self.typeaheadMaxResults))
+            try? await Task.sleep(for: Self.liveSearchDelay)
+            guard !Task.isCancelled, query == input, !searchSubmitted else { return }
+            searchSubmitted = true
+            runSearch()
         }
     }
+
+    nonisolated static let liveSearchDelay: Duration = .milliseconds(380)
 
     // MARK: - Helpers
 
