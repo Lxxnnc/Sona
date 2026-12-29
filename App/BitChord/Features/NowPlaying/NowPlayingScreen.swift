@@ -350,7 +350,7 @@ private struct PortraitPlayer: View {
         let main = model.panes.pane == .main
         let moving = router.nowPlaying.isMoving
         let hero = fillsWindow && router.nowPlaying.isBanner(live: heroMode)
-        let layoutHeight = sleeveFrame == .zero ? 0 : sleeveFrame.maxY + NowPlayingLayout.artTitleGap / 2 + size.height * 0.07
+        let layoutHeight = sleeveFrame == .zero ? 0 : sleeveFrame.maxY + NowPlayingLayout.artTitleGap / 2 + size.height * 0.11
         // The cover at its own proportions across the screen's width, as Apple Music draws it: a
         // square one ends where it ends, a tall clip fills down to the title. A fixed height filled
         // every cover the same way and cropped the square ones far too tight.
@@ -358,7 +358,7 @@ private struct PortraitPlayer: View {
         // A square cover is drawn about 40% past its own size, as Apple Music does; a tall clip is
         // already close to the title and gets less.
         let bannerHeight = aspect.map { ratio -> CGFloat in
-            let push = max(1.05, 1.4 - (ratio - 1) * 0.5)
+            let push = max(1.05, 1.5 - (ratio - 1) * 0.5)
             return min(layoutHeight, (size.width * ratio * push).rounded())
         } ?? layoutHeight
         let spread = self.spread
