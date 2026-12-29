@@ -518,8 +518,15 @@ struct TabStack: View {
         .environment(\.zoomNamespace, zoomNamespace)
         .overlay(alignment: .bottom) {
             if !usesArtworkWash {
-                BottomFadeScrim(withMiniPlayer: player.currentSong != nil)
-                    .ignoresSafeArea(edges: .bottom)
+                // The frame itself takes the safe area, so the fade ends at the screen's real
+                // bottom edge, under the floating bars, not at the content's.
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    BottomFadeScrim(withMiniPlayer: player.currentSong != nil)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
             }
         }
         .modifier(LegacyBottomAccessoryModifier(tab: tab, enabled: hostsLegacyAccessory))
