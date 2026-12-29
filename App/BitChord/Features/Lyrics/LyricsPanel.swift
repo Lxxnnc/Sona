@@ -363,6 +363,8 @@ private struct LyricsList: View {
     /// page's own move, so the rows around it travel with the page.
     @State private var openGap: Int?
     @State private var scrollTravel: CGFloat = 0
+    /// What the last scroll asked of the player's controls: 1 hide, -1 bring back, 0 nothing.
+    @State private var pendingControls = 0
     @State private var lastDragY: CGFloat?
     /// A lower-half tap that brought the controls back rather than seeking.
     @State private var tapRevealedAt: Date?
@@ -457,7 +459,10 @@ private struct LyricsList: View {
                 chrome.onRevealControls()
             })
             .onChange(of: followKey, initial: true) { follow(proxy) }
-            .onChange(of: model.isScrolling) { _, scrolling in chrome.onScrollingChange(scrolling) }
+            .onChange(of: model.isScrolling) { _, scrolling in
+                chrome.onScrollingChange(scrolling)
+                if !scrolling { applyPendingControls() }
+            }
             .task(id: catchUpAt) {
                 guard let wake = catchUpAt else { return }
                 do { try await Task.sleep(for: .seconds(max(wake.timeIntervalSinceNow, 0))) } catch { return }
@@ -603,14 +608,28 @@ private struct LyricsList: View {
         guard delta != 0 else { return }
         if scrollTravel != 0, (scrollTravel > 0) != (delta > 0) { scrollTravel = 0 }
         scrollTravel += delta
+        // The controls going away or coming back resizes the page. Done under the finger it
+        // stopped the scroll dead (a resize resets the scroll view's momentum), so the change is
+        // kept and applied once the page has come to rest.
         if scrollTravel >= LyricsPanelMetrics.controlsScrollSlop {
             scrollTravel = 0
-            chrome.onHideControls()
+            pendingControls = 1
         } else if scrollTravel <= -LyricsPanelMetrics.controlsScrollSlop {
             scrollTravel = 0
+            pendingControls = -1
+        }
+    }
+
+    /// Applies the controls change the scroll asked for, now that the page is at rest.
+    private func applyPendingControls() {
+        let pending = pendingControls
+        pendingControls = 0
+        if pending > 0 {
+            chrome.onHideControls()
+        } else if pending < 0, !picking {
             // A pick owns the panel: the transport must not surface under somebody choosing lines
             // (Android's `onReveal = { if (!picking) onRevealControls() }`).
-            if !picking { chrome.onRevealControls() }
+            chrome.onRevealControls()
         }
     }
 
