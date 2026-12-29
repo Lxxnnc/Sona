@@ -23,7 +23,7 @@ jobs:
     name: Build IPA
     # GitHub's own macOS 26 image: always has a runner. The custom `xcode-27` label sat unassigned
     # (job cancelled with no steps) whenever that machine was busy or gone.
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
