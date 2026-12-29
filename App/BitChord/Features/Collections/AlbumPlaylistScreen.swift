@@ -218,7 +218,7 @@ struct AlbumPlaylistScreen: View {
         let credit = lines.credit.isEmpty ? (songs.first?.artist ?? "") : lines.credit
         let artist = songs.first
         let overlap: CGFloat = fullBleed ? 44 : 0
-        let coverSide = vinyl ? sleeveSize / 1.42 : sleeveSize
+        let coverSide = vinyl ? sleeveSize / 1.51 : sleeveSize
         let artwork = ArtworkImage(page.thumbnailUrl, pixels: fullBleed ? ArtworkSize.player : ArtworkSize.header,
                                    cornerRadius: 0, onLoadFailure: { failedCover = page.thumbnailUrl })
             .frame(width: coverSide, height: coverSide)
