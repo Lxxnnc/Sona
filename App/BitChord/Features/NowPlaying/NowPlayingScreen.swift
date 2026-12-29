@@ -447,7 +447,8 @@ private struct PortraitPlayer: View {
                 }
             }
             .padding(.top, insets.top)
-            .padding(.bottom, max(insets.bottom, 12) + 4)
+            // Sits lower, close to the home indicator, as the Music app's player does.
+            .padding(.bottom, max(insets.bottom - 18, 8) + 4)
             // Every pane change runs on the one curve, however it was started (the lyrics button,
             // the thumbnail, a swipe): a change with no animation of its own left the title where
             // the lyrics header had it.
