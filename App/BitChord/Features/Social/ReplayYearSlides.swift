@@ -494,11 +494,7 @@ private struct YearClockSlide: View {
         let reveal = ReplayYearSlide.clock.revealAtMs
         if let peak = year.summary.peakHour, let personality = year.personality {
             let maxHour = max(1, year.summary.hourOfDay.max() ?? 1)
-            var fractions: [Double] = []
-            for h in 0..<24 {
-                let count: Int = h < year.summary.hourOfDay.count ? year.summary.hourOfDay[h] : 0
-                fractions.append(Double(count) / Double(maxHour))
-            }
+            let fractions = hourFractions(maxHour: maxHour)
             let _ = registerDialTicks()
 
             ReplayYearKineticText(
@@ -537,6 +533,15 @@ private struct YearClockSlide: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .slideEnter(clock: clock, start: reveal + 1_000)
         }
+    }
+
+    private func hourFractions(maxHour: Int) -> [Double] {
+        var fractions: [Double] = []
+        for h in 0..<24 {
+            let count: Int = h < year.summary.hourOfDay.count ? year.summary.hourOfDay[h] : 0
+            fractions.append(Double(count) / Double(maxHour))
+        }
+        return fractions
     }
 
     /// The 24 bars of the dial, drawn with plain typed steps so the compiler can check them.
