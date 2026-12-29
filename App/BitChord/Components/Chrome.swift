@@ -26,8 +26,8 @@ struct BottomFadeScrim: View {
     var withMiniPlayer: Bool = false
     var pageColor: Color = Color(.systemBackground)
 
-    private static let fadeBase: CGFloat = 176
-    private static let fadeWithMiniPlayer: CGFloat = 248
+    private static let fadeBase: CGFloat = 120
+    private static let fadeWithMiniPlayer: CGFloat = 170
     private static let stopCount = 16
 
     private var scrimHeight: CGFloat {
@@ -37,7 +37,7 @@ struct BottomFadeScrim: View {
     var body: some View {
         let stops = (0..<Self.stopCount).map { i in
             let t = Double(i) / Double(Self.stopCount - 1)
-            return Gradient.Stop(color: pageColor.opacity(t * t * t * 0.96), location: t)
+            return Gradient.Stop(color: pageColor.opacity(t * t * t * 0.78), location: t)
         }
         LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
             .frame(height: scrimHeight)
