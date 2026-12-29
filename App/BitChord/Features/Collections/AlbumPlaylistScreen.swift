@@ -112,7 +112,7 @@ struct AlbumPlaylistScreen: View {
         let vinyl = vinylCover && page.type == .album && page.thumbnailUrl?.isEmpty == false && page.thumbnailUrl != failedCover
         let fullBleed = !vinyl && settings.fullBleedDetailArtwork && size.width <= viewportHeight * 0.62
             && page.thumbnailUrl?.isEmpty == false && page.thumbnailUrl != failedCover
-        let sleeveSize = fullBleed ? size.width : framedSleeveSize(for: size)
+        let sleeveSize = fullBleed ? size.width : (vinyl ? vinylSleeveSize(for: size) : framedSleeveSize(for: size))
         let tracks = trackList.value(for: DetailTrackList.Input(songs: page.songs.value ?? [], suggested: page.suggestedSongs,
                                                                 sort: settings.detailSongSort(for: browseId), query: query),
                                      DetailTrackList.init)
@@ -202,6 +202,14 @@ struct AlbumPlaylistScreen: View {
         .overlay(alignment: .top) {
             DetailTopBarFadeScrim(bar: bar, palette: palette, topInset: topInset, fullBleed: fullBleed)
         }
+    }
+
+    /// The sleeve and record together: the full width less a margin each side, so the record never
+    /// reaches the screen edge, and the cover stays as large as the height allows.
+    private func vinylSleeveSize(for size: CGSize) -> CGFloat {
+        let widthCap = size.width - 44
+        let heightCap = size.height * 0.46 * 1.51
+        return max(200, min(widthCap, heightCap))
     }
 
     private func framedSleeveSize(for size: CGSize) -> CGFloat {
