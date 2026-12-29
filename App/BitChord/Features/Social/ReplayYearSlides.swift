@@ -493,7 +493,7 @@ private struct YearClockSlide: View {
     var body: some View {
         let reveal = ReplayYearSlide.clock.revealAtMs
         if let peak = year.summary.peakHour, let personality = year.personality {
-            let maxHour = max(1, year.summary.hourOfDay.max() ?? 1)
+            let maxHour: Int64 = max(1, year.summary.hourOfDay.max() ?? 1)
             let fractions = hourFractions(maxHour: maxHour)
             let _ = registerDialTicks()
 
@@ -535,10 +535,10 @@ private struct YearClockSlide: View {
         }
     }
 
-    private func hourFractions(maxHour: Int) -> [Double] {
+    private func hourFractions(maxHour: Int64) -> [Double] {
         var fractions: [Double] = []
         for h in 0..<24 {
-            let count: Int = h < year.summary.hourOfDay.count ? year.summary.hourOfDay[h] : 0
+            let count: Int64 = h < year.summary.hourOfDay.count ? year.summary.hourOfDay[h] : 0
             fractions.append(Double(count) / Double(maxHour))
         }
         return fractions
