@@ -32,10 +32,19 @@ struct NowPlayingScreen: View {
     /// The pick mode and the card it makes. Shared with the lyrics panel through the environment so
     /// the rows, the bar under them and the deck that stands down all read one state.
     @State private var lyricsShare = LyricsShareController()
+    /// The size and safe area the player last laid out against with no menu over it.
+    @State private var steadySize: CGSize?
+    @State private var steadyInsets: EdgeInsets?
 
     var body: some View {
         @Bindable var model = model
         GeometryReader { proxy in
+            // While the song menu is up the player lays out against the metrics it had when the
+            // menu opened. Measured from a recording, the controls moved down 13 pt and the title
+            // 7 pt as it opened, because the safe area the player reads shifts under the overlay.
+            let menuOpen = model.sheet == .songActions
+            let insets = menuOpen ? (steadyInsets ?? proxy.safeAreaInsets) : proxy.safeAreaInsets
+            let playerSize = menuOpen ? (steadySize ?? proxy.size) : proxy.size
             let fullSize = CGSize(
                 width: proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing,
                 height: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
@@ -43,11 +52,11 @@ struct NowPlayingScreen: View {
             ZStack {
                 ZStack {
                     if let song = player.currentSong {
-                        if NowPlayingLayout.isLandscape(proxy.size) {
+                        if NowPlayingLayout.isLandscape(playerSize) {
                             LandscapePlayer(song: song, model: model, size: proxy.size)
                                 .safeAreaPadding(proxy.safeAreaInsets)
                         } else {
-                            PortraitPlayer(song: song, model: model, size: proxy.size, insets: proxy.safeAreaInsets)
+                            PortraitPlayer(song: song, model: model, size: playerSize, insets: insets)
                         }
                     }
                 }
@@ -78,6 +87,12 @@ struct NowPlayingScreen: View {
                         if model.sheet == .songActions { model.sheet = nil }
                     }
                 )
+            }
+        }
+        .onGeometryChange(for: PlayerMetrics.self, of: { PlayerMetrics(size: $0.size, insets: $0.safeAreaInsets) }) { metrics in
+            if model.sheet != .songActions {
+                steadySize = metrics.size
+                steadyInsets = metrics.insets
             }
         }
         .preferredColorScheme(.dark)
@@ -553,7 +568,7 @@ private struct PortraitPlayer: View {
     /// tall screen should do its breathing — at most 48 pt, the rest back to the artwork.
     private var spread: CGFloat {
         let width = min(size.width - NowPlayingLayout.gutter * 2, artworkWidth)
-        let middle = size.height - Self.topStrip - deckBase - 8 - max(insets.bottom, 12) - 4 + insets.bottom
+        let middle = size.height - Self.topStrip - deckBase - 8 - (max(insets.bottom - 18, 8) + 4) + insets.bottom
         let block = NowPlayingLayout.artTitleGap + NowPlayingLayout.headerHeight
         let wantArt = min(width, middle - block)
         let slack = max(middle - wantArt - block, 0)
@@ -999,4 +1014,11 @@ extension View {
     func creditsSlot(main: Bool) -> some View {
         anchorPreference(key: CreditsSlotKey.self, value: .bounds) { [CreditsSlot(bounds: $0, main: main)] }
     }
+}
+
+
+/// What the player lays itself out against, read together so one change is one update.
+private struct PlayerMetrics: Equatable {
+    var size: CGSize
+    var insets: EdgeInsets
 }
