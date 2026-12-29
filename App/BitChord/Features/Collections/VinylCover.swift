@@ -32,7 +32,7 @@ struct VinylDisc: View {
 }
 
 /// A square cover with its record half out to the right. `side` is the cover; the whole thing is
-/// 1.35 times as wide, and slides the record out once the page has settled.
+/// 1.42 times as wide, and slides the record out once the page has settled.
 struct VinylSleeve<Cover: View>: View {
     let artwork: String?
     let side: CGFloat
@@ -43,10 +43,10 @@ struct VinylSleeve<Cover: View>: View {
         let diameter = side * 0.93
         ZStack(alignment: .leading) {
             VinylDisc(artwork: artwork, diameter: diameter)
-                .offset(x: out ? side * 0.41 : side * 0.12)
+                .offset(x: out ? side * 0.49 : side * 0.12)
             cover()
         }
-        .frame(width: side * 1.35, height: side, alignment: .leading)
+        .frame(width: side * 1.42, height: side, alignment: .leading)
         .task {
             try? await Task.sleep(for: .milliseconds(350))
             withAnimation(.spring(response: 0.7, dampingFraction: 0.78)) { out = true }
