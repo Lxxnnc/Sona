@@ -1,3 +1,4 @@
+import BitChordCore
 import SwiftUI
 
 /// The record that slides out from behind an album's sleeve: the cover cut to a disc, a ring of

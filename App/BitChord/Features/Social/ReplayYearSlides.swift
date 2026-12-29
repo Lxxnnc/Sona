@@ -494,8 +494,10 @@ private struct YearClockSlide: View {
         let reveal = ReplayYearSlide.clock.revealAtMs
         if let peak = year.summary.peakHour, let personality = year.personality {
             let maxHour = max(1, year.summary.hourOfDay.max() ?? 1)
-            let fractions = (0..<24).map { h in
-                Double(h < year.summary.hourOfDay.count ? year.summary.hourOfDay[h] : 0) / Double(maxHour)
+            var fractions: [Double] = []
+            for h in 0..<24 {
+                let count: Int = h < year.summary.hourOfDay.count ? year.summary.hourOfDay[h] : 0
+                fractions.append(Double(count) / Double(maxHour))
             }
             let _ = registerDialTicks()
 
@@ -508,37 +510,7 @@ private struct YearClockSlide: View {
             Spacer(minLength: 12)
             ZStack {
                 Canvas { ctx, size in
-                    let t = clock.elapsedMs
-                    let outer = min(size.width, size.height) * 0.5
-                    let inner = outer * 0.42
-                    let center = CGPoint(x: size.width * 0.5, y: size.height * 0.5)
-
-                    for h in 0..<24 {
-                        let grow = ReplayYearCurves.easeOutBack(
-                            ReplayYearCurves.window(t, start: Self.barStart + Int64(h) * Self.barStagger, duration: Self.barGrow)
-                        )
-                        guard grow > 0 else { continue }
-                        let angle = (Double(h) / 24.0) * 2 * Double.pi - Double.pi * 0.5
-                        let length = (outer - inner) * (0.12 + 0.88 * fractions[h]) * grow
-                        let isPeak = h == peak
-                        let pulse = (isPeak && !clock.reduceMotion && t > Double(reveal))
-                            ? (1.0 + 0.08 * sin((t - Double(reveal)) / 160.0))
-                            : 1.0
-                        let start = CGPoint(x: center.x + cos(angle) * inner, y: center.y + sin(angle) * inner)
-                        let end = CGPoint(
-                            x: center.x + cos(angle) * (inner + length * pulse),
-                            y: center.y + sin(angle) * (inner + length * pulse)
-                        )
-                        var path = Path()
-                        path.move(to: start)
-                        path.addLine(to: end)
-                        let color = (isPeak && t > Double(reveal)) ? accent : .white.opacity(0.55)
-                        ctx.stroke(
-                            path,
-                            with: .color(color),
-                            style: StrokeStyle(lineWidth: isPeak ? 9 : 5, lineCap: .round)
-                        )
-                    }
+                    drawClock(&ctx, size: size, fractions: fractions, peak: peak, reveal: reveal)
                 }
                 Text(ReplayText.hour(peak))
                     .font(SonaFont.sized(32, weight: .black))
@@ -564,6 +536,42 @@ private struct YearClockSlide: View {
                 .font(SonaFont.sized(19, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
                 .slideEnter(clock: clock, start: reveal + 1_000)
+        }
+    }
+
+    /// The 24 bars of the dial, drawn with plain typed steps so the compiler can check them.
+    private func drawClock(_ ctx: inout GraphicsContext, size: CGSize, fractions: [Double], peak: Int, reveal: Int64) {
+        let t: Double = clock.elapsedMs
+        let revealMs: Double = Double(reveal)
+        let outer: CGFloat = min(size.width, size.height) * 0.5
+        let inner: CGFloat = outer * 0.42
+        let center = CGPoint(x: size.width * 0.5, y: size.height * 0.5)
+        let pulsing: Bool = !clock.reduceMotion && t > revealMs
+
+        for h in 0..<24 {
+            let begin: Int64 = Self.barStart + Int64(h) * Self.barStagger
+            let progress = ReplayYearCurves.window(t, start: begin, duration: Self.barGrow)
+            let grow: Double = ReplayYearCurves.easeOutBack(progress)
+            guard grow > 0 else { continue }
+            let angle: Double = (Double(h) / 24.0) * 2.0 * Double.pi - Double.pi * 0.5
+            let fraction: Double = fractions[h]
+            let isPeak: Bool = h == peak
+            let span: Double = Double(outer - inner)
+            let length: Double = span * (0.12 + 0.88 * fraction) * grow
+            var pulse: Double = 1.0
+            if isPeak && pulsing { pulse = 1.0 + 0.08 * sin((t - revealMs) / 160.0) }
+            let reach: Double = Double(inner) + length * pulse
+            let dx: Double = cos(angle)
+            let dy: Double = sin(angle)
+            let start = CGPoint(x: center.x + CGFloat(dx) * inner, y: center.y + CGFloat(dy) * inner)
+            let end = CGPoint(x: center.x + CGFloat(dx * reach), y: center.y + CGFloat(dy * reach))
+            var path = Path()
+            path.move(to: start)
+            path.addLine(to: end)
+            let lit: Bool = isPeak && t > revealMs
+            let color: Color = lit ? accent : Color.white.opacity(0.55)
+            let width: CGFloat = isPeak ? 9 : 5
+            ctx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
         }
     }
 

@@ -52,6 +52,8 @@ struct SingSlider: View {
         let height = closed + (tall - closed) * p
         let fillHeight = height * sing.level
         let covered = p > 0.5 && fillHeight > closed * 0.8
+        let markBase: CGFloat = max(0, p * 2 - 1)
+        let markOpacity: Double = Double(markBase) * (snapped ? 1.0 : 0.6)
         return ZStack(alignment: .bottom) {
             Capsule().fill(.white.opacity(0.18))
             // A straight edge: the pill's own shape clips the ends.
@@ -64,7 +66,7 @@ struct SingSlider: View {
                 .fill(covered || sing.level > 0.5 ? Color.black.opacity(0.35) : Color.white.opacity(0.55))
                 .frame(width: 10, height: 2)
                 .position(x: width / 2, y: height * 0.5)
-                .opacity(max(0, p * 2 - 1) * (snapped ? 1 : 0.6))
+                .opacity(markOpacity)
             microphone(progress: p, covered: covered, ready: ready)
                 .frame(width: width, height: closed)
         }
@@ -78,21 +80,27 @@ struct SingSlider: View {
 
     private func microphone(progress p: CGFloat, covered: Bool, ready: Bool) -> some View {
         // A small lift as it opens and a settle as it closes.
-        let pop = 1 + 0.12 * sin(p * .pi)
+        let pop: CGFloat = 1 + 0.12 * sin(p * CGFloat.pi)
+        let sparkle: Double = 1 - 0.5 * Double(p)
+        let glowScale: CGFloat = glowing ? 1.18 : 1
+        let scale: CGFloat = pop * glowScale
+        let glowOpacity: Double = glowing ? 0.9 : 0
+        let glowRadius: CGFloat = glowing ? 9 : 0
+        let tint: Color = covered ? Color.black.opacity(0.75) : Color.white.opacity(sing.enabled ? 1 : 0.78)
         return ZStack {
             Image(systemName: "mic.fill").font(SonaFont.sized(14, weight: .medium))
             Image(systemName: "sparkle").font(SonaFont.sized(6, weight: .bold)).offset(x: -8, y: -7)
-                .opacity(1 - 0.5 * p)
+                .opacity(sparkle)
             Image(systemName: "sparkle").font(SonaFont.sized(5, weight: .bold)).offset(x: 7, y: 8)
-                .opacity(1 - 0.5 * p)
+                .opacity(sparkle)
         }
-        .scaleEffect(pop * (glowing ? 1.18 : 1))
-        .shadow(color: .white.opacity(glowing ? 0.9 : 0), radius: glowing ? 9 : 0)
+        .scaleEffect(scale)
+        .shadow(color: .white.opacity(glowOpacity), radius: glowRadius)
         .onChange(of: sing.readyPulse) { _, _ in
             glowing = true
             Task { try? await Task.sleep(for: .milliseconds(900)); glowing = false }
         }
-        .foregroundStyle(covered ? Color.black.opacity(0.75) : Color.white.opacity(sing.enabled ? 1 : 0.78))
+        .foregroundStyle(tint)
         .frame(width: closed, height: closed)
         .overlay {
             // A ring turning round the microphone while Sing prepares, as on Taurus's button.
