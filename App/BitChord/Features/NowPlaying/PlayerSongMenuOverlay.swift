@@ -137,7 +137,7 @@ struct PlayerSongMenuOverlayHost: View {
                 guard !Task.isCancelled else { return }
                 let anim: Animation = reduceAnimation
                     ? .linear(duration: 0.14)
-                    : .spring(response: 0.42, dampingFraction: 0.82)
+                    : .spring(response: 0.5, dampingFraction: 0.82)
                 withAnimation(anim) { isExpanded = true }
             } else if presentedSong != nil {
                 collapseOut(immediately: false, completion: nil)
@@ -170,8 +170,8 @@ struct PlayerSongMenuOverlayHost: View {
             completion?()
             return
         }
-        let duration: Double = reduceAnimation ? 0.10 : 0.18
-        withAnimation(.easeOut(duration: duration)) {
+        let duration: Double = reduceAnimation ? 0.10 : 0.34
+        withAnimation(reduceAnimation ? .easeOut(duration: duration) : .spring(response: 0.34, dampingFraction: 0.92)) {
             isExpanded = false
         }
         dismissTask = Task {
@@ -209,6 +209,8 @@ private struct PlayerSongMenuOverlay: View {
     @State private var loader = SongActionsLoader()
     @State private var subPanel: SubPanel = .main
     @State private var overlayGlobalOrigin: CGPoint = .zero
+    @State private var rowsShown = false
+    @Namespace private var glassSpace
 
     private var store: CollectionsStore { CollectionsStore.shared(for: app) }
     private var isOffline: Bool { song.localUri != nil || LocalPlaylistStore.isDeviceSong(song) }
@@ -256,6 +258,66 @@ private struct PlayerSongMenuOverlay: View {
                 .gesture(DragGesture(minimumDistance: 16))
                 .accessibilityAction(.escape) { onRequestDismiss(false, nil) }
 
+            menuSurface(shape: shape, panelOrigin: panelOrigin, trailingMargin: trailingMargin)
+        }
+        .onGeometryChange(for: CGPoint.self, of: { $0.frame(in: .global).origin }) { origin in
+            if abs(origin.x - overlayGlobalOrigin.x) > 0.5 || abs(origin.y - overlayGlobalOrigin.y) > 0.5 {
+                overlayGlobalOrigin = origin
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        .ignoresSafeArea()
+        .environment(\.colorScheme, .dark)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sheet.songActions")
+        .task(id: song.videoId) {
+            await loadMenuData()
+        }
+        .task(id: "\(song.videoId)|\(song.localPath ?? "")|\(song.downloadFormat ?? "")") {
+            await loader.loadAudioQualityIfAvailable(for: song, downloadLibrary: app.downloadLibrary)
+        }
+    }
+
+    /// The menu itself. On iOS 26 it is one piece of real Liquid Glass that grows out of a small
+    /// glass circle at the top right and folds back into it, the way the system's own menus do;
+    /// the rows fade in once it has opened. Elsewhere it scales up from the same corner over the
+    /// frosted backdrop.
+    @ViewBuilder
+    private func menuSurface(shape: RoundedRectangle, panelOrigin: CGPoint, trailingMargin: CGFloat) -> some View {
+        if #available(iOS 26.0, *), !reduceMotion {
+            GlassEffectContainer {
+                if isExpanded {
+                    panelBody(shape: shape)
+                        .frame(width: panelWidth)
+                        .frame(maxHeight: maxPanelHeight)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .opacity(rowsShown ? 1 : 0)
+                        .glassEffect(.regular, in: shape)
+                        .glassEffectID("songMenu", in: glassSpace)
+                        .glassEffectTransition(.matchedGeometry)
+                        .padding(.top, topPadding)
+                        .padding(.trailing, trailingMargin)
+                } else {
+                    Color.clear
+                        .frame(width: 46, height: 46)
+                        .glassEffect(.regular, in: Circle())
+                        .glassEffectID("songMenu", in: glassSpace)
+                        .padding(.top, topPadding)
+                        .padding(.trailing, trailingMargin)
+                }
+            }
+            .environment(\.colorScheme, .dark)
+            .onChange(of: isExpanded, initial: true) { _, open in
+                if open {
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(170))
+                        withAnimation(.easeOut(duration: 0.2)) { rowsShown = true }
+                    }
+                } else {
+                    withAnimation(.easeIn(duration: 0.1)) { rowsShown = false }
+                }
+            }
+        } else {
             panelBody(shape: shape)
                 .frame(width: panelWidth)
                 .frame(maxHeight: maxPanelHeight)
@@ -276,22 +338,6 @@ private struct PlayerSongMenuOverlay: View {
                 .padding(.top, topPadding)
                 .padding(.trailing, trailingMargin)
                 .opacity(isExpanded ? 1 : 0)
-        }
-        .onGeometryChange(for: CGPoint.self, of: { $0.frame(in: .global).origin }) { origin in
-            if abs(origin.x - overlayGlobalOrigin.x) > 0.5 || abs(origin.y - overlayGlobalOrigin.y) > 0.5 {
-                overlayGlobalOrigin = origin
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-        .ignoresSafeArea()
-        .environment(\.colorScheme, .dark)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("sheet.songActions")
-        .task(id: song.videoId) {
-            await loadMenuData()
-        }
-        .task(id: "\(song.videoId)|\(song.localPath ?? "")|\(song.downloadFormat ?? "")") {
-            await loader.loadAudioQualityIfAvailable(for: song, downloadLibrary: app.downloadLibrary)
         }
     }
 
