@@ -131,8 +131,8 @@ struct ArtistScreen: View {
                         // Keep the status icons readable even as the video changes brightness.
                         if proxy.safeAreaInsets.top > 0 {
                             LinearGradient(stops: [
-                                .init(color: palette.backgroundColor.opacity(0.82), location: 0),
-                                .init(color: palette.backgroundColor.opacity(0.65), location: 0.42),
+                                .init(color: .black.opacity(0.16), location: 0),
+                                .init(color: .black.opacity(0.06), location: 0.5),
                                 .init(color: .clear, location: 1),
                             ], startPoint: .top, endPoint: .bottom)
                             .frame(height: proxy.safeAreaInsets.top + 24)
