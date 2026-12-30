@@ -457,7 +457,8 @@ struct ArtistScreen: View {
                 }
             }
             PlayPill(iconOnly: compactPlay, size: compactPlay ? 58 : 50, fill: compactPlay ? .white : playColor(on: palette),
-                     isPlaying: playingFromHere && player.playWhenReady) {
+                     isPlaying: playingFromHere && player.playWhenReady,
+                     glyph: compactPlay ? palette.backgroundColor.color : nil) {
                 if playingFromHere {
                     player.togglePlayPause()
                 } else {

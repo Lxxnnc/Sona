@@ -339,10 +339,13 @@ struct PlayPill: View {
     var fill: ThemeColor = .white
     /// Shows the two pause bars while what this page plays is playing.
     var isPlaying = false
+    /// The glyph's colour when it isn't picked for contrast (an artist page draws it in its page colour).
+    var glyph: Color?
     let action: () -> Void
 
     private var ink: Color {
-        ThemeColor.black.contrastRatio(over: fill) >= ThemeColor.white.contrastRatio(over: fill) ? .black : .white
+        if let glyph { return glyph }
+        return ThemeColor.black.contrastRatio(over: fill) >= ThemeColor.white.contrastRatio(over: fill) ? .black : .white
     }
 
     var body: some View {
