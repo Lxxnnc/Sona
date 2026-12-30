@@ -26,6 +26,13 @@ public struct ArtworkPixels: Hashable, Sendable {
         self.argb = argb
     }
 
+    /// The top half of the picture, rows from the top edge down (an artist page's header is read
+    /// from what is shown at its top, not the foot of the portrait).
+    public var topHalf: ArtworkPixels {
+        let rows = max(1, height / 2)
+        return ArtworkPixels(width: width, height: min(rows, height), argb: Array(argb.prefix(width * min(rows, height))))
+    }
+
     /// Reads `image` into sRGB, colour-matching whatever space it was encoded in
     /// (a Display P3 cover comes out as the sRGB values Android's decoder would
     /// have produced).

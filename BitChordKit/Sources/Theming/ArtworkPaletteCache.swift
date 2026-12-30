@@ -38,6 +38,7 @@ public final class ArtworkPaletteCache: @unchecked Sendable {
     private let logger = Logger(subsystem: "com.music.bitchord", category: "Theming")
 
     private let seeds = ArtworkResultStore<ArtworkSeed>(capacity: 128)
+    private let topSeeds = ArtworkResultStore<ArtworkSeed>(capacity: 64)
     private let meshes = ArtworkResultStore<ArtworkMesh>(capacity: ArtworkMeshBackdropStyle.cacheEntries)
     private let meshPalettes = ArtworkResultStore<MeshPalette>(capacity: 64)
     private let blurs = ArtworkResultStore<ArtworkPixels>(capacity: ArtworkBlur.cacheEntries)
@@ -68,6 +69,23 @@ public final class ArtworkPaletteCache: @unchecked Sendable {
 
     public func cachedSeed(for url: URL) -> ArtworkSeed? {
         seeds.cached(url)
+    }
+
+    /// The artist-page seed: read from the top half of the picture only (see ``ArtworkPixels/topHalf``).
+    public func cachedTopSeed(for url: URL) -> ArtworkSeed? {
+        topSeeds.cached(url)
+    }
+
+    public func topSeed(for url: URL, artPixels: Int = defaultArtPixels) async -> ArtworkSeed? {
+        await topSeeds.value(for: url, variant: artPixels) { [loader, sizing, logger] in
+            do {
+                let pixels = try await loader.loadArtwork(from: sizing(url, artPixels), fittingLongestSide: ArtworkSeed.decodePixels)
+                return ArtworkSeed(pixels: pixels.topHalf)
+            } catch {
+                logger.debug("Artist tint read failed for \(url.absoluteString, privacy: .public): \(String(describing: error), privacy: .public)")
+                return nil
+            }
+        }
     }
 
     /// The page-tint seed for the artwork at `url`, read at `artPixels`. Nil

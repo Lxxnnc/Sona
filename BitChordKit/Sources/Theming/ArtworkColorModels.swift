@@ -30,8 +30,16 @@ public final class ArtworkTintModel {
     /// nothing to crossfade *from*.
     public private(set) var knownUpFront = false
 
-    public init(cache: ArtworkPaletteCache) {
+    /// Reads the artwork's top half instead of the whole picture (an artist page's header).
+    private let topHalf: Bool
+
+    public init(cache: ArtworkPaletteCache, topHalf: Bool = false) {
         self.cache = cache
+        self.topHalf = topHalf
+    }
+
+    private func cachedSeedFor(_ url: URL) -> ArtworkSeed? {
+        topHalf ? cache.cachedTopSeed(for: url) : cache.cachedSeed(for: url)
     }
 
     /// The seed for `url` right now, without waiting: the loaded one if it's for
@@ -39,7 +47,7 @@ public final class ArtworkTintModel {
     public func currentSeed(for url: URL?) -> ArtworkSeed? {
         guard let url else { return nil }
         if url == artworkURL, let seed { return seed }
-        return cache.cachedSeed(for: url)
+        return cachedSeedFor(url)
     }
 
     /// The colours to paint for `url` now: its tint once known, the scheme's own
@@ -51,7 +59,7 @@ public final class ArtworkTintModel {
     /// How to move to `url`'s tint — see ``ArtworkPalette/tintFade(reduceAnimation:knownUpFront:)``.
     /// For a URL not loaded yet, "known up front" is whether the cache has it now.
     public func fade(for url: URL?, reduceAnimation: Bool) -> TimeInterval? {
-        let known = url == artworkURL ? knownUpFront : url.flatMap(cache.cachedSeed(for:)) != nil
+        let known = url == artworkURL ? knownUpFront : url.flatMap(cachedSeedFor) != nil
         return ArtworkPalette.tintFade(reduceAnimation: reduceAnimation, knownUpFront: known)
     }
 
@@ -65,11 +73,13 @@ public final class ArtworkTintModel {
     public func load(_ url: URL?, artPixels: Int = ArtworkPaletteCache.defaultArtPixels) async {
         if url != artworkURL {
             artworkURL = url
-            seed = url.flatMap(cache.cachedSeed(for:))
+            seed = url.flatMap(cachedSeedFor)
             knownUpFront = seed != nil
         }
         guard let url, seed == nil else { return }
-        let found = await cache.seed(for: url, artPixels: artPixels)
+        let found = topHalf
+            ? await cache.topSeed(for: url, artPixels: artPixels)
+            : await cache.seed(for: url, artPixels: artPixels)
         guard url == artworkURL, let found else { return }
         seed = found
     }

@@ -309,7 +309,17 @@ struct ArtworkPaletteReader<Content: View>: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var tint = ArtworkTintModel(cache: .shared)
+
+    init(artwork: String?, artPixels: Int = ArtworkPaletteCache.defaultArtPixels, artist: Bool = false,
+         @ViewBuilder content: @escaping (ArtworkPalette) -> Content) {
+        self.artwork = artwork
+        self.artPixels = artPixels
+        self.artist = artist
+        self.content = content
+        // An artist page is tinted from the top of its picture, where the header shows it.
+        _tint = State(initialValue: ArtworkTintModel(cache: .shared, topHalf: artist))
+    }
+    @State private var tint: ArtworkTintModel
 
     private var url: URL? {
         // The cache sizes the request itself (ArtworkSizing), so it is handed the raw URL.
