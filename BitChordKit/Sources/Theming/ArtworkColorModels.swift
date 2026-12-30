@@ -39,7 +39,9 @@ public final class ArtworkTintModel {
     }
 
     private func cachedSeedFor(_ url: URL) -> ArtworkSeed? {
-        topHalf ? cache.cachedTopSeed(for: url) : cache.cachedSeed(for: url)
+        // Until the top half is read, the whole picture's colour stands in, so the page doesn't
+        // show the default colour and then change.
+        topHalf ? (cache.cachedTopSeed(for: url) ?? cache.cachedSeed(for: url)) : cache.cachedSeed(for: url)
     }
 
     /// The seed for `url` right now, without waiting: the loaded one if it's for
