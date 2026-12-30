@@ -268,8 +268,9 @@ public struct ArtworkSeed: Hashable, Sendable {
         )
         if neutral {
             return ArtworkPalette(
-                background: dominant.withHSL(saturation: { _ in 0 }, lightness: { _ in 0.04 }),
-                wash: dominant.withHSL(saturation: { _ in 0 }, lightness: { _ in 0.06 }),
+                // AMOLED: the page is true black, so only the cards lift off it.
+                background: ThemeColor.black,
+                wash: ThemeColor.black,
                 elevated: dominant.withHSL(saturation: { _ in 0 }, lightness: { _ in 0.16 }),
                 accent: accent,
                 onBackground: .white,
