@@ -33,6 +33,7 @@ struct ArtistScreen: View {
     @AppStorage("artistCompactPlay") private var compactPlay = true
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @State private var headerRestY: CGFloat?
     @State private var opened = false
     @State private var loadedListener: String?
     @State private var bar = DetailBarState()
@@ -234,8 +235,13 @@ struct ArtistScreen: View {
             VStack(spacing: 0) {
             header(page: page, palette: palette, artHeight: artHeight, width: size.width)
                 // Blurs gradually as the page scrolls up under it, and clears again as it comes back.
-                .visualEffect { content, proxy in
-                    let scrolled = max(-proxy.frame(in: .named("artist")).minY, 0)
+                // Measured from where the header rests, not from zero: at the top it can sit above
+                // the scroll view's origin (under the status bar), which read as already scrolled.
+                .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named("artist")).minY }) { minY in
+                    if headerRestY == nil { headerRestY = minY }
+                }
+                .visualEffect { [headerRestY] content, proxy in
+                    let scrolled = max((headerRestY ?? 0) - proxy.frame(in: .named("artist")).minY, 0)
                     let progress = min(scrolled / max(artHeight * 0.6, 1), 1)
                     return content.blur(radius: progress * 18)
                 }
