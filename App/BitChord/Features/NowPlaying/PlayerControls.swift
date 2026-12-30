@@ -730,7 +730,7 @@ struct PlayerActionRow: View {
             if settings.showListenTogetherButton || party.inParty {
                 outputPill
             } else {
-                BottomGlyph(symbol: "headphones", label: L10n.audioOutput) {
+                BottomGlyph(symbol: outputSymbol, label: L10n.audioOutput) {
                     Haptics.shared.play(.tap)
                     onOpenOutput()
                 }
@@ -782,9 +782,17 @@ struct PlayerActionRow: View {
             .offset(x: 14, y: bottom ? 12 : -12)
     }
 
+    /// AirPods Pro when they are the output, other AirPods as AirPods, headphones for anything else.
+    private var outputSymbol: String {
+        let name = AudioOutputStatus.shared.current.deviceName.lowercased()
+        if name.contains("airpods pro") { return "airpods.pro" }
+        if name.contains("airpods") { return "airpods.gen3" }
+        return "headphones"
+    }
+
     private var outputPill: some View {
         Pill {
-            PillSegment(symbol: "headphones", highlighted: false, width: 64, label: L10n.audioOutput) {
+            PillSegment(symbol: outputSymbol, highlighted: false, width: 64, label: L10n.audioOutput) {
                 Haptics.shared.play(.tap)
                 onOpenOutput()
             }
@@ -830,6 +838,7 @@ private struct BottomGlyph: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 21, weight: .medium))
+                .contentTransition(.symbolEffect(.replace.downUp.byLayer))
                 .foregroundStyle(.white.opacity(highlighted ? 1 : 0.78))
                 .artworkInk()
                 .frame(width: 44, height: 44)
