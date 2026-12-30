@@ -402,7 +402,7 @@ struct SearchScreen: View {
         return LazyVStack(alignment: .leading, spacing: 0) {
             if let artist = headliner {
                 let fromHere = artist.browseId != nil && model.player.queue.playingFrom?.id == artist.browseId
-                ArtistTopResultCard(item: artist, isPlaying: fromHere && model.player.playWhenReady) { openBrowse(artist) } onPlay: {
+                ArtistTopResultCard(item: artist, isPlaying: fromHere && model.player.playWhenReady, onOpen: { openBrowse(artist) }) { onPlay: {
                     if fromHere {
                         model.player.togglePlayPause()
                         return
