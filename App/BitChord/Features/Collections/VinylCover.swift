@@ -43,7 +43,7 @@ struct VinylSleeve<Cover: View>: View {
         let diameter = side * 0.93
         ZStack(alignment: .leading) {
             VinylDisc(artwork: artwork, diameter: diameter)
-                .offset(x: out ? side * 0.40 : side * 0.12)
+                .offset(x: out ? side * 0.32 : side * 0.06)
             cover()
         }
         .frame(width: side * 1.465, height: side, alignment: .leading)
