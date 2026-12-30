@@ -534,7 +534,8 @@ enum PlayerQuality {
 }
 
 enum NowPlayingMotion {
-    /// The sleeve collapsing into the header and back: one 420 ms curve for both panels.
-    static let collapseDuration = 0.42
-    static let collapse = Animation.timingCurve(0.4, 0, 0.2, 1, duration: collapseDuration)
+    /// The sleeve collapsing into the header and back: one 300 ms ease-out curve for both panels,
+    /// quick off the mark and settling softly like the Music app.
+    static let collapseDuration = 0.30
+    static let collapse = Animation.timingCurve(0.22, 0.9, 0.3, 1, duration: collapseDuration)
 }
