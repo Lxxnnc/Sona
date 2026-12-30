@@ -554,7 +554,19 @@ final class PlayerCanvasUIView: UIView {
 
     func setPlaying(_ playing: Bool) {
         wantsPlay = playing
-        if playing { player?.play() } else { player?.pause() }
+        if playing {
+            player?.play()
+        } else if let player, !playerLayer.isReadyForDisplay {
+            // A paused clip never draws its first frame, so the still cover stayed up, soft, until play.
+            // Let it run for a moment so the frame lands, then hold it.
+            player.play()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+                guard let self, !self.wantsPlay else { return }
+                self.player?.pause()
+            }
+        } else {
+            player?.pause()
+        }
         // Called on every SwiftUI update; only a real change may touch the pending read.
         guard playing != schedule.playing else { return }
         apply(schedule.playingChanged(playing))
