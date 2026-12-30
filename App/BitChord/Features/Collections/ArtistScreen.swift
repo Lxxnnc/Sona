@@ -277,6 +277,9 @@ struct ArtistScreen: View {
         }
         .collectionsListBottomInset()
         .ignoresSafeArea(edges: .top)
+        // A pull down from the top belongs to this page's stretch, not to the system's Control
+        // Centre edge gesture, which would otherwise open over it.
+        .defersSystemGestures(on: .top)
     }
 
     private func portrait(for page: DetailPage) -> String? {
