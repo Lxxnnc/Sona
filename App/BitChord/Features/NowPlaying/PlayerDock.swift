@@ -106,7 +106,7 @@ struct ArtworkPlacement: Equatable {
 
 /// Android 1.8's numbers and the decisions built on them. No views, no state.
 enum PlayerDockMotion {
-    static let stiffness: Double = 300
+    static let stiffness: Double = 200
     static let settledPoints: CGFloat = 0.5
     /// The least time a slide takes over what is left of its way: a release can't hand over more
     /// speed than covers the remaining distance in this long.
