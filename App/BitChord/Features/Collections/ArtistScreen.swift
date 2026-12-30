@@ -239,19 +239,12 @@ struct ArtistScreen: View {
                 }
                 if !songs.isEmpty {
                     actionRow(page: page, palette: palette, songs: songs)
-                        // Halved when About follows directly; its own top inset makes up the rest.
-                        .padding(.bottom, (page.description ?? "").isEmpty && aboutInk == nil ? 22 : 11)
+                        .padding(.bottom, 16)
                 }
-                if let description = page.description, !description.isEmpty {
-                    AboutSection(title: L10n.aboutArtist, text: description, palette: palette)
-                } else if aboutInk != nil {
-                    DetailSectionHeading(title: L10n.aboutArtist, palette: palette)
-                }
-                if let aboutInk {
-                    ArtistAutograph(ink: aboutInk, name: page.title, palette: palette, height: 56, inHeader: false)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, CollectionsMetrics.aboutGutter)
-                        .padding(.vertical, 14)
+                if let latest = latestRelease(in: page) {
+                    LatestReleaseCard(item: latest, palette: palette) { open(latest) }
+                        .padding(.horizontal, CollectionsMetrics.gutter)
+                        .padding(.bottom, 8)
                 }
                 switch page.songs {
                 case .loading:
@@ -267,6 +260,17 @@ struct ArtistScreen: View {
                 ForEach(Array(page.sections.enumerated()), id: \.element.feedKey) { _, shelf in
                     releaseShelf(shelf, palette: palette)
                         .padding(.top, 22)
+                }
+                if let description = page.description, !description.isEmpty {
+                    AboutSection(title: L10n.aboutArtist, text: description, palette: palette)
+                } else if aboutInk != nil {
+                    DetailSectionHeading(title: L10n.aboutArtist, palette: palette)
+                }
+                if let aboutInk {
+                    ArtistAutograph(ink: aboutInk, name: page.title, palette: palette, height: 56, inHeader: false)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CollectionsMetrics.aboutGutter)
+                        .padding(.vertical, 14)
                 }
             }
             }
@@ -519,6 +523,21 @@ struct ArtistScreen: View {
         QueueSource(title: page.title, type: .browse, id: browseId)
     }
 
+    /// The newest album, single or EP on the page: the most recent year in a card's caption,
+    /// the first listed when the years tie.
+    private func latestRelease(in page: DetailPage) -> ShelfItem? {
+        var best: (year: Int, item: ShelfItem)?
+        for shelf in page.sections {
+            for item in shelf.items {
+                guard let id = item.browseId, BrowseType.of(browseId: id, fallback: .album) == .album,
+                      let range = item.subtitle.range(of: #"(19|20)\d{2}"#, options: .regularExpression),
+                      let year = Int(item.subtitle[range]) else { continue }
+                if best == nil || year > best!.year { best = (year, item) }
+            }
+        }
+        return best?.item
+    }
+
     private func open(_ item: ShelfItem) {
         guard let route = Self.route(for: item) else { return }
         model.router.open(route)
@@ -623,5 +642,39 @@ struct ArtistShelfGridPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("screen.artistShelf")
+    }
+}
+
+/// "Latest Release": the newest record as one soft card under the Play row.
+private struct LatestReleaseCard: View {
+    let item: ShelfItem
+    let palette: ArtworkPalette
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 16) {
+                ArtworkImage(item.thumbnailUrl, pixels: ArtworkSize.card, cornerRadius: 12)
+                    .frame(width: 92, height: 92)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Latest Release")
+                        .font(.system(size: 13, weight: .regular))
+                        .foregroundStyle(palette.onBackgroundVariantColor)
+                    Text(item.title)
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(palette.onBackgroundColor)
+                        .lineLimit(2)
+                    Text(item.subtitle)
+                        .font(.system(size: 14))
+                        .foregroundStyle(palette.onBackgroundVariantColor)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(12)
+            .background(palette.elevatedColor.opacity(0.7), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("artist.latestRelease")
     }
 }
