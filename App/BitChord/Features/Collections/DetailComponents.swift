@@ -243,8 +243,8 @@ struct DetailArtworkHeaderBackground: View {
                     // A picked video fades out through the mask below instead, into whatever the
                     // page has behind it, so there is no colour to mismatch and no line at the foot.
                     LinearGradient(stops: [
-                        .init(color: .clear, location: 0.55),
-                        .init(color: palette.wash.withAlpha(0.88).color, location: 1),
+                        .init(color: .clear, location: 0.42),
+                        .init(color: palette.wash.withAlpha(1).color, location: 1),
                     ], startPoint: .top, endPoint: .bottom)
                     .opacity(hasVideo ? 0 : 1)
                 }
@@ -267,7 +267,7 @@ struct DetailArtworkHeaderBackground: View {
                 art
                     .frame(height: artHeight)
                     .blur(radius: 40, opaque: true)
-                    .overlay(palette.wash.withAlpha(0.35).color)
+                    .overlay(palette.wash.withAlpha(0.9).color)
                     .frame(height: 220, alignment: .bottom)
                     .clipped()
                     .mask(LinearGradient(stops: [
