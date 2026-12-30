@@ -6,6 +6,8 @@ import SwiftUI
 struct ArtistTopResultCard: View {
     let item: BrowseItem
     let onOpen: () -> Void
+    /// What the card's Play button shows: pause bars while this artist's queue is playing.
+    var isPlaying = false
     let onPlay: () -> Void
 
     var body: some View {
@@ -25,14 +27,16 @@ struct ArtistTopResultCard: View {
                 Haptics.shared.play(.resume)
                 onPlay()
             } label: {
-                Image(systemName: AppSymbol.play)
+                Image(systemName: isPlaying ? AppSymbol.pause : AppSymbol.play)
                     .font(SonaFont.sized(20, weight: .bold))
+                    .contentTransition(.symbolEffect(.replace.downUp.byLayer))
                     .foregroundStyle(.black)
                     .frame(width: 54, height: 54)
                     .background(Color.white, in: Circle())
             }
+            .animation(.smooth(duration: 0.3), value: isPlaying)
             .buttonStyle(.plain)
-            .accessibilityLabel(L10n.play)
+            .accessibilityLabel(isPlaying ? L10n.pause : L10n.play)
             .accessibilityIdentifier("search.topArtist.play")
         }
         .padding(14)
