@@ -64,7 +64,7 @@ final class LyricsLook: @unchecked Sendable {
     static var isWhite: Bool { (values.color ?? 0) == 0 }
 
     static let presets: [(name: String, values: LyricsLookValues)] = [
-        ("Default", LyricsLookValues(size: 30, spacing: 24, blur: 1, glow: 1, wave: 1)),
+        ("Default", LyricsLookValues(size: 30, spacing: 24, blur: 1, glow: 2.2, wave: 1.6, halo: 0.7)),
         ("Large", LyricsLookValues(size: 36, spacing: 28, blur: 1, glow: 1, wave: 1)),
         ("Compact", LyricsLookValues(size: 25, spacing: 16, blur: 1, glow: 1, wave: 1)),
         ("Calm", LyricsLookValues(size: 30, spacing: 24, blur: 0, glow: 0, wave: 0)),
