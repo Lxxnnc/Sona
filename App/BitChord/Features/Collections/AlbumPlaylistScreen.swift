@@ -208,7 +208,7 @@ struct AlbumPlaylistScreen: View {
     /// reaches the screen edge, and the cover stays as large as the height allows.
     private func vinylSleeveSize(for size: CGSize) -> CGFloat {
         let widthCap = size.width - 44
-        let heightCap = size.height * 0.46 * 1.42
+        let heightCap = size.height * 0.46 * 1.465
         return max(200, min(widthCap, heightCap))
     }
 
@@ -226,7 +226,7 @@ struct AlbumPlaylistScreen: View {
         let credit = lines.credit.isEmpty ? (songs.first?.artist ?? "") : lines.credit
         let artist = songs.first
         let overlap: CGFloat = fullBleed ? 44 : 0
-        let coverSide = vinyl ? sleeveSize / 1.42 : sleeveSize
+        let coverSide = vinyl ? sleeveSize / 1.465 : sleeveSize
         let artwork = ArtworkImage(page.thumbnailUrl, pixels: fullBleed ? ArtworkSize.player : ArtworkSize.header,
                                    cornerRadius: 0, onLoadFailure: { failedCover = page.thumbnailUrl })
             .frame(width: coverSide, height: coverSide)
