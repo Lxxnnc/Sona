@@ -404,8 +404,8 @@ struct SearchScreen: View {
                 let fromHere = artist.browseId != nil && model.player.queue.playingFrom?.id == artist.browseId
                 ArtistTopResultCard(
                     item: artist,
-                    isPlaying: fromHere && model.player.playWhenReady,
                     onOpen: { openBrowse(artist) },
+                    isPlaying: fromHere && model.player.playWhenReady,
                     onPlay: {
                         if fromHere {
                             model.player.togglePlayPause()
