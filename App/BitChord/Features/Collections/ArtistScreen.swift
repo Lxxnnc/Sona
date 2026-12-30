@@ -296,6 +296,12 @@ struct ArtistScreen: View {
                 videoX: custom.layout(for: browseId).videoX,
                 videoY: custom.layout(for: browseId).videoY
             )
+            // Pulled down past the top, the portrait stretches up to follow instead of leaving a
+            // seam of page colour above it (it grows from its foot, so the face just gets bigger).
+            .visualEffect { content, proxy in
+                let pull = max(proxy.frame(in: .named("artist")).minY, 0)
+                return content.scaleEffect(1 + pull / max(artHeight, 1), anchor: .bottom)
+            }
             .contentShape(Rectangle())
             .onLongPressGesture(minimumDuration: 0.5) {
                 Haptics.shared.play(.select)
