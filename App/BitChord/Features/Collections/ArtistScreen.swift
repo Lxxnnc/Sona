@@ -312,6 +312,9 @@ struct ArtistScreen: View {
                 videoX: custom.layout(for: browseId).videoX,
                 videoY: custom.layout(for: browseId).videoY
             )
+            // The blur spreads the picture's edges into the space around it; that space takes the
+            // page's own colour, not the system's, so light mode doesn't tint the blur.
+            .background(palette.backgroundColor)
             // Pulled down past the top, the portrait stretches up to follow instead of leaving a
             // seam of page colour above it (it grows from its foot, so the face just gets bigger).
             // Scrolled up under the page, only the picture blurs; the name and logo stay sharp.
