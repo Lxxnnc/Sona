@@ -134,6 +134,7 @@ struct ShelfCarousel: View {
         case nil: false
         }
         return ShelfCard(title: item.title, subtitle: item.subtitle, artwork: item.thumbnailUrl, isCircular: isArtist)
+            .zoomSource(item.browseId)
             .heldContextTrigger(enabled: hasMenu, showsPreviewCard: true, onTap: { tap(item) }, onHold: {
                 Haptics.shared.play(.tap)
                 switch item.cardAction {

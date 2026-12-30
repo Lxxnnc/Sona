@@ -753,6 +753,7 @@ struct SectionCard: View {
         .frame(width: width)
         .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
         .contentShape(Rectangle())
+        .zoomSource(item.browseId)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityValue(isCurrent ? L10n.nowPlaying : "")
