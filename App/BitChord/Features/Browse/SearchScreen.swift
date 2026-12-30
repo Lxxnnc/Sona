@@ -409,6 +409,7 @@ struct SearchScreen: View {
                         _ = model.player.play(songs, startAt: 0, source: QueueSource(title: artist.title, type: .search))
                     }
                 }
+                .zoomSource(artist.browseId)
             }
             if let top = promoted {
                 TopResultCard(song: top, isCurrent: current == 0) { playSong(top) } onPlaylist: {
@@ -482,6 +483,7 @@ struct SearchScreen: View {
             // Holding an artist does nothing, as on Android.
             BrowseResultRow(item: item, onTap: { openBrowse(item) },
                             onMenu: item.type == .artist ? nil : { model.router.present(.browseActions(item)) })
+                .zoomSource(item.browseId)
         }
     }
 
