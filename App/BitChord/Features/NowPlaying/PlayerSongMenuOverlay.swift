@@ -133,7 +133,10 @@ struct PlayerSongMenuOverlayHost: View {
                 }
                 guard !alreadyShowing else { return }
                 isExpanded = false
-                await Task.yield()
+                // Let the collapsed glass circle reach the screen before it grows. A yield is not
+                // enough: the insertion and the expansion landed in one update, so the menu appeared
+                // already open with no animation at all.
+                try? await Task.sleep(for: .milliseconds(40))
                 guard !Task.isCancelled else { return }
                 let anim: Animation = reduceAnimation
                     ? .linear(duration: 0.14)
