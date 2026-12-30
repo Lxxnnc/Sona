@@ -144,6 +144,15 @@ struct PlayerScrubberView: View {
     var badge: PlaybackQualityBadge?
 
     @Environment(PlayerController.self) private var player
+    @ObservedObject private var sing = SingRuntime.shared
+
+    /// What sits under the timeline: Mixing while a transition runs, then Sing while karaoke is on,
+    /// then the quality badge. Mixing wins over Sing.
+    private var status: String {
+        if player.isTransitioning { return "mixing" }
+        if sing.enabled { return "sing" }
+        return badge?.playerLabel ?? ""
+    }
 
     var body: some View {
         let length = player.duration
@@ -186,14 +195,22 @@ struct PlayerScrubberView: View {
                 // Reserve the pill's vertical padding while the decoder is still measuring.
                 .padding(.vertical, 2)
                 Group {
-                    if let badge {
+                    if player.isTransitioning {
+                        PlayerStatusBadge(kind: .mixing)
+                            .padding(.horizontal, 44)
+                            .transition(.opacity)
+                    } else if sing.enabled {
+                        PlayerStatusBadge(kind: .sing)
+                            .padding(.horizontal, 44)
+                            .transition(.opacity)
+                    } else if let badge {
                         PlayerQualityBadgeView(badge: badge)
                             .padding(.horizontal, 44)
                             .transition(.opacity)
                             .id(badge.playerLabel)
                     }
                 }
-                .animation(.easeInOut(duration: 0.6), value: badge?.playerLabel)
+                .animation(.easeInOut(duration: 0.3), value: status)
             }
             .offset(y: -9)
         }
@@ -254,6 +271,41 @@ struct PlayerQualityGlyph: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// Mixing or Sing under the timeline, in the same style as the quality badge. Mixing shimmers like
+/// Lossless does; Sing glows in and out.
+struct PlayerStatusBadge: View {
+    enum Kind { case mixing, sing }
+    let kind: Kind
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let still = reduceMotion || settings.reduceAnimation
+        Group {
+            switch kind {
+            case .mixing:
+                PlayerShimmerText(text: "Mixing", font: .caption.weight(.semibold), baseAlpha: 0.78)
+            case .sing:
+                if still {
+                    Text("Sing").font(.caption.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.9))
+                } else {
+                    Text("Sing")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.9))
+                        .phaseAnimator([0.0, 1.0]) { content, t in
+                            content.shadow(color: .white.opacity(0.2 + 0.6 * t), radius: 2 + 8 * t)
+                        } animation: { _ in .easeInOut(duration: 1.1) }
+                }
+            }
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 }
 
