@@ -233,6 +233,12 @@ struct ArtistScreen: View {
             // sight (see AlbumPlaylistScreen).
             VStack(spacing: 0) {
             header(page: page, palette: palette, artHeight: artHeight, width: size.width)
+                // Blurs gradually as the page scrolls up under it, and clears again as it comes back.
+                .visualEffect { content, proxy in
+                    let scrolled = max(-proxy.frame(in: .named("artist")).minY, 0)
+                    let progress = min(scrolled / max(artHeight * 0.6, 1), 1)
+                    return content.blur(radius: progress * 18)
+                }
             LazyVStack(spacing: 0) {
                 if page.monthlyListenerCount != nil {
                     statsRow(page: page, palette: palette)
