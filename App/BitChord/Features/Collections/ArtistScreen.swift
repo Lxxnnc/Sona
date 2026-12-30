@@ -280,6 +280,8 @@ struct ArtistScreen: View {
         // A pull down from the top belongs to this page's stretch, not to the system's Control
         // Centre edge gesture, which would otherwise open over it.
         .defersSystemGestures(on: .top)
+        // iOS 26 draws a hard-edged scroll edge line under the top of the page; the header paints its own top.
+        .modifier(HiddenTopScrollEdge())
     }
 
     private func portrait(for page: DetailPage) -> String? {
@@ -679,5 +681,17 @@ private struct LatestReleaseCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("artist.latestRelease")
+    }
+}
+
+/// Hides the system's top scroll edge effect (the line that appears as the page scrolls under the
+/// status bar) on iOS 26; earlier systems draw none.
+private struct HiddenTopScrollEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.scrollEdgeEffectHidden(true, for: .top)
+        } else {
+            content
+        }
     }
 }
