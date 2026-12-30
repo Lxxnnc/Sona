@@ -123,9 +123,8 @@ struct ArtistScreen: View {
         // Motion preferences gate the video only. A still header has its own logo and colors.
         let requestID = model.network.status.isOnline && !page.songs.isLoading ? page.browseId : nil
         let signatureID = requestID == nil ? nil : signatureRequest(for: page)
-        let editorial = custom.videoURL(for: browseId) != nil ? nil : colors?.palette(dark: colorScheme == .dark)
-        ArtworkPaletteReader(artwork: editorial == nil ? (custom.videoFrame(for: browseId) ?? portrait(for: page)) : nil) { fallback in
-            let palette = editorial ?? fallback
+        // The portrait's own colours, strong under the photo (not the editorial navy of the catalogue's art).
+        ArtworkPaletteReader(artwork: custom.videoFrame(for: browseId) ?? portrait(for: page), artist: true) { palette in
             GeometryReader { proxy in
                 content(page: page, palette: palette, size: proxy.size)
                     .overlay(alignment: .top) {

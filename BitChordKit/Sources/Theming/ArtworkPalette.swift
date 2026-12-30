@@ -255,6 +255,48 @@ public struct ArtworkSeed: Hashable, Sendable {
         }
     }
 
+    /// An artist page's colours: the portrait's own background colour at full strength under the
+    /// photo, settling into a deep tone of the same hue, the way the Music app tints an artist. A
+    /// portrait that is mostly black or grey gets a black page rather than an invented hue.
+    public func artistPalette(dark: Bool) -> ArtworkPalette {
+        guard dark else { return palette(dark: false) }
+        let base = dominant.hsl
+        let neutral = base.saturation < 0.16 || base.lightness < 0.10
+        let accent = vibrant.withHSL(
+            saturation: { adaptedArtworkSaturation($0, minimum: 0.55, maximum: 1) },
+            lightness: { constrain($0, 0.62, 0.78) }
+        )
+        if neutral {
+            return ArtworkPalette(
+                background: dominant.withHSL(saturation: { _ in 0 }, lightness: { _ in 0.04 }),
+                wash: dominant.withHSL(saturation: { _ in 0 }, lightness: { _ in 0.06 }),
+                elevated: dominant.withHSL(saturation: { _ in 0 }, lightness: { _ in 0.16 }),
+                accent: accent,
+                onBackground: .white,
+                onBackgroundVariant: ThemeColor.white.withAlpha(0.80),
+                divider: ThemeColor.white.withAlpha(0.12)
+            )
+        }
+        return ArtworkPalette(
+            background: dominant.withHSL(
+                saturation: { adaptedArtworkSaturation($0, minimum: 0.45, maximum: 0.80) },
+                lightness: { _ in 0.13 }
+            ),
+            wash: dominant.withHSL(
+                saturation: { adaptedArtworkSaturation($0, minimum: 0.55, maximum: 0.90) },
+                lightness: { constrain($0, 0.34, 0.46) }
+            ),
+            elevated: dominant.withHSL(
+                saturation: { adaptedArtworkSaturation($0, minimum: 0.45, maximum: 0.80) },
+                lightness: { _ in 0.24 }
+            ),
+            accent: accent,
+            onBackground: .white,
+            onBackgroundVariant: ThemeColor.white.withAlpha(0.80),
+            divider: ThemeColor.white.withAlpha(0.14)
+        )
+    }
+
     /// Scrim opacity for the status bar over this sleeve — see ``StatusBarContrast/topBandScrimAlpha(artworkLuminance:)``.
     public var statusBarScrimAlpha: Double {
         StatusBarContrast.topBandScrimAlpha(artworkLuminance: topBandLuminance)

@@ -303,6 +303,8 @@ extension Color {
 struct ArtworkPaletteReader<Content: View>: View {
     let artwork: String?
     var artPixels: Int = ArtworkPaletteCache.defaultArtPixels
+    /// An artist page's stronger tint (``ArtworkSeed/artistPalette(dark:)``).
+    var artist = false
     @ViewBuilder let content: (ArtworkPalette) -> Content
 
     @Environment(\.colorScheme) private var colorScheme
@@ -315,7 +317,10 @@ struct ArtworkPaletteReader<Content: View>: View {
     }
 
     var body: some View {
-        let palette = tint.palette(for: url, scheme: .matching(colorScheme))
+        let scheme = ThemeColorScheme.matching(colorScheme)
+        let palette = artist
+            ? (tint.currentSeed(for: url)?.artistPalette(dark: scheme.isDark) ?? .untinted(scheme))
+            : tint.palette(for: url, scheme: scheme)
         content(palette)
             .animation(tint.fade(for: url, reduceAnimation: reduceMotion).map { .easeInOut(duration: $0) }, value: palette)
             .task(id: url) { await tint.load(url, artPixels: artPixels) }
