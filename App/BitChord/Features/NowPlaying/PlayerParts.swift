@@ -173,6 +173,8 @@ struct PlayerCredits: View {
             PlayerMenuButton(model: model)
         }
         .frame(height: compact ? NowPlayingLayout.thumbSize : NowPlayingLayout.headerHeight * controlScale)
+        // Sits lower, down with the controls, as the Music app's player does.
+        .offset(y: compact ? 0 : 18)
     }
 
     /// The old title and artist drift left as they fade; the new ones come in from the right.
