@@ -235,7 +235,7 @@ struct ArtistScreen: View {
             VStack(spacing: 0) {
             header(page: page, palette: palette, artHeight: artHeight, width: size.width)
             LazyVStack(spacing: 0) {
-                if page.subscriberCountText != nil || page.monthlyListenerCount != nil {
+                if page.monthlyListenerCount != nil {
                     statsRow(page: page, palette: palette)
                 }
                 if !songs.isEmpty {
@@ -422,14 +422,10 @@ struct ArtistScreen: View {
     }
 
     private func statsRow(page: DetailPage, palette: ArtworkPalette) -> some View {
-        HStack(spacing: 8) {
-            if let subscribers = page.subscriberCountText {
-                StatChip(symbol: "person.fill", text: L10n.subscribers(DetailText.leadingNumber(subscribers)), palette: palette)
-            }
-            if let listeners = page.monthlyListenerCount {
-                StatChip(symbol: "waveform", text: L10n.monthlyListeners(DetailText.leadingNumber(listeners)), palette: palette)
-            }
-        }
+        Text(page.monthlyListenerCount.map { L10n.monthlyListeners(DetailText.leadingNumber($0)) } ?? "")
+            .font(.system(size: 15, weight: .medium))
+            .foregroundStyle(.white.opacity(0.62))
+            .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, CollectionsMetrics.gutter)
         .padding(.bottom, 14)
