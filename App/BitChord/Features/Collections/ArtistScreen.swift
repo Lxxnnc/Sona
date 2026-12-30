@@ -240,11 +240,6 @@ struct ArtistScreen: View {
                 .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named("artist")).minY }) { minY in
                     if headerRestY == nil { headerRestY = minY }
                 }
-                .visualEffect { [headerRestY] content, proxy in
-                    let scrolled = max((headerRestY ?? 0) - proxy.frame(in: .named("artist")).minY, 0)
-                    let progress = min(scrolled / max(artHeight * 0.6, 1), 1)
-                    return content.blur(radius: progress * 18)
-                }
             LazyVStack(spacing: 0) {
                 if page.monthlyListenerCount != nil {
                     statsRow(page: page, palette: palette)
@@ -319,9 +314,15 @@ struct ArtistScreen: View {
             )
             // Pulled down past the top, the portrait stretches up to follow instead of leaving a
             // seam of page colour above it (it grows from its foot, so the face just gets bigger).
-            .visualEffect { content, proxy in
-                let pull = max(proxy.frame(in: .named("artist")).minY, 0)
-                return content.scaleEffect(1 + pull / max(artHeight, 1), anchor: .bottom)
+            // Scrolled up under the page, only the picture blurs; the name and logo stay sharp.
+            .visualEffect { [headerRestY] content, proxy in
+                let minY = proxy.frame(in: .named("artist")).minY
+                let pull = max(minY, 0)
+                let scrolled = max((headerRestY ?? 0) - minY, 0)
+                let progress = min(scrolled / max(artHeight * 0.6, 1), 1)
+                return content
+                    .scaleEffect(1 + pull / max(artHeight, 1), anchor: .bottom)
+                    .blur(radius: progress * 18)
             }
             .contentShape(Rectangle())
             .onLongPressGesture(minimumDuration: 0.5) {
