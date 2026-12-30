@@ -402,18 +402,23 @@ struct SearchScreen: View {
         return LazyVStack(alignment: .leading, spacing: 0) {
             if let artist = headliner {
                 let fromHere = artist.browseId != nil && model.player.queue.playingFrom?.id == artist.browseId
-                ArtistTopResultCard(item: artist, isPlaying: fromHere && model.player.playWhenReady, onOpen: { openBrowse(artist) }) { onPlay: {
-                    if fromHere {
-                        model.player.togglePlayPause()
-                        return
+                ArtistTopResultCard(
+                    item: artist,
+                    isPlaying: fromHere && model.player.playWhenReady,
+                    onOpen: { openBrowse(artist) },
+                    onPlay: {
+                        if fromHere {
+                            model.player.togglePlayPause()
+                            return
+                        }
+                        let songs = rows.compactMap(\.song).filter { $0.artist.localizedCaseInsensitiveContains(artist.title) }
+                        if songs.isEmpty {
+                            openBrowse(artist)
+                        } else {
+                            _ = model.player.play(songs, startAt: 0, source: QueueSource(title: artist.title, type: .browse, id: artist.browseId))
+                        }
                     }
-                    let songs = rows.compactMap(\.song).filter { $0.artist.localizedCaseInsensitiveContains(artist.title) }
-                    if songs.isEmpty {
-                        openBrowse(artist)
-                    } else {
-                        _ = model.player.play(songs, startAt: 0, source: QueueSource(title: artist.title, type: .browse, id: artist.browseId))
-                    }
-                }
+                )
                 .zoomSource(artist.browseId)
             }
             if let top = promoted {
