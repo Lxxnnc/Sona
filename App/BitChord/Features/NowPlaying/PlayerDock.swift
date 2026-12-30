@@ -401,7 +401,10 @@ final class PlayerDock {
     /// once `open` or `close` has decided.
     func abandonHold(settlingOpen: Bool = false) {
         guard held else { return }
-        if settlingOpen { open() } else { close() }
+        // A drag the system cancelled (the lyrics page swaps the view under the finger mid-pull) is
+        // settled toward the end it was nearest, not always open: past half-way the player was
+        // being closed, and snapping it back open read as a glitch.
+        if settlingOpen, fraction >= 0.5 { open() } else { close() }
     }
 
     func reportBanner(_ isBanner: Bool) {
