@@ -39,9 +39,10 @@ public final class ArtworkTintModel {
     }
 
     private func cachedSeedFor(_ url: URL) -> ArtworkSeed? {
-        // Until the top half is read, the whole picture's colour stands in, so the page doesn't
-        // show the default colour and then change.
-        topHalf ? (cache.cachedTopSeed(for: url) ?? cache.cachedSeed(for: url)) : cache.cachedSeed(for: url)
+        // Until the top half is read, the page shows the default colour rather than the whole
+        // picture's: the whole picture's colour (blue on Yeat) then changed to the top half's
+        // (black) and read as a flash. The default is what most dark photos settle on.
+        topHalf ? cache.cachedTopSeed(for: url) : cache.cachedSeed(for: url)
     }
 
     /// The seed for `url` right now, without waiting: the loaded one if it's for
