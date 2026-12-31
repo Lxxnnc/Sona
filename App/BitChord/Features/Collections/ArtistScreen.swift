@@ -136,6 +136,10 @@ struct ArtistScreen: View {
                     .opacity(paletteReady ? 1 : 0)
                     .animation(.easeOut(duration: 0.18), value: paletteReady)
                     .task(id: artworkURLString(for: page)) {
+                        // The colour source can change under the page (an artist's video frame
+                        // replaces the portrait once it's made), so hide the page until the new
+                        // source's colour is read, or the old source's colour shows first.
+                        paletteReady = false
                         if let url = artworkURLString(for: page).flatMap(URL.init(string:)) {
                             _ = await ArtworkPaletteCache.shared.topSeed(for: url)
                         }
