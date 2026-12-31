@@ -118,7 +118,8 @@ private struct SliderSheen: View {
     let reduceMotion: Bool
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
+        // Once a second, so 60 frames a second look the same as 120 and cost half.
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: reduceMotion)) { context in
             GeometryReader { proxy in
                 let band = proxy.size.width * 0.34
                 let cycle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2)
@@ -359,7 +360,8 @@ struct PlayerShimmerText: View {
             .foregroundStyle(.white.opacity(baseAlpha))
             .overlay {
                 if !reduceMotion && !settings.reduceAnimation {
-                    TimelineView(.animation) { context in
+                    // A three-second sweep: 60 frames a second is indistinguishable from 120 and halves the work.
+                    TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { context in
                         GeometryReader { proxy in
                             let width = proxy.size.width
                             let band = width * 0.6
