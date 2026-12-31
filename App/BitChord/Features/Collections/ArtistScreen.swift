@@ -33,7 +33,8 @@ struct ArtistScreen: View {
     @AppStorage("artistCompactPlay") private var compactPlay = true
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    @State private var headerRestY: CGFloat?
+    /// How far the page has scrolled up (0 at rest), read from the scroll view itself.
+    @State private var scrolledBy: CGFloat = 0
     @State private var opened = false
     @State private var loadedListener: String?
     @State private var bar = DetailBarState()
@@ -234,12 +235,6 @@ struct ArtistScreen: View {
             // sight (see AlbumPlaylistScreen).
             VStack(spacing: 0) {
             header(page: page, palette: palette, artHeight: artHeight, width: size.width)
-                // Blurs gradually as the page scrolls up under it, and clears again as it comes back.
-                // Measured from where the header rests, not from zero: at the top it can sit above
-                // the scroll view's origin (under the status bar), which read as already scrolled.
-                .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named("artist")).minY }) { minY in
-                    if headerRestY == nil { headerRestY = minY }
-                }
             LazyVStack(spacing: 0) {
                 if page.monthlyListenerCount != nil {
                     statsRow(page: page, palette: palette)
@@ -282,6 +277,7 @@ struct ArtistScreen: View {
             }
             }
         }
+        .modifier(ScrollOffsetTracker(offset: $scrolledBy))
         .collectionsListBottomInset()
         .ignoresSafeArea(edges: .top)
         // A pull down from the top belongs to this page's stretch, not to the system's Control
@@ -318,10 +314,10 @@ struct ArtistScreen: View {
             // Pulled down past the top, the portrait stretches up to follow instead of leaving a
             // seam of page colour above it (it grows from its foot, so the face just gets bigger).
             // Scrolled up under the page, only the picture blurs; the name and logo stay sharp.
-            .visualEffect { [headerRestY] content, proxy in
+            .visualEffect { [scrolledBy] content, proxy in
                 let minY = proxy.frame(in: .named("artist")).minY
                 let pull = max(minY, 0)
-                let scrolled = max((headerRestY ?? 0) - minY, 0)
+                let scrolled = scrolledBy
                 let progress = min(scrolled / max(artHeight * 0.6, 1), 1)
                 return content
                     .scaleEffect(1 + pull / max(artHeight, 1), anchor: .bottom)
@@ -707,6 +703,22 @@ private struct HiddenTopScrollEdge: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
             content.scrollEdgeEffectHidden(true, for: .top)
+        } else {
+            content
+        }
+    }
+}
+
+/// Reads the scroll view's own offset, so the blur starts from a true rest of 0 rather than from
+/// wherever the header was first measured (which left the picture blurred at the top).
+private struct ScrollOffsetTracker: ViewModifier {
+    @Binding var offset: CGFloat
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y + $0.contentInsets.top }) { _, new in
+                offset = max(new, 0)
+            }
         } else {
             content
         }
