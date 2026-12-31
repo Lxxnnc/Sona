@@ -35,6 +35,8 @@ struct ArtistScreen: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     /// How far the page has scrolled up (0 at rest), read from the scroll view itself.
     @State private var scrolledBy: CGFloat = 0
+    /// Set once the picture's colour is read, so the page appears already tinted.
+    @State private var paletteReady = false
     @State private var opened = false
     @State private var loadedListener: String?
     @State private var bar = DetailBarState()
@@ -126,9 +128,19 @@ struct ArtistScreen: View {
         let requestID = model.network.status.isOnline && !page.songs.isLoading ? page.browseId : nil
         let signatureID = requestID == nil ? nil : signatureRequest(for: page)
         // The portrait's own colours, strong under the photo (not the editorial navy of the catalogue's art).
-        ArtworkPaletteReader(artwork: custom.videoFrame(for: browseId) ?? portrait(for: page), artist: true) { palette in
+        ArtworkPaletteReader(artwork: artworkURLString(for: page), artist: true) { palette in
             GeometryReader { proxy in
                 content(page: page, palette: palette, size: proxy.size)
+                    // The page waits for its own colour (read from the top of the picture) before it
+                    // shows, so the first frame already has it and it doesn't change as it loads.
+                    .opacity(paletteReady ? 1 : 0)
+                    .animation(.easeOut(duration: 0.18), value: paletteReady)
+                    .task(id: artworkURLString(for: page)) {
+                        if let url = artworkURLString(for: page).flatMap(URL.init(string:)) {
+                            _ = await ArtworkPaletteCache.shared.topSeed(for: url)
+                        }
+                        paletteReady = true
+                    }
                     .overlay(alignment: .top) {
                         // Keep the status icons readable even as the video changes brightness.
                         if proxy.safeAreaInsets.top > 0 {
@@ -285,6 +297,10 @@ struct ArtistScreen: View {
         .defersSystemGestures(on: .top)
         // iOS 26 draws a hard-edged scroll edge line under the top of the page; the header paints its own top.
         .modifier(HiddenTopScrollEdge())
+    }
+
+    private func artworkURLString(for page: DetailPage) -> String? {
+        custom.videoFrame(for: browseId) ?? portrait(for: page)
     }
 
     private func portrait(for page: DetailPage) -> String? {
