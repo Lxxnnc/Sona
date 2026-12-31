@@ -649,6 +649,14 @@ private struct QueuePlaybackControls: View {
                 player.cycleRepeatMode()
             }
             .accessibilityIdentifier("nowPlaying.repeat")
+            // A second AutoMix toggle, in the figure's place from the other app. Same setting as the
+            // pill at the end of the row.
+            pill(Image(systemName: "figure.walk").font(.system(size: 18, weight: .semibold)), active: autoMix, label: L10n.automix) {
+                Haptics.shared.play(autoMix ? .toggleOff : .toggleOn)
+                player.settings.smartFadeEnabled.toggle()
+            }
+            .accessibilityValue(autoMix ? L10n.enabled : L10n.off)
+            .accessibilityIdentifier("nowPlaying.automixAlt")
             pill(.autoplay, active: autoplay, label: autoplay ? L10n.autoplayOn : L10n.autoplayOff) {
                 guard autoplayTaps.allow() else { return }
                 Haptics.shared.play(autoplay ? .toggleOff : .toggleOn)
@@ -666,8 +674,8 @@ private struct QueuePlaybackControls: View {
         .opacity(player.controlsLocked ? 0.45 : 1)
     }
 
-    private func pill(_ icon: QueueModeIcon, active: Bool, label: String,
-                      action: @escaping () -> Void) -> some View {
+    private func pill<Icon: View>(_ icon: Icon, active: Bool, label: String,
+                                  action: @escaping () -> Void) -> some View {
         Button {
             guard !player.controlsLocked else { return }
             action()
