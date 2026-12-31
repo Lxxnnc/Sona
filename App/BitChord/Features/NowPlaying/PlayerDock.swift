@@ -336,6 +336,7 @@ final class PlayerDock {
     /// player has appeared (≤ 300 ms). Idempotent while already opening or open.
     func open(velocity: CGFloat = 0) {
         held = false
+        PerformanceProbe.shared.mark("player open")
         if isPresented {
             if pendingOpenVelocity != nil { return }
             if !closing, slide == nil, fraction == 1 { return }
@@ -360,6 +361,7 @@ final class PlayerDock {
     /// slide of its own. A second call while closing does nothing (Android's `closing` guard).
     func close(velocity: CGFloat = 0) {
         held = false
+        PerformanceProbe.shared.mark("player close")
         guard isPresented, !closing else { return }
         closing = true
         cancelPendingOpen()

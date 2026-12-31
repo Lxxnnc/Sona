@@ -30,6 +30,13 @@ final class PerformanceProbe {
         }
     }
 
+    /// Writes a marker line (what just happened) into the log while the probe runs, so a stretch of
+    /// late frames can be read against the screen change that came just before it.
+    func mark(_ text: String) {
+        guard link != nil else { return }
+        DiagnosticLog.shared.record(.info, category: "perf", track: nil, message: "mark \(text)")
+    }
+
     private func start() {
         guard link == nil else { return }
         let made = CADisplayLink(target: ProbeTarget(self), selector: #selector(ProbeTarget.fire(_:)))

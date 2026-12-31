@@ -136,6 +136,7 @@ final class AppRouter {
     }
 
     func present(_ sheet: AppSheet, sourceFrame: CGRect? = nil, showsPreviewCard: Bool = true) {
+        PerformanceProbe.shared.mark("present \(sheet)")
         deferredSheetTask?.cancel()
         deferredSheetTask = nil
         if let sourceFrame, !sourceFrame.isEmpty {

@@ -212,6 +212,7 @@ struct PlayerScrubberView: View {
                     }
                 }
                 .animation(.easeInOut(duration: 0.3), value: status)
+                .onChange(of: status) { _, new in PerformanceProbe.shared.mark("status \(new)") }
             }
             .offset(y: -9)
         }
