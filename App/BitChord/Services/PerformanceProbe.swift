@@ -20,6 +20,9 @@ final class PerformanceProbe {
     private var frames = 0
     private var late = 0
     private let window: CFTimeInterval = 5
+    /// The app's own CPU time at the start of the window (user plus system), to turn into a share.
+    private var cpuAtStart: Double = 0
+    private var observers: [NSObjectProtocol] = []
 
     /// Starts or stops the probe to match the Advanced switch, the diagnostic log and the app's state.
     func apply(keepLog: Bool, active: Bool) {
@@ -39,6 +42,17 @@ final class PerformanceProbe {
 
     private func start() {
         guard link == nil else { return }
+        cpuAtStart = Self.cpuSeconds()
+        if observers.isEmpty {
+            // Heat changes are logged the moment they happen, not at the next window.
+            observers.append(NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { _ in
+                PerformanceProbe.shared.mark("thermal \(Self.heatName(ProcessInfo.processInfo.thermalState))")
+            })
+            UIDevice.current.isBatteryMonitoringEnabled = true
+            observers.append(NotificationCenter.default.addObserver(forName: UIDevice.batteryLevelDidChangeNotification, object: nil, queue: .main) { _ in
+                PerformanceProbe.shared.mark("battery \(Int(UIDevice.current.batteryLevel * 100))%")
+            })
+        }
         let made = CADisplayLink(target: ProbeTarget(self), selector: #selector(ProbeTarget.fire(_:)))
         made.add(to: .main, forMode: .common)
         link = made
@@ -63,15 +77,13 @@ final class PerformanceProbe {
         guard elapsed >= window else { return }
         let fps = Double(frames) / elapsed
         let process = ProcessInfo.processInfo
-        let heat = switch process.thermalState {
-        case .nominal: "nominal"
-        case .fair: "fair"
-        case .serious: "serious"
-        case .critical: "critical"
-        @unknown default: "unknown"
-        }
-        let line = String(format: "fps %.1f late %d thermal %@ lowPower %@", fps, late, heat,
-                          process.isLowPowerModeEnabled ? "on" : "off")
+        let cpuNow = Self.cpuSeconds()
+        let cpu = (cpuNow - cpuAtStart) / elapsed * 100
+        cpuAtStart = cpuNow
+        let line = String(format: "fps %.1f late %d cpu %.0f%% memory %.0fMB thermal %@ lowPower %@ battery %d%%",
+                          fps, late, cpu, Self.memoryMB(), Self.heatName(process.thermalState),
+                          process.isLowPowerModeEnabled ? "on" : "off",
+                          Int(UIDevice.current.batteryLevel * 100))
         DiagnosticLog.shared.record(.info, category: "perf", track: nil, message: line)
         windowStart = now
         frames = 0
@@ -93,6 +105,40 @@ struct PerformanceLogRow: View {
                                   on = value
                                   PerformanceProbe.shared.apply(keepLog: settings.keepDiagnosticLog && value, active: true)
                               }))
+    }
+}
+
+extension PerformanceProbe {
+    /// The app's CPU time so far, user plus system, in seconds.
+    static func cpuSeconds() -> Double {
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        let user = Double(usage.ru_utime.tv_sec) + Double(usage.ru_utime.tv_usec) / 1_000_000
+        let system = Double(usage.ru_stime.tv_sec) + Double(usage.ru_stime.tv_usec) / 1_000_000
+        return user + system
+    }
+
+    /// The app's resident memory in megabytes.
+    static func memoryMB() -> Double {
+        var info = mach_task_basic_info()
+        var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS else { return 0 }
+        return Double(info.resident_size) / 1_048_576
+    }
+
+    static func heatName(_ state: ProcessInfo.ThermalState) -> String {
+        switch state {
+        case .nominal: "nominal"
+        case .fair: "fair"
+        case .serious: "serious"
+        case .critical: "critical"
+        @unknown default: "unknown"
+        }
     }
 }
 

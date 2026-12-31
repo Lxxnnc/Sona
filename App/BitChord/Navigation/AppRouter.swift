@@ -75,6 +75,7 @@ final class AppRouter {
     /// The tab bar: selects `tab`. Tapping the tab already showing pops it to its root, as iOS
     /// does; tapping Search always resets and focuses its field.
     func select(_ tab: AppTab) {
+        PerformanceProbe.shared.mark("tab \(tab)")
         if tab != selectedTab, selectedTab != .search {
             previousNonSearchTab = selectedTab
         }
