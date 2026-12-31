@@ -609,6 +609,7 @@ struct RouteDestination: View {
             AlbumPlaylistScreen(browseId: browseId, seed: seed)
         case .artist(let browseId, let seed):
             ArtistScreen(browseId: browseId, seed: seed)
+                .onAppear { PerformanceProbe.shared.mark("artist page") }
         case .moodGenre(let moodGenre):
             MoodGenreScreen(moodGenre: moodGenre)
         case .moodGrid:

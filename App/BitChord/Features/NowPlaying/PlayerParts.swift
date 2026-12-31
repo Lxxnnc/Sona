@@ -443,7 +443,10 @@ struct PlayerActions: View {
                 repeatMode: player.repeatMode,
                 autoplayEnabled: player.isAutoplayEnabled,
                 party: model.party,
-                onToggleLyrics: { withAnimation(NowPlayingMotion.collapse) { model.panes.toggleLyrics() } },
+                onToggleLyrics: {
+                    PerformanceProbe.shared.mark("lyrics toggle")
+                    withAnimation(NowPlayingMotion.collapse) { model.panes.toggleLyrics() }
+                },
                 onToggleQueue: { withAnimation(NowPlayingMotion.collapse) { model.panes.toggleQueue() } },
                 onToggleShuffle: { player.toggleShuffle() },
                 onCycleRepeat: { player.cycleRepeatMode() },
