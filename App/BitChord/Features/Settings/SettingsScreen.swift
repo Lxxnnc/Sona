@@ -782,6 +782,8 @@ struct SettingsScreen: View {
                                 get: { settings.appAnalyticsChoice == .allowed },
                                 set: { settings.appAnalyticsChoice = $0 ? .allowed : .declined }
                               ))
+        case .performanceLog:
+            PerformanceLogRow()
         case .keepDiagnosticLog:
             SettingsToggleRow(symbol: "doc.text", title: L10n.keepDiagnosticLog,
                               subtitle: L10n.keepDiagnosticLogSubtitle, isOn: $settings.keepDiagnosticLog)

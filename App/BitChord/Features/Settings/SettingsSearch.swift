@@ -75,7 +75,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     // About
     case about
     // Advanced
-    case smartVersionAlignment, showBestPart, showNerdStats, appAnalytics, appIcon, keepDiagnosticLog, shareDiagnosticLog
+    case smartVersionAlignment, showBestPart, showNerdStats, appAnalytics, appIcon, keepDiagnosticLog, shareDiagnosticLog, performanceLog
 }
 
 /// The grouped Settings pages opened from the main Settings Hub (Android `SettingsCategory`).
@@ -404,6 +404,7 @@ enum SettingsCatalog {
                 row(.showBestPart, "Best Part button", "best part", "chorus", "skip", "replayed", "highlight"),
                 row(.showNerdStats, L10n.showNerdStats, "debug", "bitrate", "codec"),
                 row(.keepDiagnosticLog, L10n.keepDiagnosticLog, "debug", "logs", "bug report", "support"),
+                row(.performanceLog, "Performance log", "fps", "frames", "heat", "thermal", "battery", "debug"),
             ] + (AppUsageReporter.isConfigured ? [
                 row(.appAnalytics, L10n.appAnalytics, "analytics", "privacy", "usage", "statistics"),
             ] : []) + (v.diagnosticLog ? [row(.shareDiagnosticLog, L10n.shareDiagnosticLog, "debug", "logs", "bug report", "support", "export")] : [])

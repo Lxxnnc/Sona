@@ -12,6 +12,8 @@ import UIKit
 final class PerformanceProbe {
     static let shared = PerformanceProbe()
 
+    nonisolated static let enabledKey = "performanceLog"
+
     private var link: CADisplayLink?
     private var windowStart: CFTimeInterval = 0
     private var lastFrame: CFTimeInterval = 0
@@ -19,9 +21,9 @@ final class PerformanceProbe {
     private var late = 0
     private let window: CFTimeInterval = 5
 
-    /// Starts or stops the probe to match the diagnostic log and the app's state.
+    /// Starts or stops the probe to match the Advanced switch, the diagnostic log and the app's state.
     func apply(keepLog: Bool, active: Bool) {
-        if keepLog && active {
+        if keepLog && active && UserDefaults.standard.bool(forKey: Self.enabledKey) {
             start()
         } else {
             stop()
@@ -67,6 +69,23 @@ final class PerformanceProbe {
         windowStart = now
         frames = 0
         late = 0
+    }
+}
+
+/// Advanced > Performance log: records the probe's lines into the diagnostic log.
+struct PerformanceLogRow: View {
+    @AppStorage(PerformanceProbe.enabledKey) private var on = false
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        SettingsToggleRow(symbol: "gauge.with.dots.needle.33percent", title: "Performance log",
+                          subtitle: "Writes frame rate, late frames and heat to the diagnostic log every few seconds while the app is open. Needs the diagnostic log on.",
+                          isOn: Binding(
+                              get: { on },
+                              set: { value in
+                                  on = value
+                                  PerformanceProbe.shared.apply(keepLog: settings.keepDiagnosticLog && value, active: true)
+                              }))
     }
 }
 
