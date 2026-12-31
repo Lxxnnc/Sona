@@ -42,6 +42,13 @@ final class MusicHaptics: ObservableObject {
 
     func bootstrap() { apply() }
 
+    /// iOS reclaims the haptic engine when the app leaves the foreground, and the driver's own
+    /// recovery doesn't bring it back on return. So the driver stops when the app leaves and starts
+    /// again on return, building a fresh engine while the app is active.
+    func sceneActive(_ active: Bool) {
+        if active { apply() } else { driver.stop() }
+    }
+
     private func apply() {
         if enabled, Self.supported {
             driver.start(strength: Float(strength))

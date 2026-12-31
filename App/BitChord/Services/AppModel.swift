@@ -840,6 +840,7 @@ final class AppModel {
 
     func scenePhaseChanged(_ phase: ScenePhase) {
         isInForeground = phase == .active
+        MusicHaptics.shared.sceneActive(phase == .active)
         if phase == .active {
             spotifyAccount.refreshIfNeeded()
             if downloadsInitialized {
