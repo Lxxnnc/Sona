@@ -326,7 +326,10 @@ struct ArtistScreen: View {
             )
             // The blur spreads the picture's edges into the space around it; that space takes the
             // page's own colour, not the system's, so light mode doesn't tint the blur.
-            .background(palette.backgroundColor)
+            // It fades out toward the foot, so the picture's lower edge doesn't leave a hard line
+            // against the page below.
+            .background(palette.backgroundColor.mask(
+                LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .init(x: 0.5, y: 0.6), endPoint: .bottom)))
             // Pulled down past the top, the portrait stretches up to follow instead of leaving a
             // seam of page colour above it (it grows from its foot, so the face just gets bigger).
             // Scrolled up under the page, only the picture blurs; the name and logo stay sharp.
