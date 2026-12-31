@@ -846,6 +846,7 @@ final class AppModel {
 
     func scenePhaseChanged(_ phase: ScenePhase) {
         isInForeground = phase == .active
+        PerformanceProbe.shared.apply(keepLog: settings.keepDiagnosticLog, active: phase == .active)
         if phase == .active {
             spotifyAccount.refreshIfNeeded()
             if downloadsInitialized {
