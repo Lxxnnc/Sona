@@ -243,6 +243,9 @@ public final class AudioPlayerEngine {
     @ObservationIgnored var recovery = RecoveryLedger()
     @ObservationIgnored let processors: [PlaybackDeckID: PlaybackAudioProcessor]
     @ObservationIgnored var nowPlaying: NowPlayingPublishing?
+    /// The ISRC of an item's recording, when iOS should play its haptic track for it (the app sets this
+    /// while "Music haptics in the background" is on). Named in the now playing info, see ``NamedHapticRecording``.
+    @ObservationIgnored public var recordingISRC: ((PlayableItem) -> String?)?
     @ObservationIgnored var remoteCommands: RemoteCommandRegistering?
     @ObservationIgnored private var remoteCommandsActive = false
     @ObservationIgnored let artwork: NowPlayingArtworkLoader

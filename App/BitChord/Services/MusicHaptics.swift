@@ -14,6 +14,7 @@ final class MusicHaptics: ObservableObject {
     static let shared = MusicHaptics()
     nonisolated static let enabledKey = "musicHaptics"
     nonisolated static let strengthKey = "musicHapticsStrength"
+    nonisolated static let backgroundKey = "musicHapticsBackground"
 
     static var supported: Bool { CHHapticEngine.capabilitiesForHardware().supportsHaptics }
 
@@ -25,6 +26,13 @@ final class MusicHaptics: ObservableObject {
     }
 
     /// 0.2 (faint) to 1 (full).
+    /// Names the song to iOS so its own Music Haptics plays Apple's haptic track in the background.
+    @Published var inBackground: Bool {
+        didSet {
+            UserDefaults.standard.set(inBackground, forKey: Self.backgroundKey)
+        }
+    }
+
     @Published var strength: Double {
         didSet {
             UserDefaults.standard.set(strength, forKey: Self.strengthKey)
@@ -37,6 +45,7 @@ final class MusicHaptics: ObservableObject {
     private init() {
         let defaults = UserDefaults.standard
         enabled = defaults.bool(forKey: Self.enabledKey)
+        inBackground = defaults.bool(forKey: Self.backgroundKey)
         strength = min(max(defaults.object(forKey: Self.strengthKey) as? Double ?? 0.7, 0.2), 1)
     }
 
@@ -101,6 +110,11 @@ final class MusicHapticDriver: @unchecked Sendable {
 
     private func tick() {
         let now = ProcessInfo.processInfo.systemUptime
+        // iOS is playing this song's own haptic track (named in the now playing info): don't double it.
+        guard NamedHapticRecording.shared.current == nil else {
+            quiet()
+            return
+        }
         // Sound stopped (paused, between tracks) or the phone is too hot: nothing to feel.
         guard AudioLevels.shared.secondsSincePublish() < 0.25, !DeviceLoad.constrained else {
             quiet()
@@ -222,6 +236,10 @@ struct MusicHapticsRow: View {
                     : "This iPhone can't play haptics.",
                 titleLineLimit: 2, enabled: MusicHaptics.supported, isOn: $haptics.enabled)
             if haptics.enabled {
+                SettingsToggleRow(
+                    symbol: "moon.zzz", title: "In the background",
+                    subtitle: "iOS plays its own haptics for songs that have them, with the screen off. Needs Settings > Accessibility > Music Haptics on.",
+                    titleLineLimit: 2, enabled: MusicHaptics.supported, isOn: $haptics.inBackground)
                 HStack(spacing: 12) {
                     Image(systemName: "minus").font(.caption).foregroundStyle(.secondary)
                     Slider(value: $haptics.strength, in: 0.2...1)

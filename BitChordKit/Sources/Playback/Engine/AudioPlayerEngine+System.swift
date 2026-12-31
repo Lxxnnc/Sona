@@ -21,6 +21,7 @@ extension AudioPlayerEngine {
         guard let publisher = nowPlaying else { return }
         guard let item = currentItem else {
             artwork.cancel()
+            NamedHapticRecording.shared.set(nil)
             publisher.publish(nil)
             publisher.publishPlaybackState(isPlaying: false, hasItem: false)
             return
@@ -46,6 +47,10 @@ extension AudioPlayerEngine {
             artwork: art,
             animatedArtworks: clips
         ))
+        // The recording iOS plays its own haptic track for, named when the app asks for it.
+        let named = recordingISRC?(item)
+        NamedHapticRecording.shared.set(named)
+        if let named { info[MPNowPlayingInfoPropertyInternationalStandardRecordingCode] = named }
         #if os(iOS)
         if #available(iOS 26.0, *) {
             let needsPortrait = storedArtworkOverride == nil && art != nil && !clips.contains { NowPlayingInfoBuilder.clipShape(of: $0.pixels) != nil }

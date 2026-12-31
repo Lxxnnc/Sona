@@ -435,3 +435,24 @@ final class NowPlayingArtworkLoader {
         return MPMediaItemArtwork(boundsSize: size) { _ in platformImage }
     }
 }
+
+/// The recording the now playing info names to iOS (its ISRC), so iOS plays Apple's haptic track for it
+/// in the background. Read on the haptics' own queue, so it is locked rather than main-actor bound.
+public final class NamedHapticRecording: @unchecked Sendable {
+    public static let shared = NamedHapticRecording()
+    private let lock = NSLock()
+    private var isrc: String?
+
+    /// The ISRC iOS is asked for right now, or nil when none is named.
+    public var current: String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return isrc
+    }
+
+    public func set(_ value: String?) {
+        lock.lock()
+        isrc = value
+        lock.unlock()
+    }
+}

@@ -10,6 +10,8 @@
 	</array>
 	<key>NSMotionUsageDescription</key>
 	<string>Sona reads how your AirPods move so a nod or a shake of your head can pause, skip or like a song.</string>
+	<key>MusicHapticsSupported</key>
+	<true/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleURLTypes</key>
