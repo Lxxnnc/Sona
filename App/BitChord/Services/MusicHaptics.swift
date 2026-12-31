@@ -2,6 +2,7 @@ import AudioDSP
 import AVFoundation
 import CoreHaptics
 import Foundation
+import Playback
 import SwiftUI
 
 /// Feels the music: the Taptic Engine follows the bass as a soft rumble and taps on each beat.

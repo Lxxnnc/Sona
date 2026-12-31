@@ -1,6 +1,8 @@
 import BitChordCore
 import Foundation
+import Playback
 import QuartzCore
+import SwiftUI
 import UIKit
 
 /// Measures what the screen is actually getting: frames a second, frames that ran late, and the
@@ -46,11 +48,15 @@ final class PerformanceProbe {
         if observers.isEmpty {
             // Heat changes are logged the moment they happen, not at the next window.
             observers.append(NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { _ in
-                PerformanceProbe.shared.mark("thermal \(Self.heatName(ProcessInfo.processInfo.thermalState))")
+                MainActor.assumeIsolated {
+                    PerformanceProbe.shared.mark("thermal \(Self.heatName(ProcessInfo.processInfo.thermalState))")
+                }
             })
             UIDevice.current.isBatteryMonitoringEnabled = true
             observers.append(NotificationCenter.default.addObserver(forName: UIDevice.batteryLevelDidChangeNotification, object: nil, queue: .main) { _ in
-                PerformanceProbe.shared.mark("battery \(Int(UIDevice.current.batteryLevel * 100))%")
+                MainActor.assumeIsolated {
+                    PerformanceProbe.shared.mark("battery \(Int(UIDevice.current.batteryLevel * 100))%")
+                }
             })
         }
         let made = CADisplayLink(target: ProbeTarget(self), selector: #selector(ProbeTarget.fire(_:)))

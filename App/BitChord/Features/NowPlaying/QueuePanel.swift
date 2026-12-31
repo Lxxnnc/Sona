@@ -633,13 +633,13 @@ private struct QueuePlaybackControls: View {
         let autoplay = player.isAutoplayEnabled
         let autoMix = player.settings.smartFadeEnabled
         HStack(spacing: 8) {
-            pill(.shuffle, active: shuffle, label: shuffle ? L10n.shuffleOn : L10n.shuffleOff) {
+            pill(QueueModeIcon.shuffle, active: shuffle, label: shuffle ? L10n.shuffleOn : L10n.shuffleOff) {
                 guard shuffleTaps.allow() else { return }
                 Haptics.shared.play(shuffle ? .toggleOff : .toggleOn)
                 player.toggleShuffle()
             }
             .accessibilityIdentifier("nowPlaying.shuffle")
-            pill(repeatMode == .one ? .repeatOne : .repeatAll, active: repeatMode != .off,
+            pill(repeatMode == .one ? QueueModeIcon.repeatOne : QueueModeIcon.repeatAll, active: repeatMode != .off,
                  label: PlayerRepeatText.label(repeatMode)) {
                 switch repeatMode {
                 case .off: Haptics.shared.play(.toggleOn)
@@ -657,13 +657,13 @@ private struct QueuePlaybackControls: View {
             }
             .accessibilityValue(autoMix ? L10n.enabled : L10n.off)
             .accessibilityIdentifier("nowPlaying.automixAlt")
-            pill(.autoplay, active: autoplay, label: autoplay ? L10n.autoplayOn : L10n.autoplayOff) {
+            pill(QueueModeIcon.autoplay, active: autoplay, label: autoplay ? L10n.autoplayOn : L10n.autoplayOff) {
                 guard autoplayTaps.allow() else { return }
                 Haptics.shared.play(autoplay ? .toggleOff : .toggleOn)
                 player.toggleAutoplay()
             }
             .accessibilityIdentifier("nowPlaying.autoplay")
-            pill(.autoMix, active: autoMix, label: L10n.automix) {
+            pill(QueueModeIcon.autoMix, active: autoMix, label: L10n.automix) {
                 Haptics.shared.play(autoMix ? .toggleOff : .toggleOn)
                 player.settings.smartFadeEnabled.toggle()
             }
