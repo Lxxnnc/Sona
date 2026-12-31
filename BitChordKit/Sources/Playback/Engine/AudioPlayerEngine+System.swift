@@ -50,7 +50,9 @@ extension AudioPlayerEngine {
         // The recording iOS plays its own haptic track for, named when the app asks for it.
         let named = recordingISRC?(item)
         NamedHapticRecording.shared.set(named)
-        if let named { info[MPNowPlayingInfoPropertyInternationalStandardRecordingCode] = named }
+        if let named, #available(iOS 18.0, *) {
+            info[MPNowPlayingInfoPropertyInternationalStandardRecordingCode] = named
+        }
         #if os(iOS)
         if #available(iOS 26.0, *) {
             let needsPortrait = storedArtworkOverride == nil && art != nil && !clips.contains { NowPlayingInfoBuilder.clipShape(of: $0.pixels) != nil }
