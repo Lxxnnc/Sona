@@ -33,10 +33,6 @@ struct ArtistScreen: View {
     @AppStorage("artistCompactPlay") private var compactPlay = true
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    /// How far the page has scrolled up (0 at rest), read from the scroll view itself.
-    @State private var scrolledBy: CGFloat = 0
-    /// Set once the picture's colour is read, so the page appears already tinted.
-    @State private var paletteReady = false
     @State private var opened = false
     @State private var loadedListener: String?
     @State private var bar = DetailBarState()
@@ -128,23 +124,9 @@ struct ArtistScreen: View {
         let requestID = model.network.status.isOnline && !page.songs.isLoading ? page.browseId : nil
         let signatureID = requestID == nil ? nil : signatureRequest(for: page)
         // The portrait's own colours, strong under the photo (not the editorial navy of the catalogue's art).
-        ArtworkPaletteReader(artwork: artworkURLString(for: page), artist: true) { palette in
+        ArtworkPaletteReader(artwork: custom.videoFrame(for: browseId) ?? portrait(for: page), artist: true) { palette in
             GeometryReader { proxy in
                 content(page: page, palette: palette, size: proxy.size)
-                    // The page waits for its own colour (read from the top of the picture) before it
-                    // shows, so the first frame already has it and it doesn't change as it loads.
-                    .opacity(paletteReady ? 1 : 0)
-                    .animation(.easeOut(duration: 0.18), value: paletteReady)
-                    .task(id: artworkURLString(for: page)) {
-                        // The colour source can change under the page (an artist's video frame
-                        // replaces the portrait once it's made), so hide the page until the new
-                        // source's colour is read, or the old source's colour shows first.
-                        paletteReady = false
-                        if let url = artworkURLString(for: page).flatMap(URL.init(string:)) {
-                            _ = await ArtworkPaletteCache.shared.topSeed(for: url)
-                        }
-                        paletteReady = true
-                    }
                     .overlay(alignment: .top) {
                         // Keep the status icons readable even as the video changes brightness.
                         if proxy.safeAreaInsets.top > 0 {
@@ -293,18 +275,8 @@ struct ArtistScreen: View {
             }
             }
         }
-        .modifier(ScrollOffsetTracker(offset: $scrolledBy))
         .collectionsListBottomInset()
         .ignoresSafeArea(edges: .top)
-        // A pull down from the top belongs to this page's stretch, not to the system's Control
-        // Centre edge gesture, which would otherwise open over it.
-        .defersSystemGestures(on: .top)
-        // iOS 26 draws a hard-edged scroll edge line under the top of the page; the header paints its own top.
-        .modifier(HiddenTopScrollEdge())
-    }
-
-    private func artworkURLString(for page: DetailPage) -> String? {
-        custom.videoFrame(for: browseId) ?? portrait(for: page)
     }
 
     private func portrait(for page: DetailPage) -> String? {
@@ -328,23 +300,11 @@ struct ArtistScreen: View {
                 videoX: custom.layout(for: browseId).videoX,
                 videoY: custom.layout(for: browseId).videoY
             )
-            // The blur spreads the picture's edges into the space around it; that space takes the
-            // page's own colour, not the system's, so light mode doesn't tint the blur.
-            // It fades out toward the foot, so the picture's lower edge doesn't leave a hard line
-            // against the page below.
-            .background(palette.backgroundColor.mask(
-                LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .init(x: 0.5, y: 0.6), endPoint: .bottom)))
             // Pulled down past the top, the portrait stretches up to follow instead of leaving a
             // seam of page colour above it (it grows from its foot, so the face just gets bigger).
-            // Scrolled up under the page, only the picture blurs; the name and logo stay sharp.
-            .visualEffect { [scrolledBy] content, proxy in
-                let minY = proxy.frame(in: .named("artist")).minY
-                let pull = max(minY, 0)
-                let scrolled = scrolledBy
-                let progress = min(scrolled / max(artHeight * 0.6, 1), 1)
-                return content
-                    .scaleEffect(1 + pull / max(artHeight, 1), anchor: .bottom)
-                    .blur(radius: progress * 18)
+            .visualEffect { content, proxy in
+                let pull = max(proxy.frame(in: .named("artist")).minY, 0)
+                return content.scaleEffect(1 + pull / max(artHeight, 1), anchor: .bottom)
             }
             .contentShape(Rectangle())
             .onLongPressGesture(minimumDuration: 0.5) {
@@ -492,8 +452,7 @@ struct ArtistScreen: View {
                 }
             }
             PlayPill(iconOnly: compactPlay, size: compactPlay ? 58 : 50, fill: compactPlay ? .white : playColor(on: palette),
-                     isPlaying: playingFromHere && player.playWhenReady,
-                     glyph: palette.backgroundColor) {
+                     isPlaying: playingFromHere && player.playWhenReady) {
                 if playingFromHere {
                     player.togglePlayPause()
                 } else {
@@ -717,33 +676,5 @@ private struct LatestReleaseCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("artist.latestRelease")
-    }
-}
-
-/// Hides the system's top scroll edge effect (the line that appears as the page scrolls under the
-/// status bar) on iOS 26; earlier systems draw none.
-private struct HiddenTopScrollEdge: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.scrollEdgeEffectHidden(true, for: .top)
-        } else {
-            content
-        }
-    }
-}
-
-/// Reads the scroll view's own offset, so the blur starts from a true rest of 0 rather than from
-/// wherever the header was first measured (which left the picture blurred at the top).
-private struct ScrollOffsetTracker: ViewModifier {
-    @Binding var offset: CGFloat
-
-    func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
-            content.onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y + $0.contentInsets.top }) { _, new in
-                offset = max(new, 0)
-            }
-        } else {
-            content
-        }
     }
 }

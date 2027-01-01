@@ -174,9 +174,6 @@ struct PlayerCanvasView: View {
     /// Gaussian blur radius in points for fullscreen Canvas backdrops (rendered via Core Image).
     var blurRadius: CGFloat = 0
     var onRenderedChange: (Bool) -> Void = { _ in }
-    /// Whether a still frame of the clip stands in until it renders. An artist's header turns it off:
-    /// the poster is the clip's first frame, and that frame showed a colour the page then changed from.
-    var showsPoster = true
     var onAspectChange: (CGFloat) -> Void = { _ in }
     /// A frame off the clip as soon as it is displayed, then every
     /// ``ArtworkMeshBackdropStyle/canvasRefreshInterval`` while it plays, for a backdrop that
@@ -210,7 +207,7 @@ struct PlayerCanvasView: View {
         .opacity(rendered ? 1 : 0)
         .animation(.easeOut(duration: 0.32), value: rendered)
         .background {
-            if showsPoster, let poster {
+            if let poster {
                 Image(uiImage: poster)
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
@@ -227,8 +224,8 @@ struct PlayerCanvasView: View {
             // A new clip starts hidden: the last one's `rendered` would show an empty layer.
             rendered = false
             source = nil
-            poster = showsPoster ? PlayerCanvasPosters.cached(for: canvas) : nil
-            if showsPoster, poster == nil { await showPoster() }
+            poster = PlayerCanvasPosters.cached(for: canvas)
+            if poster == nil { await showPoster() }
             guard !Task.isCancelled else { return }
             let fetched: URL
             if blurRadius > 0, let local = await PlayerCanvasClips.cache.fetchLocalClip(for: canvas, session: BitChordHTTP.session) {
@@ -240,7 +237,7 @@ struct PlayerCanvasView: View {
             guard !Task.isCancelled else { return }
             source = fetched
             // A clip this fetch brought down.
-            if showsPoster, poster == nil { await showPoster() }
+            if poster == nil { await showPoster() }
         }
         .onDisappear { onRenderedChange(false) }
     }
@@ -557,19 +554,7 @@ final class PlayerCanvasUIView: UIView {
 
     func setPlaying(_ playing: Bool) {
         wantsPlay = playing
-        if playing {
-            player?.play()
-        } else if let player, !playerLayer.isReadyForDisplay {
-            // A paused clip never draws its first frame, so the still cover stayed up, soft, until play.
-            // Let it run for a moment so the frame lands, then hold it.
-            player.play()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
-                guard let self, !self.wantsPlay else { return }
-                self.player?.pause()
-            }
-        } else {
-            player?.pause()
-        }
+        if playing { player?.play() } else { player?.pause() }
         // Called on every SwiftUI update; only a real change may touch the pending read.
         guard playing != schedule.playing else { return }
         apply(schedule.playingChanged(playing))

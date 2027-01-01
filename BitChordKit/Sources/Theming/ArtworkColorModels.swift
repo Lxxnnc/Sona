@@ -30,19 +30,8 @@ public final class ArtworkTintModel {
     /// nothing to crossfade *from*.
     public private(set) var knownUpFront = false
 
-    /// Reads the artwork's top half instead of the whole picture (an artist page's header).
-    private let topHalf: Bool
-
-    public init(cache: ArtworkPaletteCache, topHalf: Bool = false) {
+    public init(cache: ArtworkPaletteCache) {
         self.cache = cache
-        self.topHalf = topHalf
-    }
-
-    private func cachedSeedFor(_ url: URL) -> ArtworkSeed? {
-        // Until the top half is read, the page shows the default colour rather than the whole
-        // picture's: the whole picture's colour (blue on Yeat) then changed to the top half's
-        // (black) and read as a flash. The default is what most dark photos settle on.
-        topHalf ? cache.cachedTopSeed(for: url) : cache.cachedSeed(for: url)
     }
 
     /// The seed for `url` right now, without waiting: the loaded one if it's for
@@ -50,7 +39,7 @@ public final class ArtworkTintModel {
     public func currentSeed(for url: URL?) -> ArtworkSeed? {
         guard let url else { return nil }
         if url == artworkURL, let seed { return seed }
-        return cachedSeedFor(url)
+        return cache.cachedSeed(for: url)
     }
 
     /// The colours to paint for `url` now: its tint once known, the scheme's own
@@ -62,7 +51,7 @@ public final class ArtworkTintModel {
     /// How to move to `url`'s tint — see ``ArtworkPalette/tintFade(reduceAnimation:knownUpFront:)``.
     /// For a URL not loaded yet, "known up front" is whether the cache has it now.
     public func fade(for url: URL?, reduceAnimation: Bool) -> TimeInterval? {
-        let known = url == artworkURL ? knownUpFront : url.flatMap(cachedSeedFor) != nil
+        let known = url == artworkURL ? knownUpFront : url.flatMap(cache.cachedSeed(for:)) != nil
         return ArtworkPalette.tintFade(reduceAnimation: reduceAnimation, knownUpFront: known)
     }
 
@@ -76,13 +65,11 @@ public final class ArtworkTintModel {
     public func load(_ url: URL?, artPixels: Int = ArtworkPaletteCache.defaultArtPixels) async {
         if url != artworkURL {
             artworkURL = url
-            seed = url.flatMap(cachedSeedFor)
+            seed = url.flatMap(cache.cachedSeed(for:))
             knownUpFront = seed != nil
         }
         guard let url, seed == nil else { return }
-        let found = topHalf
-            ? await cache.topSeed(for: url, artPixels: artPixels)
-            : await cache.seed(for: url, artPixels: artPixels)
+        let found = await cache.seed(for: url, artPixels: artPixels)
         guard url == artworkURL, let found else { return }
         seed = found
     }

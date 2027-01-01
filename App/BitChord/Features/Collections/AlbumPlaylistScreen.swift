@@ -209,8 +209,7 @@ struct AlbumPlaylistScreen: View {
     private func vinylSleeveSize(for size: CGSize) -> CGFloat {
         let widthCap = size.width - 44
         let heightCap = size.height * 0.46 * 1.465
-        // A little smaller than the room allows, so the record can sit further behind the cover.
-        return max(200, min(widthCap, heightCap) * 0.92)
+        return max(200, min(widthCap, heightCap))
     }
 
     private func framedSleeveSize(for size: CGSize) -> CGFloat {
