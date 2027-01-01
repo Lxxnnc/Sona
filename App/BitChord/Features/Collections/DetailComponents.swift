@@ -235,7 +235,7 @@ struct DetailArtworkHeaderBackground: View {
                 }
                 .overlay {
                     if let canvas {
-                        PlayerCanvasView(canvas: canvas, isPlaying: canvasPlaying, onRenderedChange: onCanvasRendered)
+                        PlayerCanvasView(canvas: canvas, isPlaying: canvasPlaying, showsPoster: false, onRenderedChange: onCanvasRendered)
                             .accessibilityIdentifier("detail.canvas")
                     }
                 }

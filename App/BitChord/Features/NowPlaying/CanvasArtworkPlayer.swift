@@ -174,6 +174,9 @@ struct PlayerCanvasView: View {
     /// Gaussian blur radius in points for fullscreen Canvas backdrops (rendered via Core Image).
     var blurRadius: CGFloat = 0
     var onRenderedChange: (Bool) -> Void = { _ in }
+    /// Whether a still frame of the clip stands in until it renders. An artist's header turns it off:
+    /// the poster is the clip's first frame, and that frame showed a colour the page then changed from.
+    var showsPoster = true
     var onAspectChange: (CGFloat) -> Void = { _ in }
     /// A frame off the clip as soon as it is displayed, then every
     /// ``ArtworkMeshBackdropStyle/canvasRefreshInterval`` while it plays, for a backdrop that
@@ -207,7 +210,7 @@ struct PlayerCanvasView: View {
         .opacity(rendered ? 1 : 0)
         .animation(.easeOut(duration: 0.32), value: rendered)
         .background {
-            if let poster {
+            if showsPoster, let poster {
                 Image(uiImage: poster)
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
@@ -224,8 +227,8 @@ struct PlayerCanvasView: View {
             // A new clip starts hidden: the last one's `rendered` would show an empty layer.
             rendered = false
             source = nil
-            poster = PlayerCanvasPosters.cached(for: canvas)
-            if poster == nil { await showPoster() }
+            poster = showsPoster ? PlayerCanvasPosters.cached(for: canvas) : nil
+            if showsPoster, poster == nil { await showPoster() }
             guard !Task.isCancelled else { return }
             let fetched: URL
             if blurRadius > 0, let local = await PlayerCanvasClips.cache.fetchLocalClip(for: canvas, session: BitChordHTTP.session) {
@@ -237,7 +240,7 @@ struct PlayerCanvasView: View {
             guard !Task.isCancelled else { return }
             source = fetched
             // A clip this fetch brought down.
-            if poster == nil { await showPoster() }
+            if showsPoster, poster == nil { await showPoster() }
         }
         .onDisappear { onRenderedChange(false) }
     }
