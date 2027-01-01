@@ -228,7 +228,14 @@ struct PlayerCanvasView: View {
             if poster == nil { await showPoster() }
             guard !Task.isCancelled else { return }
             let fetched: URL
-            if blurRadius > 0, let local = await PlayerCanvasClips.cache.fetchLocalClip(for: canvas, session: BitChordHTTP.session) {
+            if blurRadius == 0, PlayerCanvasClips.cache.cachedLocalClip(for: canvas) == nil,
+               let remote = canvas.playbackURLs.first, !remote.isFileURL {
+                // Not on disk yet: play from the network at once, and keep a copy for next time,
+                // instead of waiting for the whole file to download first.
+                fetched = remote
+                let clip = canvas
+                Task.detached { _ = await PlayerCanvasClips.cache.fetchClip(for: clip, session: BitChordHTTP.session) }
+            } else if blurRadius > 0, let local = await PlayerCanvasClips.cache.fetchLocalClip(for: canvas, session: BitChordHTTP.session) {
                 fetched = local
             } else {
                 fetched = await PlayerCanvasClips.cache.fetchClip(for: canvas, session: BitChordHTTP.session)
