@@ -140,7 +140,7 @@ struct PlayerSongMenuOverlayHost: View {
                 guard !Task.isCancelled else { return }
                 let anim: Animation = reduceAnimation
                     ? .linear(duration: 0.14)
-                    : .spring(response: 0.5, dampingFraction: 0.82)
+                    : .spring(response: 0.62, dampingFraction: 0.86)
                 withAnimation(anim) { isExpanded = true }
             } else if presentedSong != nil {
                 collapseOut(immediately: false, completion: nil)
@@ -173,8 +173,8 @@ struct PlayerSongMenuOverlayHost: View {
             completion?()
             return
         }
-        let duration: Double = reduceAnimation ? 0.10 : 0.34
-        withAnimation(reduceAnimation ? .easeOut(duration: duration) : .spring(response: 0.34, dampingFraction: 0.92)) {
+        let duration: Double = reduceAnimation ? 0.10 : 0.44
+        withAnimation(reduceAnimation ? .easeOut(duration: duration) : .smooth(duration: duration)) {
             isExpanded = false
         }
         dismissTask = Task {
@@ -310,6 +310,10 @@ private struct PlayerSongMenuOverlay: View {
                 }
             }
             .environment(\.colorScheme, .dark)
+            // The whole glass grows out of the corner and folds back into it, fading with it, so the
+            // circle never lingers and vanishes: closed, it is small and transparent.
+            .scaleEffect(isExpanded ? 1 : 0.5, anchor: .topTrailing)
+            .opacity(isExpanded ? 1 : 0)
             .onChange(of: isExpanded, initial: true) { _, open in
                 if open {
                     Task {
