@@ -144,7 +144,7 @@ struct ArtistScreen: View {
             }
             // Outside the scroll view, so the header's reading moves as the page scrolls.
             .coordinateSpace(name: "artist")
-            .background(ArtworkWash(palette: palette))
+            .background(ArtworkWash(palette: palette, deepen: 0.8))
             .navigationDestination(item: $activeShelf) { shelf in
                 ArtistShelfGridPage(shelf: shelf, palette: palette, onOpen: open, onLongPress: longPress)
                     .navigationTitle(shelf.title)

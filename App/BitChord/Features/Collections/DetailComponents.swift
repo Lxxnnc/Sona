@@ -62,11 +62,14 @@ extension View {
 struct ArtworkWash: View {
     let palette: ArtworkPalette
     var washFraction: CGFloat = 0.62
+    /// How far the wash and background are pulled toward black (an artist page's is deep, not gray).
+    var deepen: CGFloat = 0
 
     var body: some View {
         GeometryReader { proxy in
-            let wash = palette.wash
-            let background = palette.background
+            let black = ThemeColor(argb: 0xFF000000)
+            let wash = palette.wash.mixed(with: black, fraction: deepen)
+            let background = palette.background.mixed(with: black, fraction: deepen)
             ZStack {
                 LinearGradient(stops: [
                     .init(color: wash.color, location: 0),
