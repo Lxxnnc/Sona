@@ -220,45 +220,7 @@ struct DetailArtworkHeaderBackground: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            art
-                .frame(height: artHeight)
-                .overlay {
-                    if let localVideo {
-                        GeometryReader { proxy in
-                            LoopingVideoView(url: localVideo, playing: app.isInForeground)
-                                .scaleEffect(videoZoom)
-                                .offset(x: videoX * (videoZoom - 1) * proxy.size.width / 2,
-                                        y: videoY * (videoZoom - 1) * proxy.size.height / 2)
-                        }
-                        .accessibilityIdentifier("detail.customVideo")
-                    }
-                }
-                .overlay {
-                    if let canvas {
-                        PlayerCanvasView(canvas: canvas, isPlaying: canvasPlaying, showsPoster: false, onRenderedChange: onCanvasRendered)
-                            .accessibilityIdentifier("detail.canvas")
-                    }
-                }
-                .overlay {
-                    // A picked video fades out through the mask below instead, into whatever the
-                    // page has behind it, so there is no colour to mismatch and no line at the foot.
-                    LinearGradient(stops: [
-                        .init(color: .clear, location: 0.42),
-                        .init(color: palette.wash.withAlpha(1).color, location: 1),
-                    ], startPoint: .top, endPoint: .bottom)
-                    .opacity(hasVideo ? 0 : 1)
-                }
-                .clipped()
-                .mask {
-                    if hasVideo {
-                        LinearGradient(stops: [
-                            .init(color: .black, location: 0.5),
-                            .init(color: .clear, location: 1),
-                        ], startPoint: .top, endPoint: .bottom)
-                    } else {
-                        Rectangle()
-                    }
-                }
+            picture
             // With a video (picked, or the artist's own) the band would be a blur of the still photo, a different picture
             // from the clip above it, so the gradient alone settles the clip onto the page.
             if !reduceBlur && localVideo == nil && canvas == nil {
@@ -281,6 +243,49 @@ struct DetailArtworkHeaderBackground: View {
         }
         .frame(height: artHeight + detailHeaderDrop, alignment: .top)
         .accessibilityHidden(true)
+    }
+
+    /// The still picture, its video layers and the fade into the page.
+    private var picture: some View {
+        art
+            .frame(height: artHeight)
+            .overlay {
+                if let localVideo {
+                    GeometryReader { proxy in
+                        LoopingVideoView(url: localVideo, playing: app.isInForeground)
+                            .scaleEffect(videoZoom)
+                            .offset(x: videoX * (videoZoom - 1) * proxy.size.width / 2,
+                                    y: videoY * (videoZoom - 1) * proxy.size.height / 2)
+                    }
+                    .accessibilityIdentifier("detail.customVideo")
+                }
+            }
+            .overlay {
+                if let canvas {
+                    PlayerCanvasView(canvas: canvas, isPlaying: canvasPlaying, showsPoster: false, onRenderedChange: onCanvasRendered)
+                        .accessibilityIdentifier("detail.canvas")
+                }
+            }
+            .overlay {
+                // A picked video fades out through the mask below instead, into whatever the
+                // page has behind it, so there is no colour to mismatch and no line at the foot.
+                LinearGradient(stops: [
+                    .init(color: .clear, location: 0.42),
+                    .init(color: palette.wash.withAlpha(1).color, location: 1),
+                ], startPoint: .top, endPoint: .bottom)
+                .opacity(hasVideo ? 0 : 1)
+            }
+            .clipped()
+            .mask {
+                if hasVideo {
+                    LinearGradient(stops: [
+                        .init(color: .black, location: 0.5),
+                        .init(color: .clear, location: 1),
+                    ], startPoint: .top, endPoint: .bottom)
+                } else {
+                    Rectangle()
+                }
+            }
     }
 
     private var hasVideo: Bool { localVideo != nil || canvas != nil }
