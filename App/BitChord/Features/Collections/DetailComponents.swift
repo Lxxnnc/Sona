@@ -249,43 +249,54 @@ struct DetailArtworkHeaderBackground: View {
     private var picture: some View {
         art
             .frame(height: artHeight)
-            .overlay {
-                if let localVideo {
-                    GeometryReader { proxy in
-                        LoopingVideoView(url: localVideo, playing: app.isInForeground)
-                            .scaleEffect(videoZoom)
-                            .offset(x: videoX * (videoZoom - 1) * proxy.size.width / 2,
-                                    y: videoY * (videoZoom - 1) * proxy.size.height / 2)
-                    }
-                    .accessibilityIdentifier("detail.customVideo")
-                }
-            }
-            .overlay {
-                if let canvas {
-                    PlayerCanvasView(canvas: canvas, isPlaying: canvasPlaying, showsPoster: false, onRenderedChange: onCanvasRendered)
-                        .accessibilityIdentifier("detail.canvas")
-                }
-            }
-            .overlay {
-                // A picked video fades out through the mask below instead, into whatever the
-                // page has behind it, so there is no colour to mismatch and no line at the foot.
-                LinearGradient(stops: [
-                    .init(color: .clear, location: 0.42),
-                    .init(color: palette.wash.withAlpha(1).color, location: 1),
-                ], startPoint: .top, endPoint: .bottom)
-                .opacity(hasVideo ? 0 : 1)
-            }
+            .overlay { localVideoLayer }
+            .overlay { canvasLayer }
+            .overlay { washFade }
             .clipped()
-            .mask {
-                if hasVideo {
-                    LinearGradient(stops: [
-                        .init(color: .black, location: 0.5),
-                        .init(color: .clear, location: 1),
-                    ], startPoint: .top, endPoint: .bottom)
-                } else {
-                    Rectangle()
-                }
+            .mask { pictureMask }
+    }
+
+    @ViewBuilder
+    private var localVideoLayer: some View {
+        if let localVideo {
+            GeometryReader { proxy in
+                LoopingVideoView(url: localVideo, playing: app.isInForeground)
+                    .scaleEffect(videoZoom)
+                    .offset(x: videoX * (videoZoom - 1) * proxy.size.width / 2,
+                            y: videoY * (videoZoom - 1) * proxy.size.height / 2)
             }
+            .accessibilityIdentifier("detail.customVideo")
+        }
+    }
+
+    @ViewBuilder
+    private var canvasLayer: some View {
+        if let canvas {
+            PlayerCanvasView(canvas: canvas, isPlaying: canvasPlaying, showsPoster: false, onRenderedChange: onCanvasRendered)
+                .accessibilityIdentifier("detail.canvas")
+        }
+    }
+
+    /// A picked video fades out through the mask below instead, into whatever the page has behind
+    /// it, so there is no colour to mismatch and no line at the foot.
+    private var washFade: some View {
+        LinearGradient(stops: [
+            .init(color: .clear, location: 0.42),
+            .init(color: palette.wash.withAlpha(1).color, location: 1),
+        ], startPoint: .top, endPoint: .bottom)
+        .opacity(hasVideo ? 0 : 1)
+    }
+
+    @ViewBuilder
+    private var pictureMask: some View {
+        if hasVideo {
+            LinearGradient(stops: [
+                .init(color: .black, location: 0.5),
+                .init(color: .clear, location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+        } else {
+            Rectangle()
+        }
     }
 
     private var hasVideo: Bool { localVideo != nil || canvas != nil }
