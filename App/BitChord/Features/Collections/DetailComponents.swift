@@ -272,7 +272,7 @@ struct DetailArtworkHeaderBackground: View {
     @ViewBuilder
     private var canvasLayer: some View {
         if let canvas {
-            PlayerCanvasView(canvas: canvas, isPlaying: canvasPlaying, showsPoster: false, onRenderedChange: onCanvasRendered)
+            PlayerCanvasView(canvas: canvas, isPlaying: canvasPlaying, onRenderedChange: onCanvasRendered, showsPoster: false)
                 .accessibilityIdentifier("detail.canvas")
         }
     }
