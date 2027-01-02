@@ -324,6 +324,8 @@ struct PlayerMenuButton: View {
             PlayerCircleGlyph(symbol: entry.symbol)
         }
         .buttonStyle(.plain)
+        // Its icon changes with the lyrics open or closed; that change is instant, with no animation.
+        .transaction { $0.animation = nil }
         // The identifier stays the same handle for the disc wherever it leads; the label is what
         // says which of the three it is.
         .accessibilityLabel(entry.label)
