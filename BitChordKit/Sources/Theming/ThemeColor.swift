@@ -83,6 +83,11 @@ public struct ThemeColor: Hashable, Sendable, CustomStringConvertible {
         self.init(argb: ColorUtilsPort.hslToARGB(hsl))
     }
 
+    /// True when the colour is close to gray: its channels are within a small spread of each other.
+    public var isNearNeutral: Bool {
+        (max(red, green, blue) - min(red, green, blue)) < 0.12
+    }
+
     /// Relative luminance per `ColorUtils.calculateLuminance` (WCAG, 0 for black, 1 for white).
     /// Alpha is ignored, as it is there.
     public var luminance: Double {
