@@ -496,11 +496,9 @@ final class AppModel {
         player.versionFinder = { [weak self] song in await self?.otherVersion(of: song) }
         engine.transitionPlanner = automix
         _ = EffectsRuntime.shared
-        MusicHaptics.shared.bootstrap()
         // Names a song's recording to iOS for its own haptic track, while the background option is on.
         engine.recordingISRC = { [weak self] item in
-            guard UserDefaults.standard.bool(forKey: MusicHaptics.enabledKey),
-                  UserDefaults.standard.bool(forKey: MusicHaptics.backgroundKey) else { return nil }
+            guard UserDefaults.standard.bool(forKey: MusicHaptics.enabledKey) else { return nil }
             return self?.lyrics.rememberedISRC(forVideoId: PlaybackSourceFactory.baseItemID(item.id))
         }
         AirPodsGestures.shared.follow(app: self)
