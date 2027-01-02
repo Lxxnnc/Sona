@@ -77,6 +77,8 @@ final class MusicHapticDriver: @unchecked Sendable {
     private var lastBeat: TimeInterval = 0
     private var latency: TimeInterval = 0
     private var latencyChecked: TimeInterval = 0
+    /// Whether the timer runs at frame rate. Paused music drops it to once a second.
+    private var fast = true
 
     func start(strength: Float) {
         queue.async { [self] in
@@ -110,6 +112,12 @@ final class MusicHapticDriver: @unchecked Sendable {
     // MARK: - Each tick
 
     private func tick() {
+        // While nothing is publishing audio, tick once a second instead of 30 times, so paused music costs little.
+        let audible = AudioLevels.shared.secondsSincePublish() < 0.25
+        if audible != fast, let timer {
+            fast = audible
+            timer.schedule(deadline: .now(), repeating: audible ? .milliseconds(33) : .seconds(1), leeway: .milliseconds(audible ? 4 : 100))
+        }
         let now = ProcessInfo.processInfo.systemUptime
         // iOS is playing this song's own haptic track (named in the now playing info): don't double it.
         guard NamedHapticRecording.shared.current == nil else {
